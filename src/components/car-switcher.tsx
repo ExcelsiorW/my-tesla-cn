@@ -9,9 +9,16 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { VariantLabel } from "@/components/variant-label";
 import { tabFromPath, tabs } from "@/lib/vehicle";
+import type { WebVariant } from "@/lib/web-variant";
 
-type CarOption = { id: number; name: string; detail: string; path: string };
+type CarOption = {
+  id: number;
+  name: string;
+  variant: WebVariant;
+  path: string;
+};
 
 export function CarSwitcher({
   cars,
@@ -52,7 +59,7 @@ export function CarSwitcher({
             <span className="flex flex-col">
               <span className="font-medium">{car.name}</span>
               <span className="text-xs text-muted-foreground">
-                {car.detail}
+                <VariantLabel variant={car.variant} />
               </span>
             </span>
             {car.id === currentId && <Check className="size-4" />}

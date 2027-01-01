@@ -15,6 +15,7 @@ import { RecentCard } from "@/components/overview/recent-card";
 import { Stat } from "@/components/overview/stat";
 import { TireCard } from "@/components/overview/tire-card";
 import { PageTransition } from "@/components/page-transition";
+import { VariantLabel } from "@/components/variant-label";
 import { assessBatteryLevel, assessTire } from "@/lib/assessment";
 import { carImageUrl } from "@/lib/car-image";
 import { requireCar } from "@/lib/car-route";
@@ -36,9 +37,9 @@ import {
   carActivity,
   liveActivity,
   ongoingText,
-  variantLine,
 } from "@/lib/vehicle";
 import { getPreferences } from "@/lib/viewer";
+import { webVariant } from "@/lib/web-variant";
 
 export const instant = false;
 
@@ -91,10 +92,12 @@ export default async function OverviewPage({
     liveActivity(liveNow?.state ?? null) ?? carActivity(snapshot);
   const { label, tone } = activityLabel(activity);
   const lastSeen = snapshot.positionAt ?? snapshot.stateSince;
+  const lastSeenText = f.relative(lastSeen, now).toLowerCase();
   const charging = snapshot.charging || chargingNow !== null;
   const battery = batteryTone(snapshot.batteryLevel, charging);
   const hasData =
     snapshot.batteryLevel !== null || snapshot.positionAt !== null;
+  const variant = webVariant(car, f);
   const renderUrl = show.render ? carImageUrl(car) : null;
   const odometer = f.distanceValue(snapshot.odometerKm);
   const range = f.distanceValue(snapshot.rangeKm);
@@ -105,8 +108,8 @@ export default async function OverviewPage({
       <div className="overview-hero">
         <section className="hero-head pt-8 md:pt-14">
           <div className="hero-text">
-            <p className="truncate text-sm text-muted-foreground">
-              {variantLine(car)}
+            <p className="text-sm text-balance break-keep text-muted-foreground [overflow-wrap:anywhere]">
+              <VariantLabel variant={variant} />
             </p>
             <h1 className="mt-1 truncate text-[40px] leading-[1.2] font-medium">
               {car.name}
@@ -121,17 +124,16 @@ export default async function OverviewPage({
               />
               <span className="shrink-0 font-medium">{t(label)}</span>
               <span className="truncate text-muted-foreground">
-                · <span className="hidden sm:inline">{t("Updated")} </span>
-                {f.relative(lastSeen, now).toLowerCase()}
+                · <span className="sm:hidden">{lastSeenText}</span>
+                <span className="hidden sm:inline">
+                  {lastSeen ? t("Updated {0}", lastSeenText) : t("Never")}
+                </span>
               </span>
             </p>
           </div>
           {renderUrl && (
             <div className="hero-car mx-auto -mt-2 w-full max-w-3xl md:-mt-6">
-              <CarRender
-                src={renderUrl}
-                alt={`${car.name}, ${variantLine(car)}`}
-              />
+              <CarRender src={renderUrl} alt={`${car.name}, ${variant.full}`} />
             </div>
           )}
         </section>

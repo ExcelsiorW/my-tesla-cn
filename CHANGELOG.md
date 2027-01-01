@@ -10,6 +10,7 @@ This repository modifies [woosal1337/my-tesla at `5fcdbcd`](https://github.com/w
 
 | Date | 本仓库改动 | Changes in this repository |
 |---|---|---|
+| 2027-01-01 | 中文网页的车辆概览和切车菜单显示中文车漆名，手机上用「Model 3+」等简称，宽屏上显示完整版本。 | Added Chinese paint and trim names to Overview and the car switcher. The Chinese phone layout uses short labels such as “Model 3+”. |
 | 2027-01-01 | 公开中英文版本，更新安装命令和源码链接，将静态站点部署改为手动触发。 | Published the bilingual edition, updated installation and source links, and made static site deployment manual. |
 | 2027-01-01 | 网页地图跟随界面语言显示中文地名，保留自定义地点和历史地址。 | Web maps now prefer Chinese labels in Simplified Chinese mode. Saved addresses and geofences remain unchanged. |
 | 2027-01-01 | 将首页拆分为[默认中文](README.md)和[英文](README.en.md)两版，更新车辆概览截图，修订中文指南和电池页文案。 | Split the README into Chinese (default) and English editions, refreshed the Overview screenshots and clarified the Chinese guide and battery labels. |

@@ -6,9 +6,9 @@
 
 ## Bilingual dashboard
 
-本仓库的截图使用灰色 Model 3 渲染图和示例车名 Slate。行程、里程和充电记录均为模拟数据。点击图片名称可查看原图。
+截图使用星空灰 Model 3 渲染图和示例车名 Slate。中文版演示长续航全轮驱动版在手机上的简称「Model 3+」。车辆版本、行程、里程和充电记录均为模拟数据。点击图片名称可查看原图。
 
-These captures use a grey Model 3 with a sample name, Slate, and simulated records. The phone views show the web dashboard. The [standard demo](demo-site.md#run-it-locally) still opens Juniper, a Model Y.
+These captures use a Stealth Grey Model 3 with a sample name, Slate, and simulated records. The Chinese examples show a Long Range AWD car, labeled “Model 3+” in the phone browser. The [standard demo](demo-site.md#run-it-locally) still opens Juniper, a Model Y.
 
 | 页面 · View | 简体中文 | English |
 |---|---|---|

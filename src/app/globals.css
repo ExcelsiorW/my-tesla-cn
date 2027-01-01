@@ -275,7 +275,7 @@
         z-index: 10;
       }
 
-      .hero-text {
+      .hero-head:has(.hero-car:not(:empty)) .hero-text {
         max-width: calc(100% - var(--dock-width) - 1rem);
       }
 

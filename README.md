@@ -16,11 +16,11 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/screenshots/mobile-zh-CN-dark.png">
     <source media="(max-width: 600px)" srcset="docs/images/screenshots/mobile-zh-CN-light.png">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/overview-zh-CN-dark.png">
-    <img src="docs/images/screenshots/overview-zh-CN-light.png" width="100%" alt="灰色 Model 3 的车辆概览，显示当前电量、预计续航和充电进度">
+    <img src="docs/images/screenshots/overview-zh-CN-light.png" width="100%" alt="星空灰 Model 3 长续航全轮驱动版的车辆概览，显示当前电量、预计续航和充电进度">
   </picture></a>
 </p>
 
-<p align="center"><sub>车辆概览 · 车名和行车数据均为示例</sub></p>
+<p align="center"><sub>车辆概览 · 车名、版本和行车数据均为示例</sub></p>
 
 ## 看板功能
 
@@ -29,7 +29,7 @@
 - **充电**　查看每次充电的电量和费用，对比交流充电与直流快充的成本，还能在曲线上看到快充功率随电量的变化。
 - **电池**　累计 3 次有效充电后，看板会[估算电池健康度](README.zh-CN.md#电池健康度)。如果未设置新车可用容量，看板会以记录初期的容量为基准。
 
-网页默认跟随浏览器语言。你可以在 **设置 → 语言 → 网页语言** 中切换简体中文和英文。iOS 和 Android 原生应用目前使用英文。
+网页默认跟随浏览器语言。你可以在 **设置 → 语言 → 网页语言** 中切换简体中文和英文。中文界面会显示中文车漆名，手机上用「Model 3+ · 星空灰」这样的简称。iOS 和 Android 原生应用目前使用英文。
 
 <a name="quick-start"></a>
 

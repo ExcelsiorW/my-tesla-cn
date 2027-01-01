@@ -21,8 +21,9 @@ import { islandActivity } from "@/lib/live/island";
 import { getLive } from "@/lib/live/live";
 import { tabKeys } from "@/lib/preferences";
 import { listCars } from "@/lib/queries";
-import { variantLine, type TabId } from "@/lib/vehicle";
+import type { TabId } from "@/lib/vehicle";
 import { getPreferences } from "@/lib/viewer";
+import { webVariant } from "@/lib/web-variant";
 
 export default async function CarLayout({
   children,
@@ -48,7 +49,7 @@ export default async function CarLayout({
   const options = cars.map((option) => ({
     id: option.id,
     name: option.name,
-    detail: variantLine(option),
+    variant: webVariant(option, f),
     path: carPath(option),
   }));
 

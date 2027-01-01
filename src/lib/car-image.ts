@@ -61,6 +61,8 @@ const paintCodes: Record<string, string> = {
   stealthgrey: "$PN01",
   stealthgray: "$PN01",
   lunarsilver: "$PN02",
+  starlightgold: "$PN03",
+  cosmicgold: "$PN03",
   midnightcherryred: "$PR00",
   ultrared: "$PR01",
   diamondblack: "$PX02",
@@ -68,6 +70,8 @@ const paintCodes: Record<string, string> = {
   frostblue: "$PB00",
   glacierblue: "$PB01",
   marineblue: "$PB02",
+  stainless: "$PDD",
+  stainlesssteel: "$PDD",
 };
 
 const unpaintedBodies: Record<string, string> = { ct: "$PDD" };
@@ -383,6 +387,11 @@ function key(value: string | null): string {
   return (value ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+export function paintCode(color: string | null): string | undefined {
+  const name = key(color);
+  return Object.hasOwn(paintCodes, name) ? paintCodes[name] : undefined;
+}
+
 function isDualMotor(trimBadging: string | null): boolean {
   return /\d+d$/i.test(trimBadging ?? "") || /^p/i.test(trimBadging ?? "");
 }
@@ -425,7 +434,7 @@ export function carImage(
 ): { url: string; frame: CarImageFrame } | null {
   const model = modelCodes[car.model ?? ""];
   if (!model) return null;
-  const paint = unpaintedBodies[model] ?? paintCodes[key(car.exteriorColor)];
+  const paint = unpaintedBodies[model] ?? paintCode(car.exteriorColor);
   if (!paint) return null;
   const picked = pick(model, paint, key(car.wheelType), car.modelYear ?? null);
   if (!picked) return null;

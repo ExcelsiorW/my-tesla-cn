@@ -29,7 +29,7 @@
 - **Charging** — Check how much energy each session added and what it cost. Compare AC and DC costs or see how power changed during a fast charge.
 - **Battery** — After three qualifying charges, the dashboard shows a [battery health estimate](docs/decisions/0050-battery-health.md). If you haven’t set the usable capacity when new, the estimate compares the battery with your earliest records.
 
-The dashboard follows your browser language by default. Choose English or Simplified Chinese under **Settings → Language → Web language**. The native iOS and Android apps are in English.
+The dashboard follows your browser language by default. Choose English or Simplified Chinese under **Settings → Language → Web language**. In Simplified Chinese, the dashboard uses local paint names and short model names on phones. The native iOS and Android apps are in English.
 
 ## Quick start
 
