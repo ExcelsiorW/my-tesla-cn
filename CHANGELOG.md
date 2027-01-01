@@ -6,6 +6,16 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 [最新发布 · Latest release](https://github.com/ExcelsiorW/my-tesla-cn/releases/latest)
 
+## [3.2.1] - 2027-01-01
+
+### ExcelsiorW/my-tesla-cn
+
+A wording-only patch after v3.2.0. The web package targets 3.2.1. [Compare with v3.2.0](https://github.com/ExcelsiorW/my-tesla-cn/compare/v3.2.0...v3.2.1).
+
+| Date | 本仓库改动 | Changes in this repository |
+|---|---|---|
+| 2027-01-01 | 校订简体中文文案：能效选项按距离单位显示百公里/百英里电耗，修正充电起止电量图标题、配对与演示指引、胎压偏差等译法，统一驻车、年度故事、自定义等术语。 | Polished the Simplified Chinese texts: efficiency options follow the distance unit (per 100 km or mi), corrected the charge-level chart title, pairing and demo instructions and tire-pressure wording, and unified parking, recap and custom terms. |
+
 ## [3.2.0] - 2027-01-01
 
 ### ExcelsiorW/my-tesla-cn
@@ -377,7 +387,8 @@ The removal below and the numbered releases that follow are from [the original p
 - README screenshots of every page.
 - Documentation for installation, the database role, authentication, configuration, privacy, upgrades, and troubleshooting.
 
-[Unreleased]: https://github.com/ExcelsiorW/my-tesla-cn/compare/v3.2.0...main
+[Unreleased]: https://github.com/ExcelsiorW/my-tesla-cn/compare/v3.2.1...main
+[3.2.1]: https://github.com/ExcelsiorW/my-tesla-cn/releases/tag/v3.2.1
 [3.2.0]: https://github.com/ExcelsiorW/my-tesla-cn/releases/tag/v3.2.0
 [2.5.0]: https://github.com/woosal1337/my-tesla/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/woosal1337/my-tesla/compare/v2.3.0...v2.4.0
