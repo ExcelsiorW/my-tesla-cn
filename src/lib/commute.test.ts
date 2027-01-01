@@ -138,10 +138,10 @@ test("hides sparse commute groups without discarding drives or route labels", ()
     "去程 · 月度对比",
   ]);
   const [depart, routes, months] = page.sections;
-  expect(depart.note).toContain("5 次行程");
-  expect(depart.rows.map((r) => r.value)).toEqual(["5 次行程"]);
+  expect(depart.note).toContain("5 次行驶");
+  expect(depart.rows.map((r) => r.value)).toEqual(["5 次行驶"]);
   expect(routes.rows.map((r) => r.title)).toEqual([f.t("Route {0}", "A")]);
-  expect(months.rows.map((r) => r.value)).toEqual(["9 次行程"]);
+  expect(months.rows.map((r) => r.value)).toEqual(["9 次行驶"]);
   expect(page.drives).toHaveLength(data.length);
 });
 

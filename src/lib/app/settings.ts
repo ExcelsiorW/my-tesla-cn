@@ -25,9 +25,9 @@ import { previewRows } from "../settings-preview";
 import type { SettingItem, SettingOption, SettingsPage } from "./contract";
 import { appStat } from "./values";
 
-const efficiencyChoices = [
+const efficiencyChoices = (distance: "km" | "mi") => [
   { id: "wh-per-distance", label: "Wh per distance" },
-  { id: "kwh-per-100", label: "kWh per 100" },
+  { id: "kwh-per-100", label: `kWh per 100 ${distance}` },
   { id: "distance-per-kwh", label: "Distance per kWh" },
 ];
 
@@ -120,7 +120,7 @@ export function settingsPage(
             "efficiency",
             "Efficiency",
             preferences,
-            efficiencyChoices,
+            efficiencyChoices(preferences.distance),
             "Energy for each distance, or distance for each kWh.",
           ),
           choice(

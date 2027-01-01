@@ -45,7 +45,7 @@ Open Settings from the tab bar. Each change saves at once, and a preview shows t
 | Group | Settings |
 |---|---|
 | Language | Web language follows the browser by default. Choose 简体中文 or English to save a language for this account. Unsupported languages fall back to English. In Chinese, web maps prefer Simplified Chinese labels, then other Chinese names, local names and English. English keeps the original CARTO labels. Saved addresses and geofence names stay unchanged. |
-| Units | Distance (km, mi), temperature (°C, °F), tire pressure (bar, psi, kPa), efficiency (Wh per distance, kWh per 100, distance per kWh), range (rated, ideal) |
+| Units | Distance (km, mi), temperature (°C, °F), tire pressure (bar, psi, kPa), efficiency (Wh per distance, kWh per 100 km or mi, distance per kWh), range (rated, ideal) |
 | Date and time | Time zone, 24-hour or 12-hour clock, date order, first day of the week |
 | Numbers | Number style (`1,234.5`, `1.234,5`, or `1 234,5`) |
 | Charging cost | Currency, price per kWh, fast charging price. Read [Charging cost](#charging-cost). |

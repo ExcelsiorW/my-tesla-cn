@@ -258,7 +258,7 @@ test("calendar highlights require comparable capacity estimates and no future re
   const notes = periodObservations(dates.current, empty, estimates(60), f);
   expect(notes.join(" ")).toContain("100.0% → 98.3%");
   const report = reportCard(dates, [row], [], [], f);
-  expect(report.notes.join(" ")).toContain("最省电");
+  expect(report.notes.join(" ")).toContain("能耗最低");
 });
 
 test("partial exports retain local cutoff and cost coverage without vehicle identifiers or location", () => {
@@ -308,5 +308,5 @@ test("overview filters overlapping and unfinished events to match the brief", ()
     now,
     f,
   );
-  expect(result).toBe("今日行驶 12 km · 1 次行程 · 充入 0.0 kWh");
+  expect(result).toBe("今日行驶 12 km · 1 次行驶 · 充入 0.0 kWh");
 });
