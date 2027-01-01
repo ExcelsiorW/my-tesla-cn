@@ -4,12 +4,17 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 ## [Unreleased]
 
+[最新发布 · Latest release](https://github.com/ExcelsiorW/my-tesla-cn/releases/latest)
+
+## [3.2.0] - 2027-01-01
+
 ### ExcelsiorW/my-tesla-cn
 
 This repository modifies [woosal1337/my-tesla at `5fcdbcd`](https://github.com/woosal1337/my-tesla/commit/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66), four commits after the upstream `v2.5.0` tag. The web package now targets 3.0.0. Use the Git revision to identify a build. [Compare this branch with its upstream base](https://github.com/ExcelsiorW/my-tesla-cn/compare/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66...main).
 
 | Date | 本仓库改动 | Changes in this repository |
 |---|---|---|
+| 2027-01-01 | 首次在本仓库发布 v3.2.0，包含网页、服务端和手机应用源码。 | The first GitHub release in this repository includes the dashboard, server and native app source. |
 | 2027-01-01 | 通勤分析支持自选最近 1 至 365 天，默认近 30 天。优先展示往返次数和出发时段，其余对比可展开查看。 | Commute reports default to 30 days and accept any window from 1 to 365 days. Additional comparisons expand below round trips and departure times. |
 | 2027-01-01 | 通勤分析开头说明筛选规则，隐藏不足 5 次的分组和空卡片。 | Commute reports explain the sample threshold at the top and hide groups with fewer than five drives and empty sections. |
 | 2027-01-01 | 电池明细只列出参与当前容量估算的有效充电，保留累计次数和历史趋势。软件更新记录改为显示「安装耗时」。 | The battery sample list shows only charges used for the current capacity estimate. Counts and trends retain the full history. Software update history labels the elapsed installation time. |
@@ -372,7 +377,8 @@ The removal below and the numbered releases that follow are from [the original p
 - README screenshots of every page.
 - Documentation for installation, the database role, authentication, configuration, privacy, upgrades, and troubleshooting.
 
-[Unreleased]: https://github.com/ExcelsiorW/my-tesla-cn/compare/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66...main
+[Unreleased]: https://github.com/ExcelsiorW/my-tesla-cn/compare/v3.2.0...main
+[3.2.0]: https://github.com/ExcelsiorW/my-tesla-cn/releases/tag/v3.2.0
 [2.5.0]: https://github.com/woosal1337/my-tesla/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/woosal1337/my-tesla/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/woosal1337/my-tesla/compare/v2.2.2...v2.3.0

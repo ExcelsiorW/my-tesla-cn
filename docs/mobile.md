@@ -1,6 +1,6 @@
 # Mobile app
 
-Build the native app from [mobile/](../mobile/) in the same checkout as the server. The [Expo config](../mobile/app.config.ts) sets app version **1.0.0**. The [web package](../package.json) is version **3.0.0**. Choose English or 简体中文 on the Connect screen or under **Settings → Language**. The choice belongs to this phone. The web language setting applies separately to desktop and mobile browsers. New installs start in English.
+Build the native app from [mobile/](../mobile/) in the same checkout as the server. The [Expo config](../mobile/app.config.ts) sets app version **1.0.0**. The [web package](../package.json) is version **3.2.0**. Choose English or 简体中文 on the Connect screen or under **Settings → Language**. The choice belongs to this phone. The web language setting applies separately to desktop and mobile browsers. New installs start in English.
 
 For the SDK 58 dependency update, rebuild the iOS and Android clients using the [mobile lockfile](../mobile/bun.lock). Deploying the web server leaves the installed phone app unchanged.
 
