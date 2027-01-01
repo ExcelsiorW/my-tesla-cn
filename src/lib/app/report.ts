@@ -26,8 +26,13 @@ export type ReportInput = {
   routes: Map<number, LngLat[]> | null;
 };
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+function plural(
+  count: number,
+  one: string,
+  many: string,
+  f: Formatter,
+): string {
+  return `${count} ${f.t(count === 1 ? one : many)}`;
 }
 
 function reportChargeRow(charge: Charge, f: Formatter): DriveRow {
@@ -37,7 +42,12 @@ function reportChargeRow(charge: Charge, f: Formatter): DriveRow {
     clock: f.clock(charge.startAt),
     duration: f.duration(charge.durationMin),
     title: charge.place,
-    subtitle: `${charge.fastCharger ? "DC" : "AC"} charge · ${charge.startLevel ?? "—"}% → ${charge.endLevel ?? "—"}%`,
+    subtitle: f.t(
+      "{0} charge · {1}% → {2}%",
+      charge.fastCharger ? "DC" : "AC",
+      charge.startLevel ?? "—",
+      charge.endLevel ?? "—",
+    ),
     segments: [{ kind: "charge", share: 1 }],
     distance: `+${f.energy(charge.energyAddedKwh)}`,
     consumption: appValue(charge.cost === null ? "—" : f.cost(charge.cost)),
@@ -52,7 +62,7 @@ export function reportPage(
   now: Date,
 ): ReportPage {
   const presets = input.presets.map(({ label, from, to }) => ({
-    label,
+    label: f.t(label),
     from,
     to,
   }));
@@ -66,8 +76,9 @@ export function reportPage(
       routes: null,
       markers: [],
       sections: [],
-      notice:
+      notice: f.t(
         "Choose a range of up to 366 days, with the start on or before the end.",
+      ),
       exports: [],
     };
   }
@@ -92,19 +103,23 @@ export function reportPage(
       : [],
   );
   return {
-    subtitle: `${f.date(range.start)} to ${f.date(new Date(range.end.getTime() - 1))}`,
+    subtitle: f.t(
+      "{0} to {1}",
+      f.date(range.start),
+      f.date(new Date(range.end.getTime() - 1)),
+    ),
     from: range.from,
     to: range.to,
     presets,
     stats: items.length
       ? statsWithValue([
           appStat(
-            "Distance",
+            f.t("Distance"),
             `${f.number(f.distanceValue(totals.distanceKm) ?? 0)} ${f.units.distance}`,
           ),
-          appStat("Driving", f.duration(totals.drivingMin)),
-          appStat("Charging", f.duration(totals.chargingMin)),
-          appStat("Consumption", f.efficiency(totals.consumptionWhPerKm), {
+          appStat(f.t("Driving"), f.duration(totals.drivingMin)),
+          appStat(f.t("Charging"), f.duration(totals.chargingMin)),
+          appStat(f.t("Consumption"), f.efficiency(totals.consumptionWhPerKm), {
             assessment: assessConsumption(
               totals.consumptionWhPerKm,
               rated,
@@ -112,12 +127,26 @@ export function reportPage(
               totals.distanceKm,
             ),
           }),
-          appStat("Energy used", `${f.number(totals.energyUsedKwh, 1)} kWh`),
-          appStat("Energy added", `${f.number(totals.energyAddedKwh, 1)} kWh`),
-          appStat("Charging cost", f.cost(totals.cost)),
-          appStat("Records", plural(input.trips.length, "trip", "trips"), {
-            detail: `${totals.drives} drives · ${plural(totals.charges, "charge", "charges")}`,
-          }),
+          appStat(
+            f.t("Energy used"),
+            `${f.number(totals.energyUsedKwh, 1)} kWh`,
+          ),
+          appStat(
+            f.t("Energy added"),
+            `${f.number(totals.energyAddedKwh, 1)} kWh`,
+          ),
+          appStat(f.t("Charging cost"), f.cost(totals.cost)),
+          appStat(
+            f.t("Records"),
+            plural(input.trips.length, "trip", "trips", f),
+            {
+              detail: f.t(
+                "{0} drives · {1}",
+                totals.drives,
+                plural(totals.charges, "charge", "charges", f),
+              ),
+            },
+          ),
         ])
       : [],
     routes: input.routes
@@ -134,7 +163,7 @@ export function reportPage(
         return {
           title: group.label,
           total,
-          label: spokenLabel([group.label, ...total]),
+          label: spokenLabel([group.label, ...total], f.language),
           rows: group.items.map((item) =>
             item.kind === "trip"
               ? tripRow(item.trip, rated, f)
@@ -142,16 +171,16 @@ export function reportPage(
           ),
         };
       }),
-    notice: items.length ? null : "No drive and no charge in this range.",
+    notice: items.length ? null : f.t("No drive and no charge in this range."),
     exports: items.length
       ? [
           {
-            label: "Drives CSV",
+            label: f.t("Drives CSV"),
             path: `/api/cars/${car.id}/drives.csv${query}`,
             file: csvFileName("drives", car.name, now),
           },
           {
-            label: "Charges CSV",
+            label: f.t("Charges CSV"),
             path: `/api/cars/${car.id}/charges.csv${query}`,
             file: csvFileName("charges", car.name, now),
           },

@@ -124,3 +124,18 @@ describe("applySetting", () => {
     ).toBeNull();
   });
 });
+
+test("localizes app settings without changing option identifiers or time zones", () => {
+  const english = settingsPage(base, ["Asia/Shanghai"], "UTC");
+  const chinese = settingsPage(base, ["Asia/Shanghai"], "UTC", "zh-CN");
+  expect(english.groups[0]?.title).toBe("Units");
+  expect(chinese.groups[0]?.title).toBe("单位");
+  const timeZone = chinese.groups[1]?.items[0];
+  expect(timeZone?.kind).toBe("choice");
+  if (timeZone?.kind === "choice") {
+    expect(timeZone.options).toEqual([
+      { id: "auto", label: "自动（UTC）" },
+      { id: "Asia/Shanghai", label: "Asia/Shanghai" },
+    ]);
+  }
+});

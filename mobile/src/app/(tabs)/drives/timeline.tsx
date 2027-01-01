@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { TimelinePage } from "@contract";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -69,6 +70,7 @@ function TimelineDay({
   dimmed: boolean;
   onDay: (day: string | null) => void;
 }) {
+  const t = useT();
   const { previous, next, lastActive } = page;
   const swipe = useSwipe((step) => {
     if (step < 0) onDay(previous);
@@ -91,8 +93,11 @@ function TimelineDay({
         />
       ) : null}
       {page.stats.length ? <StatGrid stats={page.stats} /> : null}
-      <Panel title="Hour by hour">
-        <DayStrip today={page.strip} label={`${page.title}, hour by hour`} />
+      <Panel title={t("Hour by hour")}>
+        <DayStrip
+          today={page.strip}
+          label={t("{0}, hour by hour", page.title)}
+        />
       </Panel>
       {page.rows.length ? (
         <View style={styles.rows}>
@@ -102,8 +107,8 @@ function TimelineDay({
         </View>
       ) : (
         <EmptyState
-          title="No record yet"
-          text="TeslaMate recorded nothing on this day."
+          title={t("No record yet")}
+          text={t("TeslaMate recorded nothing on this day.")}
         />
       )}
     </View>

@@ -3,12 +3,14 @@ import { forgetAlertChoices } from "@/alerts/use-alerts";
 import { forgetExports } from "@/api/export-file";
 import { forgetStored } from "@/api/queries";
 import { useConnectionState } from "./connection-provider";
+import { retireConnection } from "./active";
 import type { Connection } from "./server";
 
 export function useForgetPhone(): (connection: Connection) => Promise<void> {
   const queryClient = useQueryClient();
   const { forget } = useConnectionState();
   return async (connection) => {
+    retireConnection(connection);
     await forget();
     queryClient.clear();
     forgetStored(connection);

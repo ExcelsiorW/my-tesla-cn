@@ -94,12 +94,15 @@ export function dayStrip(
     })),
     now: Math.min(1, Math.max(0, share(now))),
     hours: [0, 6, 12, 18, 24].map((hour) => f.hour(hour)),
-    legend: dayLegend(today, now),
+    legend: dayLegend(today, now).map((entry) => ({
+      ...entry,
+      label: f.t(entry.label),
+    })),
   };
 }
 
 function lastDriveLine(drive: Drive | null, f: Formatter, now: Date): string {
-  if (!drive) return "No drive yet";
+  if (!drive) return f.t("No drive yet");
   return `${drive.from} → ${drive.to} · ${f.distance(drive.distanceKm)} · ${f.duration(drive.durationMin)} · ${f.day(drive.startAt, now)} ${f.clock(drive.startAt)}`;
 }
 
@@ -108,10 +111,10 @@ function lastChargeLine(
   f: Formatter,
   now: Date,
 ): string {
-  if (!charge) return "No charge yet";
+  if (!charge) return f.t("No charge yet");
   const done = charge.endAt
     ? `+${f.energy(charge.energyAddedKwh)} · ${charge.startLevel ?? "—"}% → ${charge.endLevel ?? "—"}%`
-    : `${ongoingText} since ${f.clock(charge.startAt)}`;
+    : f.t("{0} since {1}", f.t(ongoingText), f.clock(charge.startAt));
   return `${charge.place} · ${done} · ${f.day(charge.startAt, now)}`;
 }
 
@@ -122,15 +125,21 @@ function parkedAt(
   now: Date,
 ): { place: string | null; since: string | null } {
   const place = drive?.to ?? charge?.place ?? null;
+  const missing = drive ? drive.toMissing : charge?.placeMissing;
   return {
-    place: place === unknownPlace ? null : place,
+    place: (missing ?? place === unknownPlace) ? null : place,
     since: drive ? parkedSince(drive.endAt, f, now) : null,
   };
 }
 
 function parkedSince(endAt: Date, f: Formatter, now: Date): string {
   const minutes = Math.max(0, (now.getTime() - endAt.getTime()) / 60000);
-  return `Parked since ${f.dayInline(endAt, now)} at ${f.clock(endAt)} · ${f.span(minutes)}`;
+  return f.t(
+    "Parked since {0} at {1} · {2}",
+    f.dayInline(endAt, now),
+    f.clock(endAt),
+    f.span(minutes),
+  );
 }
 
 function tireValue(
@@ -156,7 +165,8 @@ export function overviewPage(
   const chargingNow =
     liveNow?.charging.state === "Charging" ? liveNow.charging : null;
   const current = liveActivity(liveNow?.state ?? null) ?? carActivity(snapshot);
-  const activity = activityLabel(current);
+  const rawActivity = activityLabel(current);
+  const activity = { ...rawActivity, label: f.t(rawActivity.label) };
   const driving = current === "driving" || snapshot.driving;
   const lastSeen = snapshot.positionAt ?? snapshot.stateSince;
   const charging = snapshot.charging || chargingNow !== null;
@@ -183,14 +193,17 @@ export function overviewPage(
       ? "—"
       : `${f.number(Math.round(odometer))} ${f.units.distance}`;
   const seenText = lastSeen
-    ? `Last seen ${f.dayInline(lastSeen, now)} at ${f.clock(lastSeen)}`
-    : "Never seen";
-  const caption = batteryCaption({
-    level: snapshot.batteryLevel,
-    usableLevel: snapshot.usableBatteryLevel,
-    charging,
-    limitPercent: chargingNow?.limitPercent,
-  });
+    ? f.t("Last seen {0} at {1}", f.dayInline(lastSeen, now), f.clock(lastSeen))
+    : f.t("Never seen");
+  const caption = batteryCaption(
+    {
+      level: snapshot.batteryLevel,
+      usableLevel: snapshot.usableBatteryLevel,
+      charging,
+      limitPercent: chargingNow?.limitPercent,
+    },
+    f.t,
+  );
   const tiles = liveNow && live?.hasValues ? liveTiles(liveNow, f) : [];
   const powerText =
     chargingNow?.powerKw === null || chargingNow?.powerKw === undefined
@@ -201,7 +214,7 @@ export function overviewPage(
         powerText,
         chargingNow.limitPercent === null
           ? null
-          : `to ${Math.round(chargingNow.limitPercent)}%`,
+          : f.t("to {0}%", Math.round(chargingNow.limitPercent)),
       ])
     : null;
   const lockCallout: OverviewCallout[] =
@@ -210,11 +223,11 @@ export function overviewPage(
           {
             key: "lock",
             side: "top",
-            label: "Security",
+            label: f.t("Security"),
             value:
               joined([
-                liveNow.locked ? "Locked" : "Unlocked",
-                liveNow.sentryMode === true && "Sentry Mode on",
+                f.t(liveNow.locked ? "Locked" : "Unlocked"),
+                liveNow.sentryMode === true && f.t("Sentry Mode on"),
               ]) ?? "—",
             tone: liveNow.locked ? "normal" : "warning",
           },
@@ -225,7 +238,7 @@ export function overviewPage(
         {
           key: "battery",
           side: "left",
-          label: "Battery",
+          label: f.t("Battery"),
           value: joined([batteryText, rangeText]) ?? "—",
           tone: batteryCalloutTones[
             batteryTone(snapshot.batteryLevel, charging)
@@ -236,7 +249,7 @@ export function overviewPage(
           ? {
               key: "charging",
               side: "right",
-              label: "Charging",
+              label: f.t("Charging"),
               value: chargeText,
               tone: "charge",
             }
@@ -244,14 +257,14 @@ export function overviewPage(
             ? {
                 key: "plug",
                 side: "right",
-                label: "Charge port",
-                value: "Plugged in",
+                label: f.t("Charge port"),
+                value: f.t("Plugged in"),
                 tone: "normal",
               }
             : {
                 key: "odometer",
                 side: "right",
-                label: "Odometer",
+                label: f.t("Odometer"),
                 value: odometerText,
                 tone: "normal",
               },
@@ -275,53 +288,56 @@ export function overviewPage(
         .join(" · ")
     : tiles.length
       ? null
-      : "No live values yet";
+      : f.t("No live values yet");
   const menu: OverviewMenuRow[] = [
     {
       key: "drives",
-      title: "Drives",
+      title: f.t("Drives"),
       subtitle: show.recent ? lastDriveLine(input.lastDrive, f, now) : null,
     },
     {
       key: "charging",
-      title: "Charging",
+      title: f.t("Charging"),
       subtitle: show.recent ? lastChargeLine(input.lastCharge, f, now) : null,
     },
     {
       key: "battery",
-      title: "Battery",
+      title: f.t("Battery"),
       subtitle:
         joined([
-          coldBatteryText({
-            level: snapshot.batteryLevel,
-            usableLevel: snapshot.usableBatteryLevel,
-          }),
-          health !== null && `Health ${f.number(health, 1)}%`,
-          estimate && `Capacity ${f.number(estimate.nowKwh, 1)} kWh`,
-        ]) ?? "No long charge yet",
+          coldBatteryText(
+            {
+              level: snapshot.batteryLevel,
+              usableLevel: snapshot.usableBatteryLevel,
+            },
+            f.t,
+          ),
+          health !== null && f.t("Health {0}%", f.number(health, 1)),
+          estimate && f.t("Capacity {0} kWh", f.number(estimate.nowKwh, 1)),
+        ]) ?? f.t("No long charge yet"),
     },
     {
       key: "stats",
-      title: "Stats",
+      title: f.t("Stats"),
       subtitle: joined([
-        periodLabel(input.period),
+        periodLabel(input.period, f),
         input.driven.drives
           ? `${f.number(distanceTotal)} ${f.units.distance}`
-          : "No drive",
+          : f.t("No drive"),
         whPerKm !== null && f.efficiency(whPerKm),
       ]),
     },
     {
       key: "places",
-      title: "Places",
-      subtitle: placesSummary(input.visitedCount, input.period),
+      title: f.t("Places"),
+      subtitle: placesSummary(input.visitedCount, input.period, f),
     },
     ...(showLocation
       ? [
           {
             key: "location" as const,
-            title: "Location",
-            subtitle: parked.place || "Map and Open in Maps",
+            title: f.t("Location"),
+            subtitle: parked.place || f.t("Map and Open in Maps"),
           },
         ]
       : []),
@@ -329,15 +345,18 @@ export function overviewPage(
       ? [
           {
             key: "status" as const,
-            title: "Status",
+            title: f.t("Status"),
             subtitle: liveCard ? statusSummary : null,
           },
         ]
       : []),
-    { key: "settings", title: "Settings", subtitle: null },
+    { key: "settings", title: f.t("Settings"), subtitle: null },
   ];
+  const recap = recapOffer(now, f.timeZone);
   return {
-    recap: recapOffer(now, f.timeZone),
+    recap: recap
+      ? { ...recap, label: f.t("Play my {0} recap", recap.year) }
+      : null,
     car: {
       id: car.id,
       name: car.name,
@@ -348,20 +367,23 @@ export function overviewPage(
     activity: {
       label: activity.label,
       tone: activity.tone,
-      updated: `Updated ${f.relative(lastSeen, now).toLowerCase()}`,
+      updated: f.t("Updated {0}", f.relative(lastSeen, now).toLowerCase()),
     },
     callouts,
     menu,
     empty: hasData
       ? null
-      : `TeslaMate fills this page after ${car.name} wakes up and sends its first position.`,
+      : f.t(
+          "TeslaMate fills this page after {0} wakes up and sends its first position.",
+          car.name,
+        ),
     battery: hasData
       ? {
           level: snapshot.batteryLevel,
           usable: snapshot.usableBatteryLevel,
           value: appValue(
             snapshot.batteryLevel === null ? "—" : `${snapshot.batteryLevel}%`,
-            assessBatteryLevel(snapshot.batteryLevel, charging),
+            assessBatteryLevel(snapshot.batteryLevel, charging, f.t),
           ),
           range: rangeText ?? "—",
           caption,
@@ -371,17 +393,17 @@ export function overviewPage(
       : null,
     stats: hasData
       ? statsWithValue([
-          appStat("Odometer", odometerText),
-          appStat("Outside", f.temperature(snapshot.outsideTemp)),
-          appStat("Cabin", f.temperature(snapshot.insideTemp), {
+          appStat(f.t("Odometer"), odometerText),
+          appStat(f.t("Outside"), f.temperature(snapshot.outsideTemp)),
+          appStat(f.t("Cabin"), f.temperature(snapshot.insideTemp), {
             detail:
               snapshot.climateOn === null
                 ? null
                 : snapshot.climateOn
-                  ? "Climate on"
-                  : "Climate off",
+                  ? f.t("Climate on")
+                  : f.t("Climate off"),
           }),
-          appStat("Software", snapshot.softwareVersion ?? "—"),
+          appStat(f.t("Software"), snapshot.softwareVersion ?? "—"),
         ])
       : [],
     live: liveCard
@@ -391,10 +413,13 @@ export function overviewPage(
             ...tile,
             fullAt: tile.fullAt?.toISOString() ?? null,
           })),
-          notices: liveNotices(liveCard),
+          notices: liveNotices(liveCard, f.t),
           empty: liveCard.hasValues
             ? null
-            : `No live values yet. TeslaMate sends them when ${car.name} is online.`,
+            : f.t(
+                "No live values yet. TeslaMate sends them when {0} is online.",
+                car.name,
+              ),
         }
       : null,
     history:
@@ -402,7 +427,7 @@ export function overviewPage(
         ? input.history.map((event) => ({
             key: `${event.kind}-${event.at}`,
             icon: historyIcon(event),
-            title: historyText(event),
+            title: f.t(historyText(event)),
             when: `${f.day(new Date(event.at), now)} ${f.clock(new Date(event.at))}`,
             tone:
               event.kind === "locked" && !event.value ? "warning" : "normal",
@@ -444,7 +469,7 @@ export function overviewPage(
               snapshot.outsideTemp,
             ),
             warnings: input.leaks.map((leak) =>
-              leakWarning(leak, (bar) => f.pressure(bar)),
+              leakWarning(leak, (bar) => f.pressure(bar), f.t),
             ),
           }
         : null,

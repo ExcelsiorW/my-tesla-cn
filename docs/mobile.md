@@ -1,6 +1,8 @@
 # Mobile app
 
-Build the native app from [mobile/](../mobile/) in the same checkout as the server. The [Expo config](../mobile/app.config.ts) sets app version **1.0.0**. The [web package](../package.json) retains upstream version **2.5.0**. The native app uses English. The web language setting applies to desktop and mobile browsers.
+Build the native app from [mobile/](../mobile/) in the same checkout as the server. The [Expo config](../mobile/app.config.ts) sets app version **1.0.0**. The [web package](../package.json) is version **3.0.0**. Choose English or 简体中文 on the Connect screen or under **Settings → Language**. The choice belongs to this phone. The web language setting applies separately to desktop and mobile browsers. New installs start in English.
+
+For the SDK 58 dependency update, rebuild the iOS and Android clients using the [mobile lockfile](../mobile/bun.lock). Deploying the web server leaves the installed phone app unchanged.
 
 [Build the app](#run-on-a-simulator-or-a-phone) · [Pair a phone](#sign-in-to-a-real-server) · [Set up alerts](#push-alerts) · [Browse all screens](screenshots.md#mobile-app)
 
@@ -20,7 +22,7 @@ The screenshots show synthetic data in the iPhone simulator. The app reads the [
 | **Drives** | Open a trip to see its stops. Select a drive for the route, charts and GPX file. Swipe between days in **Timeline**. **Report** combines trips and charges for a date range and exports CSV files. |
 | **Charging** | Compare daily energy totals. Open a session for the cost breakdown and power curve. **Charging insights** compares AC and DC use, rates and time to charge. |
 | **Insights** | Choose **Battery** for capacity estimates. **Stats** includes energy use and **Year in review**. **Places** shows visits, frequent routes and roads traveled. |
-| **Settings** | Set the theme on this phone. Change units and map options for your account. Choose alerts for this device or sign out. |
+| **Settings** | Set the language and theme on this phone. Change units and map options for your account. Choose alerts for this device or sign out. |
 
 ### December recap
 
@@ -34,7 +36,7 @@ From December 1 through 31, open **Overview** and tap the recap button. It shows
 
 ### Data and display
 
-The phone keeps the car list and your last settings. If a refresh fails, the screen keeps the old values and shows a notice. Pull down to try again. With the [MQTT feed](live-status.md) on, Overview and an open charge also refresh when the car changes.
+The phone keeps the car list and your last settings for each selected language. Switching languages reloads server-formatted text. Offline, you can use the last settings saved in that language. If a refresh fails, the screen keeps the old values and shows a notice. Pull down to try again. With the [MQTT feed](live-status.md) on, Overview and an open charge also refresh when the car changes.
 
 Large text moves row details and figures onto separate lines. On wide screens, Overview places the menu beside the car. Other screens center the main content. See [large text](decisions/0042-large-text-layout.md) and [wide screens](decisions/0043-a-readable-column-on-wide-screens.md).
 
@@ -107,6 +109,8 @@ The code holds the server address, the car, and a single-use code that lasts 90 
 
 iOS keeps the Keychain entries of an app when a person deletes the app. Android removes the Keystore entries, and Android Auto Backup does not hold them. So at the first start of a new install, the app deletes the server address, the phone token, the chosen car, and the alert choices of the earlier install, and shows the Connect screen. An app update keeps the connection. The app cannot run when a person deletes it, so the token stays valid on the server until **Account** on the web signs the phone out, or for 90 days after its last use. Sign out in the Settings tab before you delete the app. [Decision 0040](decisions/0040-a-new-install-starts-signed-out.md) explains the rule.
 
+The operating system controls the language of its permission dialogs. The iOS camera explanation includes English and Simplified Chinese resources and follows the system language. A native rebuild is required to include them.
+
 ## Push alerts
 
 The server watches the TeslaMate MQTT feed and sends an alert when an event happens. It needs `MQTT_URL`. Read [Live status](live-status.md).
@@ -120,7 +124,7 @@ The server watches the TeslaMate MQTT feed and sends an alert when an event happ
 | Software update | The car has a new software update |
 | Tire pressure | The car warns about a tire |
 
-`GET /api/push` lists these events, so a new event on the server shows in the app without an app update. Each alert has its own notification channel on Android, so the phone settings can mute one kind.
+`GET /api/push` lists these events, so a new event on the server shows in the app without an app update. Each alert has its own notification channel on Android, so the phone settings can mute one kind. The phone registers its selected language with the server. Changing language updates the registration and channel names when the server is reachable. Older registrations keep English.
 
 ### Set up push for your own build
 
@@ -136,7 +140,7 @@ The server watches the TeslaMate MQTT feed and sends an alert when an event happ
 4. Optional: turn on enhanced push security in the Expo dashboard, and set its token as `EXPO_ACCESS_TOKEN` on the My Tesla server.
 5. In the app, open Settings, turn on an alert, and press "Send a test alert".
 
-The server keeps the tokens in `push-devices.json` next to the Settings file. Sign out in the app removes the push token of the phone. Each push token remembers the phone session that saved it, and the server sends alerts only to phones that are still signed in, so a phone signed out from the web gets no more alerts.
+The server keeps the tokens, selected event IDs and phone language in `push-devices.json` next to the Settings file. Sign out in the app removes the push token of the phone. Each push token remembers the phone session that saved it, and the server sends alerts only to phones that are still signed in, so a phone signed out from the web gets no more alerts.
 
 ### Add an event
 
@@ -176,6 +180,7 @@ The following paths are relative to the repository root.
 | [Mobile API](../mobile/src/api/) | The request with the phone token, the shape check of each answer, and one query hook for each endpoint. A 401 signs the phone out. |
 | [Car selection](../mobile/src/car/) and [connection](../mobile/src/connection/) | Active car, server address, pairing and secure storage |
 | [Alerts](../mobile/src/alerts/) and [navigation](../mobile/src/navigation/) | Android channels, notification routing, headers and typed destinations |
+| [Language](../mobile/src/i18n/) | Phone language choice and text translations, independent of the web setting |
 | [Theme](../mobile/src/theme/) and [hooks](../mobile/src/hooks/) | Palette, typography, reduced motion, refresh and gestures |
 | [Server types](../src/lib/app/contract.ts) | The types of every answer, shared by the server and the app |
 | [Story controls](../shared/recap-story.ts) and [image layout](../shared/recap-photos.ts) | Both players use the same chapters and car image positions. |

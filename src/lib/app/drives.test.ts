@@ -3,6 +3,7 @@ import { createFormatter } from "../format";
 import { defaultPreferences } from "../preferences";
 import type { Car, Charge, Drive } from "../queries";
 import { buildTrips } from "../trip";
+import { appFormatter } from "./locale";
 import { driveDetail, driveList, leftOpenNotice, tripDetail } from "./drives";
 
 const f = createFormatter(defaultPreferences, "Europe/Istanbul");
@@ -271,4 +272,19 @@ describe("tripDetail", () => {
     expect(labels(trips[0]!)).not.toContain("Charging cost");
     expect(labels(trips[0]!)).toHaveLength(7);
   });
+});
+
+test("Chinese list text preserves place names that match translation keys", () => {
+  const one = drive(29, at(12), at(12, 20), "Battery", "Home");
+  const trip = buildTrips(
+    [{ driveId: 29, tripId: 29, chargedBefore: false }],
+    [one],
+    [],
+  );
+  const zh = appFormatter(defaultPreferences, "Europe/Istanbul", "zh-CN");
+  const row = driveList(trip, car, zh, now).sections[0]!.rows[0]!;
+  expect(row.title).toBe("Home");
+  expect(row.subtitle).toContain("Battery");
+  expect(row.subtitle).not.toContain("from Battery");
+  expect(row.label).toContain("公里");
 });

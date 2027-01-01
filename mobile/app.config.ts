@@ -18,6 +18,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",
   backgroundColor: "#111215",
+  locales: {
+    en: "./locales/en.json",
+    "zh-Hans": "./locales/zh-Hans.json",
+  },
   ios: {
     bundleIdentifier: identifier,
     supportsTablet: true,

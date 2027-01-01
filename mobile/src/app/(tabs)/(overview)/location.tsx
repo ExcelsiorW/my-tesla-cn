@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { Linking, StyleSheet, View } from "react-native";
 import { useOverview } from "@/api/queries";
 import { useCar } from "@/car/car-provider";
@@ -11,6 +12,7 @@ import { mapsUrl } from "@/navigation/maps";
 import { space } from "@/theme/tokens";
 
 export default function LocationScreen() {
+  const t = useT();
   const { car } = useCar();
   const overview = useOverview(car.id);
   const refresh = useRefresh(overview);
@@ -22,13 +24,15 @@ export default function LocationScreen() {
           if (!location) {
             return (
               <EmptyState
-                title="No map"
-                text="Maps are off in Settings, or TeslaMate has no position yet."
+                title={t("No map")}
+                text={t(
+                  "Maps are off in Settings, or TeslaMate has no position yet.",
+                )}
               />
             );
           }
           return (
-            <MapSection title={`Where ${page.car.name} is`}>
+            <MapSection title={t("Where {0} is", page.car.name)}>
               {location.place || location.since ? (
                 <View accessible style={styles.place}>
                   {location.place ? (
@@ -43,11 +47,11 @@ export default function LocationScreen() {
                 size="hero"
                 latitude={location.latitude}
                 longitude={location.longitude}
-                label={`Map of where ${page.car.name} is`}
+                label={t("Map of where {0} is", page.car.name)}
               />
               <Text variant="label">{page.activity.updated}</Text>
               <Button
-                label="Open in Maps"
+                label={t("Open in Maps")}
                 kind="secondary"
                 onPress={() =>
                   Linking.openURL(

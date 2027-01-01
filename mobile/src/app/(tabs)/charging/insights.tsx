@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { PeriodId } from "@contract";
 import { Stack } from "expo-router";
 import { useState } from "react";
@@ -9,13 +10,14 @@ import { Screen } from "@/components/screen";
 import { useRefresh } from "@/hooks/use-refresh";
 
 export default function ChargingInsightsScreen() {
+  const t = useT();
   const { car } = useCar();
   const [period, setPeriod] = useState<PeriodId | null>(null);
   const insight = useInsight(car.id, "charging", period);
   const refresh = useRefresh(insight);
   return (
     <Screen refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}>
-      <Stack.Screen options={{ title: "Charging insights" }} />
+      <Stack.Screen options={{ title: t("Charging insights") }} />
       <QueryView query={insight}>
         {(page) => (
           <InsightBody

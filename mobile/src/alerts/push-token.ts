@@ -9,6 +9,8 @@ import {
 } from "expo-notifications";
 import { Platform } from "react-native";
 import type { PushEvent } from "@contract";
+import { readLanguage } from "@/i18n/provider";
+import { appTranslate } from "@/i18n/language";
 import { palettes } from "@/theme/palette";
 
 export class PushSetupError extends Error {
@@ -33,13 +35,23 @@ export async function createChannels(
 
 export async function pushToken(ask: boolean): Promise<string | null> {
   if (!Device.isDevice) {
-    throw new PushSetupError("Push alerts need a real phone, not a simulator.");
+    throw new PushSetupError(
+      appTranslate(
+        readLanguage(),
+        "Push alerts need a real phone, not a simulator.",
+      ),
+    );
   }
   const projectId =
     Constants.easConfig?.projectId ??
     Constants.expoConfig?.extra?.eas?.projectId;
   if (!projectId) {
-    throw new PushSetupError("Set EAS_PROJECT_ID and build the app again.");
+    throw new PushSetupError(
+      appTranslate(
+        readLanguage(),
+        "Set EAS_PROJECT_ID and build the app again.",
+      ),
+    );
   }
   const current = await getPermissionsAsync();
   const granted =

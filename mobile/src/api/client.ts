@@ -1,5 +1,7 @@
 import { authorization, type Connection } from "@/connection/server";
 import { responseProblem } from "./responses";
+import { readLanguage } from "@/i18n/provider";
+import { appTranslate, type AppLanguage } from "@/i18n/language";
 
 const timeoutMs = 15_000;
 
@@ -15,6 +17,7 @@ type RequestOptions = {
   method?: "GET" | "PUT" | "POST" | "DELETE";
   body?: unknown;
   timeoutMs?: number;
+  language?: AppLanguage;
 };
 
 async function serverMessage(response: Response): Promise<string | null> {
@@ -32,6 +35,9 @@ export async function request(
   path: string,
   options: RequestOptions = {},
 ): Promise<unknown> {
+  const language = options.language ?? readLanguage();
+  const t = (key: string, ...values: (string | number)[]) =>
+    appTranslate(language, key, ...values);
   const controller = new AbortController();
   const timer = setTimeout(
     () => controller.abort(),
@@ -43,6 +49,7 @@ export async function request(
       method: options.method ?? "GET",
       headers: {
         Accept: "application/json",
+        "X-My-Tesla-Language": language,
         ...(options.body === undefined
           ? {}
           : { "Content-Type": "application/json" }),
@@ -54,20 +61,24 @@ export async function request(
     });
   } catch {
     throw new ApiError(
-      "The server did not answer. Check the address and the network.",
+      t("The server did not answer. Check the address and the network."),
     );
   } finally {
     clearTimeout(timer);
   }
   if (response.status === 401 && connection.token) {
     throw new SignedOutError(
-      (await serverMessage(response)) ??
-        "This phone is signed out. Pair it again from Settings on the web.",
+      t("This phone is signed out. Pair it again from Settings on the web."),
     );
   }
   const contentType = response.headers.get("content-type");
   const message = response.ok ? null : await serverMessage(response);
-  const problem = responseProblem(response.status, contentType, message);
-  if (problem) throw new ApiError(problem);
+  const problem = responseProblem(
+    response.status,
+    contentType,
+    message,
+    language,
+  );
+  if (problem) throw new ApiError(t(problem));
   return response.status === 204 ? null : response.json();
 }

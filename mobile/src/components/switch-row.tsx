@@ -1,3 +1,4 @@
+import { useLanguage } from "@/i18n/provider";
 import { StyleSheet, Switch, View } from "react-native";
 import { space } from "@/theme/tokens";
 import { usePalette } from "@/theme/use-palette";
@@ -16,6 +17,7 @@ export function SwitchRow({
   disabled: boolean;
   onChange: (value: boolean) => void;
 }) {
+  const { language } = useLanguage();
   const palette = usePalette();
   return (
     <View style={styles.row}>
@@ -24,6 +26,7 @@ export function SwitchRow({
         {detail ? <Text variant="caption">{detail}</Text> : null}
       </View>
       <Switch
+        accessibilityLanguage={language}
         accessibilityLabel={label}
         value={value}
         disabled={disabled}

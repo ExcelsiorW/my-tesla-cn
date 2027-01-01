@@ -180,3 +180,56 @@ describe("deadTokens", () => {
     ).toEqual([other]);
   });
 });
+
+describe("notification languages", () => {
+  test("keeps old registrations English and restores an explicit Chinese choice", () => {
+    const old = parseDevice({ token, events: ["charging-complete"] }, now)!;
+    const chinese = parseDevice(
+      { token: other, events: ["charging-complete"], language: "zh-CN" },
+      now,
+    )!;
+    expect(old.language).toBeUndefined();
+    expect(parseDevices({ devices: [old, chinese] })[1]?.language).toBe(
+      "zh-CN",
+    );
+    expect(
+      parseDevice(
+        { token: other, events: ["charging-complete"], language: "en" },
+        now,
+      )?.language,
+    ).toBeUndefined();
+  });
+
+  test("renders each phone's language without translating car names", () => {
+    const alerts = [
+      {
+        event: "charging-complete" as const,
+        body: "Battery reached 80%.",
+        message: {
+          key: "{0} reached {1}.",
+          values: ["Battery", "80%"],
+          translate: [1],
+        },
+      },
+    ];
+    const messages = alertMessages(
+      [
+        device(["charging-complete"]),
+        { ...device(["charging-complete"], other), language: "zh-CN" },
+      ],
+      2,
+      alerts,
+    );
+    expect(messages.map(({ title, body }) => ({ title, body }))).toEqual([
+      { title: "Charging complete", body: "Battery reached 80%." },
+      { title: "充电完成", body: "Battery 已充至 80%。" },
+    ]);
+    expect(
+      alertMessages(
+        [{ ...device(["charging-complete"]), language: "zh-CN" }],
+        2,
+        [{ event: "charging-complete", body: "Unknown legacy message" }],
+      )[0]?.body,
+    ).toBe("Unknown legacy message");
+  });
+});

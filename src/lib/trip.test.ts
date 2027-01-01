@@ -436,6 +436,23 @@ describe("tripDestination", () => {
     });
   });
 
+  test("localized placeholders and same-named geofences are distinct", () => {
+    const [road] = roadTrips();
+    const destination = (hidden: boolean) =>
+      tripDestination({
+        ...road,
+        from: "未知地点",
+        to: "未知地点",
+        drives: road.drives.map((drive) => ({
+          ...drive,
+          fromMissing: hidden,
+          toMissing: hidden,
+        })),
+      });
+    expect(destination(true).roundTrip).toBe(false);
+    expect(destination(false).roundTrip).toBe(true);
+  });
+
   test("keeps the end of a loop without a stop", () => {
     const [loop] = buildTrips(
       [{ driveId: 1, tripId: 1, chargedBefore: false }],

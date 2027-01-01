@@ -1,3 +1,4 @@
+import { useLanguage } from "@/i18n/provider";
 import { useEffect, useState } from "react";
 import {
   Animated,
@@ -27,6 +28,7 @@ export function SegmentedControl<Id extends string>({
   onChange: (id: Id) => void;
   size?: "regular" | "compact";
 }) {
+  const { language } = useLanguage();
   const palette = usePalette();
   const reduced = useReducedMotion();
   const [frames, setFrames] = useState<Partial<Record<Id, LayoutRectangle>>>(
@@ -58,6 +60,7 @@ export function SegmentedControl<Id extends string>({
   const compact = size === "compact";
   return (
     <View
+      accessibilityLanguage={language}
       accessibilityRole="tablist"
       accessibilityLabel={label}
       style={[styles.track, { backgroundColor: palette.card }]}
@@ -75,6 +78,7 @@ export function SegmentedControl<Id extends string>({
         return (
           <Pressable
             key={item.id}
+            accessibilityLanguage={language}
             accessibilityRole="tab"
             accessibilityLabel={item.label}
             accessibilityState={{ selected }}

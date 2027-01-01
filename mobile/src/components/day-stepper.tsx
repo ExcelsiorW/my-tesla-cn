@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { Pressable, StyleSheet, View } from "react-native";
 import { radius, space } from "@/theme/tokens";
 import { usePalette } from "@/theme/use-palette";
@@ -16,6 +17,7 @@ export function DayStepper({
   onNext: (() => void) | null;
   onToday: (() => void) | null;
 }) {
+  const t = useT();
   const palette = usePalette();
   return (
     <View style={styles.row}>
@@ -26,7 +28,7 @@ export function DayStepper({
         {onToday ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Today"
+            accessibilityLabel={t("Today")}
             onPress={onToday}
             android_ripple={{ color: palette.accent, foreground: true }}
             style={({ pressed }) => [
@@ -35,15 +37,19 @@ export function DayStepper({
               pressed && styles.pressed,
             ]}
           >
-            <Text variant="strong">Today</Text>
+            <Text variant="strong">{t("Today")}</Text>
           </Pressable>
         ) : null}
         <StepButton
           icon={icons.chevronLeft}
-          label="Day before"
+          label={t("Day before")}
           onPress={onPrevious}
         />
-        <StepButton icon={icons.chevron} label="Day after" onPress={onNext} />
+        <StepButton
+          icon={icons.chevron}
+          label={t("Day after")}
+          onPress={onNext}
+        />
       </View>
     </View>
   );

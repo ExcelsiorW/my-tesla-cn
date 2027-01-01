@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { Stack, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useLiveChanges } from "@/api/live";
@@ -24,6 +25,7 @@ import { space } from "@/theme/tokens";
 const countdownMs = 15_000;
 
 export function ChargeScreen({ chargeId }: { chargeId: string }) {
+  const t = useT();
   const router = useRouter();
   const { car } = useCar();
   const charge = useCharge(car.id, chargeId);
@@ -33,7 +35,7 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
   const step = (id: number) => router.setParams({ chargeId: String(id) });
   return (
     <Screen refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}>
-      <Stack.Screen options={{ title: charge.data?.title ?? "Charge" }} />
+      <Stack.Screen options={{ title: charge.data?.title ?? t("Charge") }} />
       <QueryView query={charge}>
         {(detail) => {
           const left = chargeLeftText(detail.fullAt, now);
@@ -51,12 +53,12 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
                 <View style={styles.steps}>
                   <StepButton
                     icon={icons.chevronLeft}
-                    label="Older charge"
+                    label={t("Older charge")}
                     onPress={previous === null ? null : () => step(previous)}
                   />
                   <StepButton
                     icon={icons.chevron}
-                    label="Newer charge"
+                    label={t("Newer charge")}
                     onPress={next === null ? null : () => step(next)}
                   />
                 </View>
@@ -74,7 +76,11 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
               {detail.levels ? (
                 <View
                   accessible
-                  accessibilityLabel={`Battery from ${detail.levels.start}% to ${detail.levels.end}%`}
+                  accessibilityLabel={t(
+                    "Battery from {0}% to {1}%",
+                    detail.levels.start,
+                    detail.levels.end,
+                  )}
                 >
                   <LevelBar levels={detail.levels} wide />
                   <View style={styles.levels}>
@@ -90,7 +96,7 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
                 <StatGrid stats={detail.stats} />
               </View>
               {detail.cost ? (
-                <Panel title="Cost breakdown">
+                <Panel title={t("Cost breakdown")}>
                   <StatGrid stats={detail.cost.stats} />
                   {detail.cost.note ? (
                     <Text variant="caption">{detail.cost.note}</Text>
@@ -103,11 +109,11 @@ export function ChargeScreen({ chargeId }: { chargeId: string }) {
                 </Panel>
               ))}
               {detail.location ? (
-                <MapSection title="Location">
+                <MapSection title={t("Location")}>
                   <LocationMap
                     latitude={detail.location.latitude}
                     longitude={detail.location.longitude}
-                    label={`Map of the charge at ${detail.title}`}
+                    label={t("Map of the charge at {0}", detail.title)}
                     size="card"
                   />
                 </MapSection>

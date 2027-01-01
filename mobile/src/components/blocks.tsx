@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { AppBlock } from "@contract";
 import { StyleSheet, View } from "react-native";
 import { space } from "@/theme/tokens";
@@ -211,6 +212,7 @@ function Note({ block }: { block: Extract<AppBlock, { kind: "note" }> }) {
 }
 
 export function Block({ block, stack }: { block: AppBlock; stack: TabStack }) {
+  const t = useT();
   switch (block.kind) {
     case "stats":
       return <StatGrid stats={block.stats} />;
@@ -236,7 +238,7 @@ export function Block({ block, stack }: { block: AppBlock; stack: TabStack }) {
           routes={block.routes}
           markers={[]}
           width={2}
-          label="Every road driven"
+          label={t("Every road driven")}
         />
       );
     case "note":

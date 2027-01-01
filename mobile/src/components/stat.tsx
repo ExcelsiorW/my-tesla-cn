@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { AppStat } from "@contract";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 import { space } from "@/theme/tokens";
@@ -20,6 +21,7 @@ export function Stat({
   stat: AppStat;
   size?: "value" | "title";
 }) {
+  const t = useT();
   const palette = usePalette();
   const wide = useLargeText();
   const { value } = stat;
@@ -62,7 +64,7 @@ export function Stat({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={statLabel(stat)}
-      accessibilityHint="Explains the value"
+      accessibilityHint={t("Explains the value")}
       onPress={() => Alert.alert(stat.label, note)}
       style={({ pressed }) => [
         styles.stat,

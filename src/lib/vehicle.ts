@@ -196,6 +196,7 @@ export type PlaceParts = {
 };
 
 export type PlaceStyle = {
+  fallback?: string;
   placeNames: "geofence" | "address";
   addressDetail: "full" | "street" | "city";
 };
@@ -211,15 +212,22 @@ export function placeLabel(
   place: PlaceParts,
   style: PlaceStyle = fullPlaceStyle,
 ): string {
+  return visiblePlace(place, style) ?? style.fallback ?? unknownPlace;
+}
+
+export function visiblePlace(
+  place: PlaceParts,
+  style: PlaceStyle,
+): string | null {
   if (style.placeNames === "geofence" && place.geofence) return place.geofence;
   if (style.addressDetail === "city") {
-    return place.city || unknownPlace;
+    return place.city || null;
   }
   if (style.addressDetail === "street") {
-    return place.road || place.city || unknownPlace;
+    return place.road || place.city || null;
   }
   if (place.name) return place.name;
   const street = [place.road, place.houseNumber].filter(Boolean).join(" ");
   if (street && place.city) return `${street}, ${place.city}`;
-  return street || place.city || unknownPlace;
+  return street || place.city || null;
 }

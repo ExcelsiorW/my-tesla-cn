@@ -1,6 +1,10 @@
-import type { PeriodId, SettingItem, SettingsPage } from "@contract";
+import type {
+  BriefingPeriod,
+  PeriodId,
+  SettingItem,
+  SettingsPage,
+} from "@contract";
 import {
-  keepPreviousData,
   useIsMutating,
   useMutation,
   useQuery,
@@ -9,9 +13,22 @@ import {
 import { useIsFocused } from "expo-router";
 import { Storage } from "expo-sqlite/kv-store";
 import { useConnection } from "@/connection/connection-provider";
+import { useLanguage } from "@/i18n/provider";
+import { appTranslate } from "@/i18n/language";
 import type { Connection } from "@/connection/server";
+import { connectionIsActive } from "@/connection/active";
 import { ApiError, request } from "./client";
 import {
+  allStoredAnswerKeys,
+  appQueryKey,
+  attemptStorage,
+  canKeepPrevious,
+  staleSettingsKeys,
+  storedAnswerKey,
+  type StoredAnswer,
+} from "./query-keys";
+import {
+  briefingPage,
   carList,
   chargeDetail,
   chargeList,
@@ -41,21 +58,12 @@ type AppQuery<T> = {
   refetchInterval?: number;
   timeoutMs?: number;
   keepPrevious?: boolean;
-  stored?: string;
+  stored?: StoredAnswer;
 };
 
-const storedAnswers = ["cars", "settings"] as const;
-
-function storageKey(
-  connection: Connection,
-  name: (typeof storedAnswers)[number],
-): string {
-  return `${name}:${connection.url}`;
-}
-
 export function forgetStored(connection: Connection): void {
-  for (const name of storedAnswers) {
-    Storage.removeItemSync(storageKey(connection, name));
+  for (const key of allStoredAnswerKeys(connection.url)) {
+    Storage.removeItemSync(key);
   }
 }
 
@@ -74,17 +82,29 @@ function readStored<T>(
 function useAppQuery<T>(query: AppQuery<T>) {
   const connection = useConnection();
   const focused = useIsFocused();
-  const stored = query.stored;
+  const { language } = useLanguage();
+  const key = appQueryKey(connection.url, query.key, language);
+  const stored = query.stored
+    ? storedAnswerKey(connection.url, query.stored, language)
+    : undefined;
   return useQuery({
-    queryKey: [connection.url, ...query.key],
-    queryFn: async () => {
+    queryKey: key,
+    queryFn: async ({ signal }) => {
       const value = query.read(
-        await request(connection, query.path, { timeoutMs: query.timeoutMs }),
+        await request(connection, query.path, {
+          timeoutMs: query.timeoutMs,
+          language,
+        }),
       );
       if (value === null) {
-        throw new ApiError("The server is not a My Tesla server.");
+        throw new ApiError(
+          appTranslate(language, "The server is not a My Tesla server."),
+        );
       }
-      if (stored) Storage.setItemSync(stored, JSON.stringify(value));
+      if (stored && !signal.aborted && connectionIsActive(connection))
+        attemptStorage(() =>
+          Storage.setItemSync(stored, JSON.stringify(value)),
+        );
       return value;
     },
     initialData: stored ? () => readStored(stored, query.read) : undefined,
@@ -92,17 +112,19 @@ function useAppQuery<T>(query: AppQuery<T>) {
     enabled: query.enabled ?? true,
     subscribed: focused,
     refetchInterval: query.refetchInterval,
-    placeholderData: query.keepPrevious ? keepPreviousData : undefined,
+    placeholderData: query.keepPrevious
+      ? (previous, previousQuery) =>
+          canKeepPrevious(previousQuery?.queryKey, key) ? previous : undefined
+      : undefined,
   });
 }
 
 export function useCars() {
-  const connection = useConnection();
   return useAppQuery({
     key: ["cars"],
     path: "/api/cars.json",
     read: carList,
-    stored: storageKey(connection, "cars"),
+    stored: "cars",
   });
 }
 
@@ -232,12 +254,11 @@ export function useInsight(
 const settingsMutation = ["settings"];
 
 export function useSettings() {
-  const connection = useConnection();
   return useAppQuery({
     key: ["settings"],
     path: "/api/app/settings",
     read: settingsPage,
-    stored: storageKey(connection, "settings"),
+    stored: "settings",
   });
 }
 
@@ -261,7 +282,8 @@ export function useSettingsBusy(): boolean {
 export function useSettingChange() {
   const connection = useConnection();
   const queryClient = useQueryClient();
-  const key = [connection.url, "settings"];
+  const { language } = useLanguage();
+  const key = appQueryKey(connection.url, ["settings"], language);
   return useMutation({
     mutationKey: settingsMutation,
     mutationFn: async (change: SettingChange) => {
@@ -269,15 +291,21 @@ export function useSettingChange() {
         await request(connection, "/api/app/settings", {
           method: "PUT",
           body: change,
+          language,
         }),
       );
-      if (!page) throw new ApiError("The server is not a My Tesla server.");
+      if (!page)
+        throw new ApiError(
+          appTranslate(language, "The server is not a My Tesla server."),
+        );
       return page;
     },
     onMutate: async (change) => {
-      await queryClient.cancelQueries({ queryKey: key });
+      await queryClient.cancelQueries({
+        queryKey: [connection.url, "settings"],
+      });
       const previous = queryClient.getQueryData<SettingsPage>(key);
-      if (previous) {
+      if (previous && connectionIsActive(connection)) {
         queryClient.setQueryData<SettingsPage>(key, {
           ...previous,
           groups: previous.groups.map((group) => ({
@@ -286,21 +314,51 @@ export function useSettingChange() {
           })),
         });
       }
-      return { previous };
+      return { previous, key, language, server: connection.url };
     },
     onError: (_error, _change, context) => {
-      if (context?.previous) queryClient.setQueryData(key, context.previous);
+      if (context?.previous && connectionIsActive(connection))
+        queryClient.setQueryData(context.key, context.previous);
     },
-    onSuccess: (page) => {
-      queryClient.setQueryData(key, page);
-      Storage.setItemSync(
-        storageKey(connection, "settings"),
-        JSON.stringify(page),
+    onSuccess: (page, _change, context) => {
+      if (!connectionIsActive(connection)) return;
+      const savedLanguage = context?.language ?? language;
+      const savedServer = context?.server ?? connection.url;
+      queryClient.setQueryData(context?.key ?? key, page);
+      for (const stale of staleSettingsKeys(savedServer, savedLanguage)) {
+        attemptStorage(() => Storage.removeItemSync(stale));
+      }
+      attemptStorage(() =>
+        Storage.setItemSync(
+          storedAnswerKey(savedServer, "settings", savedLanguage),
+          JSON.stringify(page),
+        ),
       );
-      return queryClient.invalidateQueries({
-        queryKey: [connection.url],
-        predicate: (query) => query.queryKey[1] !== "settings",
-      });
+      const affected = {
+        queryKey: [savedServer],
+        predicate: (query: { queryKey: readonly unknown[] }) =>
+          query.queryKey[1] !== "cars" &&
+          (query.queryKey[1] !== "settings" ||
+            query.queryKey.at(-1) !== savedLanguage),
+      };
+      queryClient.removeQueries({ ...affected, type: "inactive" });
+      return queryClient.invalidateQueries(affected);
     },
+  });
+}
+
+export function useBriefing(
+  carId: number,
+  period: BriefingPeriod,
+  day: string | null,
+  reserve: string,
+) {
+  const query = new URLSearchParams({ period, reserve });
+  if (day) query.set("day", day);
+  return useAppQuery({
+    key: ["briefing", carId, period, day, reserve],
+    path: `/api/app/cars/${carId}/briefing?${query}`,
+    read: briefingPage,
+    keepPrevious: true,
   });
 }

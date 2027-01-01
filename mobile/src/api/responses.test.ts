@@ -248,3 +248,20 @@ describe("the new screens", () => {
     ).toBeNull();
   });
 });
+
+test("localizes known server errors but preserves unknown text", () => {
+  expect(
+    responseProblem(
+      409,
+      "application/json",
+      "Push alerts need the MQTT feed.",
+      "zh-CN",
+    ),
+  ).toBe("推送提醒需要连接 MQTT 数据源。");
+  expect(responseProblem(400, "application/json", "Battery", "zh-CN")).toBe(
+    "Battery",
+  );
+  expect(responseProblem(400, "application/json", null, "zh-CN")).toBe(
+    "服务器拒绝了请求（400）。",
+  );
+});

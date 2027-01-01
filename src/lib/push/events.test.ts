@@ -64,14 +64,14 @@ describe("checkAlerts", () => {
       stamps: {},
     };
     const fresh = checkAlerts(1, first.watch, reconnected, unlockedAlertMs)!;
-    expect(fresh.alerts).toEqual([]);
+    expect(fresh.alerts).toMatchObject([]);
     expect(fresh.watch.unlockedSince).toBe(unlockedAlertMs);
     expect(
       checkAlerts(1, fresh.watch, reconnected, 2 * unlockedAlertMs - 1)?.alerts,
-    ).toEqual([]);
+    ).toMatchObject([]);
     expect(
       checkAlerts(1, fresh.watch, reconnected, 2 * unlockedAlertMs)?.alerts,
-    ).toEqual([
+    ).toMatchObject([
       {
         event: "left-unlocked",
         body: "Car 1 has been unlocked for 10 minutes.",
@@ -91,7 +91,7 @@ describe("checkAlerts", () => {
     expect(first.watch.unlockedSince).toBeNull();
     expect(
       checkAlerts(1, first.watch, partial, unlockedAlertMs)?.alerts,
-    ).toEqual([]);
+    ).toMatchObject([]);
     const fresh = checkAlerts(
       1,
       first.watch,
@@ -110,7 +110,7 @@ describe("watchStep", () => {
       liveView({ ...parked, charging_state: "Charging" }),
       1_000,
     );
-    expect(alerts).toEqual([]);
+    expect(alerts).toMatchObject([]);
     expect(watch.firstSeen).toBe(1_000);
   });
 
@@ -122,20 +122,24 @@ describe("watchStep", () => {
       liveView({ ...parked, charging_state: "Charging" }),
       settleMs - 1,
     );
-    expect(alerts).toEqual([]);
+    expect(alerts).toMatchObject([]);
   });
 
   test("names the start, the end, and a stop of a charge", () => {
     const charging = { ...parked, charging_state: "Charging" };
     expect(
       alertsFor({ ...parked, charging_state: "Stopped" }, charging),
-    ).toEqual([{ event: "charging-started", body: "Rika charges to 80%." }]);
+    ).toMatchObject([
+      { event: "charging-started", body: "Rika charges to 80%." },
+    ]);
     expect(
       alertsFor(charging, { ...parked, charging_state: "Complete" }),
-    ).toEqual([{ event: "charging-complete", body: "Rika reached 80%." }]);
+    ).toMatchObject([
+      { event: "charging-complete", body: "Rika reached 80%." },
+    ]);
     expect(
       alertsFor(charging, { ...parked, charging_state: "NoPower" }),
-    ).toEqual([
+    ).toMatchObject([
       {
         event: "charging-stopped",
         body: "Rika stopped charging before 80%.",
@@ -149,7 +153,7 @@ describe("watchStep", () => {
         { ...parked, charging_state: "" },
         { ...parked, charging_state: "Charging" },
       ),
-    ).toEqual([]);
+    ).toMatchObject([]);
   });
 
   test("names a new software update and a new tire warning", () => {
@@ -160,7 +164,7 @@ describe("watchStep", () => {
         update_version: "2026.38.4",
         tpms_soft_warning_fl: "true",
       }),
-    ).toEqual([
+    ).toMatchObject([
       { event: "update-available", body: "Rika can install 2026.38.4." },
       { event: "tire-warning", body: "Rika warns about the front left tire." },
     ]);
@@ -171,9 +175,9 @@ describe("watchStep", () => {
     let watch = watchStep("Rika", settledWatch(parked), unlocked, 0).watch;
     expect(watch.unlockedSince).toBe(0);
     const early = watchStep("Rika", watch, unlocked, unlockedAlertMs - 1);
-    expect(early.alerts).toEqual([]);
+    expect(early.alerts).toMatchObject([]);
     const late = watchStep("Rika", early.watch, unlocked, unlockedAlertMs);
-    expect(late.alerts).toEqual([
+    expect(late.alerts).toMatchObject([
       {
         event: "left-unlocked",
         body: "Rika has been unlocked for 10 minutes.",
@@ -182,7 +186,7 @@ describe("watchStep", () => {
     watch = late.watch;
     expect(
       watchStep("Rika", watch, unlocked, unlockedAlertMs * 2).alerts,
-    ).toEqual([]);
+    ).toMatchObject([]);
     const locked = watchStep("Rika", watch, liveView(parked), unlockedAlertMs);
     expect(locked.watch).toMatchObject({
       unlockedSince: null,
@@ -206,5 +210,22 @@ describe("isCarEventId", () => {
     expect(isCarEventId("charging-complete")).toBe(true);
     expect(isCarEventId("sentry")).toBe(false);
     expect(isCarEventId(3)).toBe(false);
+  });
+});
+
+test("new alerts retain their template and private name separately", () => {
+  const before = {
+    ...parked,
+    display_name: "Battery",
+    charging_state: "Stopped",
+  };
+  const after = { ...before, charging_state: "Charging" };
+  const event = watchStep("Battery", settledWatch(before), liveView(after), 0)
+    .alerts[0];
+  expect(event?.body).toBe("Battery charges to 80%.");
+  expect(event?.message).toEqual({
+    key: "{0} charges to {1}.",
+    values: ["Battery", "80%"],
+    translate: [1],
   });
 });

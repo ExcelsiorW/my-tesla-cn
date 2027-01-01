@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { AppChart, AppChartSeries, ChartDash } from "@contract";
 import { useState } from "react";
 import { StyleSheet, View, type GestureResponderEvent } from "react-native";
@@ -110,6 +111,7 @@ export function Chart({
   chart: AppChart;
   height?: number;
 }) {
+  const t = useT();
   const palette = usePalette();
   const axisWidth = baseAxisWidth * useAxisScale();
   const [width, setWidth] = useState(0);
@@ -156,8 +158,10 @@ export function Chart({
       <Legend chart={chart} />
       <View
         accessible
-        accessibilityLabel={`${chart.title} chart`}
-        accessibilityHint="Touch and move along the chart to read the values"
+        accessibilityLabel={t("{0} chart", chart.title)}
+        accessibilityHint={t(
+          "Touch and move along the chart to read the values",
+        )}
         style={{ height }}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         onStartShouldSetResponder={() => true}

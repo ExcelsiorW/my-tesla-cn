@@ -1,3 +1,4 @@
+import { useLanguage, useT } from "@/i18n/provider";
 import type { OverviewPage } from "@contract";
 import { StyleSheet, View } from "react-native";
 import { chargeLeftText } from "@/format";
@@ -19,20 +20,22 @@ export function LivePanel({
 }: {
   live: NonNullable<OverviewPage["live"]>;
 }) {
+  const t = useT();
+  const { language } = useLanguage();
   const palette = usePalette();
   const large = useLargeText();
   const now = useNow(countdownMs);
   return (
     <Panel
-      title="Live"
-      note={live.connected ? "Feed connected" : "Feed offline"}
+      title={t("Live")}
+      note={live.connected ? t("Feed connected") : t("Feed offline")}
     >
       {live.empty ? (
         <Text variant="label">{live.empty}</Text>
       ) : (
         <View style={styles.grid}>
           {live.tiles.map((tile) => {
-            const left = chargeLeftText(tile.fullAt, now);
+            const left = chargeLeftText(tile.fullAt, now, language);
             return (
               <View
                 key={tile.key}

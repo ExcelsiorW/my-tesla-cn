@@ -25,14 +25,16 @@ function levelsOf(start: number | null, end: number | null): LevelRange | null {
 
 export function chargeRow(charge: Charge, f: Formatter): ChargeRow {
   const clock = f.clock(charge.startAt);
-  const duration = charge.endAt ? f.duration(charge.durationMin) : "Now";
+  const duration = charge.endAt ? f.duration(charge.durationMin) : f.t("Now");
   const detail = [
     charge.startLevel !== null && charge.endLevel !== null
       ? levelsText(charge.startLevel, charge.endLevel)
       : charge.endAt
         ? "—"
         : null,
-    charge.maxPowerKw ? `up to ${Math.round(charge.maxPowerKw)} kW` : null,
+    charge.maxPowerKw
+      ? f.t("up to {0} kW", Math.round(charge.maxPowerKw))
+      : null,
   ]
     .filter(Boolean)
     .join(" · ");
@@ -52,15 +54,18 @@ export function chargeRow(charge: Charge, f: Formatter): ChargeRow {
     levels: levelsOf(charge.startLevel, charge.endLevel),
     energy,
     cost,
-    label: spokenLabel([
-      clock,
-      duration,
-      charge.place,
-      charge.fastCharger ? "DC" : "AC",
-      detail,
-      energy ?? ongoingText,
-      cost,
-    ]),
+    label: spokenLabel(
+      [
+        clock,
+        duration,
+        charge.place,
+        charge.fastCharger ? "DC" : "AC",
+        detail,
+        energy ?? f.t(ongoingText),
+        cost,
+      ],
+      f.language,
+    ),
   };
 }
 
@@ -79,10 +84,19 @@ export function chargeList(
   return {
     summary: charges.length
       ? [
-          `${charges.length} recent ${charges.length === 1 ? "charge" : "charges"}`,
-          `${f.energy(totalKwh)} added`,
+          f.t(
+            "{0} recent {1}",
+            charges.length,
+            f.t(charges.length === 1 ? "charge" : "charges"),
+          ),
+          f.t("{0} added", f.energy(totalKwh)),
           ...(costs.length
-            ? [`${f.cost(costs.reduce((sum, cost) => sum + cost, 0))} spent`]
+            ? [
+                f.t(
+                  "{0} spent",
+                  f.cost(costs.reduce((sum, cost) => sum + cost, 0)),
+                ),
+              ]
             : []),
         ]
       : [],
@@ -93,7 +107,7 @@ export function chargeList(
         return {
           title: group.label,
           total,
-          label: spokenLabel([group.label, ...total]),
+          label: spokenLabel([group.label, ...total], f.language),
           rows: group.items.map((charge) => chargeRow(charge, f)),
         };
       }),
@@ -111,7 +125,7 @@ function chargeCharts(curve: CurvePoint[], f: Formatter): AppChart[] {
   }));
   return [
     buildChart({
-      title: "Power by battery level (kW)",
+      title: f.t("Power by battery level (kW)"),
       rows: powerByLevel(curve),
       xKey: "level",
       xFormat: "percent",
@@ -120,7 +134,7 @@ function chargeCharts(curve: CurvePoint[], f: Formatter): AppChart[] {
       series: [
         {
           key: "power",
-          label: "Power",
+          label: f.t("Power"),
           unit: "kW",
           color: "charge",
           kind: "area",
@@ -129,7 +143,7 @@ function chargeCharts(curve: CurvePoint[], f: Formatter): AppChart[] {
       ],
     }),
     buildChart({
-      title: "Battery and power",
+      title: f.t("Battery and power"),
       rows: timeRows,
       xKey: "at",
       xFormat: "clock",
@@ -140,14 +154,14 @@ function chargeCharts(curve: CurvePoint[], f: Formatter): AppChart[] {
       series: [
         {
           key: "battery",
-          label: "Battery",
+          label: f.t("Battery"),
           unit: "%",
           color: "chart1",
           kind: "area",
         },
         {
           key: "power",
-          label: "Power",
+          label: f.t("Power"),
           unit: "kW",
           color: "charge",
           axis: "right",
@@ -156,17 +170,17 @@ function chargeCharts(curve: CurvePoint[], f: Formatter): AppChart[] {
       ],
     }),
     buildChart({
-      title: "Voltage and current",
+      title: f.t("Voltage and current"),
       rows: timeRows,
       xKey: "at",
       xFormat: "clock",
       style,
       right: "zero",
       series: [
-        { key: "voltage", label: "Voltage", unit: "V", color: "chart4" },
+        { key: "voltage", label: f.t("Voltage"), unit: "V", color: "chart4" },
         {
           key: "current",
-          label: "Current",
+          label: f.t("Current"),
           unit: "A",
           color: "chart1",
           axis: "right",
@@ -188,36 +202,45 @@ export function chargeDetail(
   const figures = chargeFigures(session, f);
   const { breakdown, rangeAdded, levelsAdded } = figures;
   const ongoing = session.endAt === null;
-  const missing = ongoing ? ongoingText : "—";
+  const missing = ongoing ? f.t(ongoingText) : "—";
   const added = session.energyAddedKwh;
   return {
     title: session.place,
     kind: figures.kind,
     fast: session.fast,
-    subtitle: `${f.day(session.startAt, now)} ${f.clock(session.startAt)}${
-      session.endAt ? ` to ${f.clock(session.endAt)}` : " · charging now"
-    }`,
+    subtitle: session.endAt
+      ? f.t(
+          "{0} {1} to {2}",
+          f.day(session.startAt, now),
+          f.clock(session.startAt),
+          f.clock(session.endAt),
+        )
+      : f.t(
+          "{0} {1} · charging now",
+          f.day(session.startAt, now),
+          f.clock(session.startAt),
+        ),
     fullAt: fullAt ? fullAt.toISOString() : null,
-    notice: session.unclosed ? unclosedNotice : null,
+    notice: session.unclosed ? f.t(unclosedNotice) : null,
     hero: statsWithValue([
       appStat(
-        "Energy added",
+        f.t("Energy added"),
         added === null ? missing : `+${f.number(added, 1)} kWh`,
       ),
       appStat(
-        "Range added",
+        f.t("Range added"),
         rangeAdded === null
           ? missing
           : `+${f.number(Math.round(rangeAdded))} ${f.units.distance}`,
       ),
       appStat(
-        "Peak power",
+        f.t("Peak power"),
         session.maxPowerKw === null
           ? "—"
           : `${Math.round(session.maxPowerKw)} kW`,
       ),
       appStat(
-        "Duration",
+        f.t("Duration"),
         session.durationMin === null
           ? missing
           : f.duration(session.durationMin),
@@ -226,13 +249,13 @@ export function chargeDetail(
     levels: levelsOf(session.startLevel, session.endLevel),
     stats: statsWithValue([
       appStat(
-        "Average power",
+        f.t("Average power"),
         figures.averagePower === null
           ? missing
           : `${f.number(figures.averagePower, 1)} kW`,
       ),
       appStat(
-        "Charging efficiency",
+        f.t("Charging efficiency"),
         figures.efficiency === null
           ? missing
           : `${Math.round(figures.efficiency)}%`,
@@ -240,83 +263,103 @@ export function chargeDetail(
           assessment: assessChargingEfficiency(
             figures.efficiency,
             session.fast,
+            f.t,
           ),
           detail: session.energyUsedKwh
-            ? `${f.number(session.energyUsedKwh, 1)} kWh from the charger`
+            ? f.t(
+                "{0} kWh from the charger",
+                f.number(session.energyUsedKwh, 1),
+              )
             : null,
         },
       ),
-      appStat("Cost", session.cost === null ? missing : f.cost(session.cost), {
-        detail:
-          session.cost !== null
-            ? figures.costSource
-            : ongoing
-              ? null
-              : "Set a price in Settings on the web",
-      }),
       appStat(
-        "Voltage",
+        f.t("Cost"),
+        session.cost === null ? missing : f.cost(session.cost),
+        {
+          detail:
+            session.cost !== null
+              ? figures.costSource
+              : ongoing
+                ? null
+                : f.t("Set a price in Settings on the web"),
+        },
+      ),
+      appStat(
+        f.t("Voltage"),
         session.avgVoltage === null
           ? "—"
           : `${Math.round(session.avgVoltage)} V`,
         {
-          assessment: assessVoltage(session.avgVoltage, session.fast),
+          assessment: assessVoltage(session.avgVoltage, session.fast, f.t),
           detail:
             session.maxCurrent === null
               ? null
-              : `up to ${Math.round(session.maxCurrent)} A`,
+              : f.t("up to {0} A", Math.round(session.maxCurrent)),
         },
       ),
-      ...(figures.cable ? [appStat("Cable", figures.cable)] : []),
+      ...(figures.cable ? [appStat(f.t("Cable"), figures.cable)] : []),
       ...(figures.batteryHeater
-        ? [appStat("Battery heater", figures.batteryHeater)]
+        ? [appStat(f.t("Battery heater"), figures.batteryHeater)]
         : []),
     ]),
     cost: breakdown
       ? {
           note:
             [
-              figures.tariff && `The price at this place: ${figures.tariff}.`,
+              figures.tariff &&
+                f.t("The price at this place: {0}.", figures.tariff),
               figures.estimatedFrom === "settings" &&
-                "Change the price in Settings on the web.",
+                f.t("Change the price in Settings on the web."),
               figures.estimatedFrom === "geofence" &&
-                "Change it in the geofence in TeslaMate.",
+                f.t("Change it in the geofence in TeslaMate."),
             ]
               .filter(Boolean)
               .join(" ") || null,
           stats: statsWithValue([
             appStat(
-              "Energy billed",
+              f.t("Energy billed"),
               session.billedKwh === null
                 ? "—"
                 : `${f.number(session.billedKwh, 1)} kWh`,
-              { detail: "From the charger" },
+              { detail: f.t("From the charger") },
             ),
-            appStat("Price per kWh", f.cost(breakdown.perKwhBilled), {
+            appStat(f.t("Price per kWh"), f.cost(breakdown.perKwhBilled), {
               detail: figures.perKwhSource,
             }),
-            appStat("Per kWh in the battery", f.cost(breakdown.perKwhAdded), {
-              detail:
-                added === null ? null : `${f.number(added, 1)} kWh stored`,
-            }),
-            appStat("Charging losses", f.cost(breakdown.lossCost), {
+            appStat(
+              f.t("Per kWh in the battery"),
+              f.cost(breakdown.perKwhAdded),
+              {
+                detail:
+                  added === null
+                    ? null
+                    : f.t("{0} kWh stored", f.number(added, 1)),
+              },
+            ),
+            appStat(f.t("Charging losses"), f.cost(breakdown.lossCost), {
               detail:
                 breakdown.lossKwh === null
                   ? null
-                  : `${f.number(breakdown.lossKwh, 1)} kWh not stored`,
+                  : f.t("{0} kWh not stored", f.number(breakdown.lossKwh, 1)),
             }),
             appStat(
-              `Per 100 ${f.units.distance} of range`,
+              f.t("Per 100 {0} of range", f.units.distance),
               f.cost(breakdown.per100Range),
               {
                 detail:
                   rangeAdded === null
                     ? null
-                    : `${f.number(Math.round(rangeAdded))} ${f.units.distance} added`,
+                    : f.t(
+                        "{0} {1} added",
+                        f.number(Math.round(rangeAdded)),
+                        f.units.distance,
+                      ),
               },
             ),
-            appStat("Per 1% of battery", f.cost(breakdown.perLevel), {
-              detail: levelsAdded === null ? null : `${levelsAdded}% added`,
+            appStat(f.t("Per 1% of battery"), f.cost(breakdown.perLevel), {
+              detail:
+                levelsAdded === null ? null : f.t("{0}% added", levelsAdded),
             }),
           ]),
         }

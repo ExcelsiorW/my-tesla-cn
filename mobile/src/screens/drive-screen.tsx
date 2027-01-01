@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { Stack } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { useDrive } from "@/api/queries";
@@ -16,12 +17,13 @@ import { useRefresh } from "@/hooks/use-refresh";
 import { space } from "@/theme/tokens";
 
 export function DriveScreen({ driveId }: { driveId: string }) {
+  const t = useT();
   const { car } = useCar();
   const drive = useDrive(car.id, driveId);
   const refresh = useRefresh(drive);
   return (
     <Screen refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}>
-      <Stack.Screen options={{ title: drive.data?.title ?? "Drive" }} />
+      <Stack.Screen options={{ title: drive.data?.title ?? t("Drive") }} />
       <QueryView query={drive}>
         {(detail) => (
           <>
@@ -29,7 +31,7 @@ export function DriveScreen({ driveId }: { driveId: string }) {
               <View style={styles.hero}>
                 <RouteMap
                   routes={[detail.route]}
-                  label={`Map of the drive ${detail.title}`}
+                  label={t("Map of the drive {0}", detail.title)}
                 />
               </View>
             ) : null}
@@ -37,7 +39,7 @@ export function DriveScreen({ driveId }: { driveId: string }) {
             {detail.notice ? <Notice text={detail.notice} /> : null}
             <ExportButton
               item={{
-                label: "GPX",
+                label: t("GPX"),
                 path: detail.gpxPath,
                 file: `drive-${driveId.replace(/\D/g, "")}.gpx`,
               }}

@@ -1,3 +1,4 @@
+import { useLanguage, useT } from "@/i18n/provider";
 import type { OverviewPage } from "@contract";
 import { useEffect, useState } from "react";
 import { Alert, Animated, Pressable, StyleSheet, View } from "react-native";
@@ -16,6 +17,8 @@ export function Battery({
 }: {
   battery: NonNullable<OverviewPage["battery"]>;
 }) {
+  const t = useT();
+  const { language } = useLanguage();
   const palette = usePalette();
   const reduced = useReducedMotion();
   const now = useNow(countdownMs);
@@ -29,7 +32,7 @@ export function Battery({
     low: palette.destructive,
     normal: palette.foreground,
   }[battery.tone];
-  const left = chargeLeftText(battery.fullAt, now);
+  const left = chargeLeftText(battery.fullAt, now, language);
   const note = battery.value.note;
 
   useEffect(() => {
@@ -46,10 +49,10 @@ export function Battery({
       <View style={styles.numbers}>
         <Pressable
           accessibilityRole={note ? "button" : "text"}
-          accessibilityLabel={`Battery ${battery.value.text}`}
-          accessibilityHint={note ? "Explains the value" : undefined}
+          accessibilityLabel={t("Battery {0}", battery.value.text)}
+          accessibilityHint={note ? t("Explains the value") : undefined}
           disabled={!note}
-          onPress={() => note && Alert.alert("Battery", note)}
+          onPress={() => note && Alert.alert(t("Battery"), note)}
         >
           <Text
             variant="hero"
@@ -70,7 +73,7 @@ export function Battery({
       </View>
       <View
         accessibilityRole="progressbar"
-        accessibilityLabel="Battery level"
+        accessibilityLabel={t("Battery level")}
         accessibilityValue={{
           min: 0,
           max: 100,

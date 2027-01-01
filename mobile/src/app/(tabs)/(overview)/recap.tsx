@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { RecapBadge, RecapPage } from "@contract";
 import { Image } from "expo-image";
 import { useIsFocused, useRouter } from "expo-router";
@@ -125,6 +126,7 @@ function Progress({ playing, onEnd }: { playing: boolean; onEnd: () => void }) {
 }
 
 function Summary({ page }: { page: RecapPage }) {
+  const t = useT();
   const large = useLargeText();
   return (
     <Screen withoutHeader>
@@ -132,7 +134,7 @@ function Summary({ page }: { page: RecapPage }) {
         {page.collection}
       </Text>
       <Text variant="label">
-        Select a badge to see its rule and your result.
+        {t("Select a badge to see its rule and your result.")}
       </Text>
       <Album badges={page.badges} />
       <View style={[styles.facts, large && styles.vertical]}>
@@ -144,7 +146,7 @@ function Summary({ page }: { page: RecapPage }) {
         ))}
       </View>
       {page.months.length ? (
-        <Panel title="Month by month">
+        <Panel title={t("Month by month")}>
           {page.months.map((m) => (
             <View
               accessible
@@ -155,7 +157,7 @@ function Summary({ page }: { page: RecapPage }) {
               <Text variant="strong">{m.name}</Text>
               <Text variant="value">{m.distance}</Text>
               <Text variant="label">
-                {m.drives} · {m.energy} added
+                {m.drives} · {m.energy} {t("added")}
               </Text>
             </View>
           ))}
@@ -167,6 +169,7 @@ function Summary({ page }: { page: RecapPage }) {
 }
 
 function Review({ page, exit }: { page: RecapPage; exit: () => void }) {
+  const t = useT();
   const [state, setState] = useState(initialPlayback);
   const { index, paused, summary, held } = state;
   const { width, height } = useWindowDimensions();
@@ -224,7 +227,7 @@ function Review({ page, exit }: { page: RecapPage; exit: () => void }) {
       <View style={styles.controls}>
         {summary && (
           <ActionButton
-            label="Back to story"
+            label={t("Back to story")}
             icon={icons.chevronLeft}
             onPress={() => act("return")}
           />
@@ -246,18 +249,24 @@ function Review({ page, exit }: { page: RecapPage; exit: () => void }) {
             )}
             {!reduced && (
               <ActionButton
-                label={paused ? "Play" : "Pause"}
+                label={paused ? t("Play") : t("Pause")}
                 icon={paused ? icons.play : icons.pause}
                 onPress={() => act("toggle")}
               />
             )}
           </>
         )}
-        <ActionButton label="Close recap" icon={icons.close} onPress={exit} />
+        <ActionButton
+          label={t("Close recap")}
+          icon={icons.close}
+          onPress={exit}
+        />
       </View>
       {!open ? (
         <View style={styles.middle}>
-          <Text>{expired ? "Your recap opens in December." : page.empty}</Text>
+          <Text>
+            {expired ? t("Your recap opens in December.") : page.empty}
+          </Text>
         </View>
       ) : summary ? (
         <Summary page={page} />
@@ -356,7 +365,7 @@ function Review({ page, exit }: { page: RecapPage; exit: () => void }) {
                       <View style={styles.grow}>
                         <Text variant="strong">{badge.name}</Text>
                         <Text tone="mutedForeground" variant="label">
-                          Earned {badge.earned}
+                          {t("Earned {0}", badge.earned ?? "")}
                         </Text>
                       </View>
                     </View>
@@ -371,7 +380,7 @@ function Review({ page, exit }: { page: RecapPage; exit: () => void }) {
         <View style={styles.controls}>
           {!summary && (
             <ActionButton
-              label="Previous"
+              label={t("Previous")}
               icon={icons.chevronLeft}
               disabled={index === 0}
               onPress={() => act("previous")}
@@ -379,14 +388,14 @@ function Review({ page, exit }: { page: RecapPage; exit: () => void }) {
           )}
           <View style={styles.grow}>
             <Button
-              label={summary ? "Replay" : "View summary"}
+              label={summary ? t("Replay") : t("View summary")}
               kind="secondary"
               onPress={() => act(summary ? "replay" : "summary")}
             />
           </View>
           {!summary && (
             <ActionButton
-              label={last ? "Replay" : "Next"}
+              label={last ? t("Replay") : t("Next")}
               icon={last ? icons.replay : icons.chevron}
               onPress={() => act(last ? "replay" : "next")}
             />
@@ -398,6 +407,7 @@ function Review({ page, exit }: { page: RecapPage; exit: () => void }) {
 }
 
 export default function RecapScreen() {
+  const t = useT();
   const { car } = useCar();
   const query = useRecap(car.id);
   const router = useRouter();
@@ -423,7 +433,7 @@ export default function RecapScreen() {
         {!query.data && (
           <View style={styles.end}>
             <ActionButton
-              label="Close recap"
+              label={t("Close recap")}
               icon={icons.close}
               onPress={exit}
             />
@@ -449,6 +459,7 @@ export default function RecapScreen() {
   );
 }
 function Album({ badges }: { badges: RecapBadge[] }) {
+  const t = useT();
   const [selected, select] = useState<string | null>(null);
   const palette = usePalette();
   const large = useLargeText();
@@ -477,7 +488,7 @@ function Album({ badges }: { badges: RecapBadge[] }) {
               {b.name}
             </Text>
             <Text variant="label" style={styles.center}>
-              {b.earned ?? "Not earned"}
+              {b.earned ?? t("Not earned")}
             </Text>
             {open ? (
               <>

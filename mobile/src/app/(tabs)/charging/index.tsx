@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { useRouter } from "expo-router";
 import { useCharges } from "@/api/queries";
 import { useCar } from "@/car/car-provider";
@@ -10,6 +11,7 @@ import { Screen } from "@/components/screen";
 import { useRefresh } from "@/hooks/use-refresh";
 
 export default function ChargingScreen() {
+  const t = useT();
   const router = useRouter();
   const { car } = useCar();
   const charges = useCharges(car.id);
@@ -27,8 +29,10 @@ export default function ChargingScreen() {
         <QueryView query={charges}>
           {() => (
             <EmptyState
-              title="No charges yet"
-              text="A charge shows here after the car charges. TeslaMate records only from the moment you sign in."
+              title={t("No charges yet")}
+              text={t(
+                "A charge shows here after the car charges. TeslaMate records only from the moment you sign in.",
+              )}
             />
           )}
         </QueryView>
@@ -42,8 +46,8 @@ export default function ChargingScreen() {
       actions={
         <LinkRow
           icon={icons.stats}
-          title="Charging insights"
-          subtitle="Curves, charging times, and places"
+          title={t("Charging insights")}
+          subtitle={t("Curves, charging times, and places")}
           onPress={() => router.push("/charging/insights")}
         />
       }

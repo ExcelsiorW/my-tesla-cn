@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { Stack } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -23,6 +24,7 @@ const shortLabels: Record<string, string> = {
 };
 
 export default function ReportScreen() {
+  const t = useT();
   const { car } = useCar();
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const report = useReport(car.id, range);
@@ -34,7 +36,7 @@ export default function ReportScreen() {
     ) ?? null;
   return (
     <>
-      <Stack.Screen options={{ title: "Report" }} />
+      <Stack.Screen options={{ title: t("Report") }} />
       {page ? (
         <DayList
           before={
@@ -45,7 +47,7 @@ export default function ReportScreen() {
                     <Text variant="label">{page.subtitle}</Text>
                   ) : null}
                   <SegmentedControl
-                    label="Range"
+                    label={t("Range")}
                     size="compact"
                     items={page.presets.map((preset) => ({
                       id: `${preset.from}/${preset.to}`,
@@ -76,11 +78,11 @@ export default function ReportScreen() {
                     </View>
                   ) : null}
                   {page.routes && page.routes.length ? (
-                    <MapSection title="Routes">
+                    <MapSection title={t("Routes")}>
                       <RouteMap
                         routes={page.routes}
                         markers={page.markers}
-                        label="The routes of the range"
+                        label={t("The routes of the range")}
                       />
                     </MapSection>
                   ) : null}

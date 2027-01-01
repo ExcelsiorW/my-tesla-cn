@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { TripStepRow } from "@contract";
 import { Stack, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
@@ -44,13 +45,14 @@ function StepIcon({ kind }: { kind: TripStepRow["kind"] }) {
 }
 
 export function TripScreen({ tripId }: { tripId: string }) {
+  const t = useT();
   const router = useRouter();
   const { car } = useCar();
   const trip = useTrip(car.id, tripId);
   const refresh = useRefresh(trip);
   return (
     <Screen refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}>
-      <Stack.Screen options={{ title: trip.data?.title ?? "Trip" }} />
+      <Stack.Screen options={{ title: trip.data?.title ?? t("Trip") }} />
       <QueryView query={trip}>
         {(detail) => (
           <>
@@ -59,7 +61,7 @@ export function TripScreen({ tripId }: { tripId: string }) {
                 <RouteMap
                   routes={detail.routes}
                   markers={detail.markers ?? []}
-                  label={`Map of the trip to ${detail.title}`}
+                  label={t("Map of the trip to {0}", detail.title)}
                   width={3}
                 />
               </View>

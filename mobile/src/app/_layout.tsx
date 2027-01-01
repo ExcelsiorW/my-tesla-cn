@@ -23,6 +23,7 @@ import { SignedOutError } from "@/api/client";
 import { useForgetPhone } from "@/connection/use-forget-phone";
 import { LaunchSplash } from "@/components/launch-splash";
 import { useStackOptions } from "@/navigation/header";
+import { LanguageProvider } from "@/i18n/provider";
 import { applyThemeChoice, readThemeChoice } from "@/theme/appearance";
 import { fonts } from "@/theme/tokens";
 import { usePalette } from "@/theme/use-palette";
@@ -130,9 +131,11 @@ export default function RootLayout() {
   useAppFocus();
   return (
     <QueryClientProvider client={queryClient}>
-      <ConnectionProvider>
-        <Navigator fontsReady={fontsLoaded || fontError !== null} />
-      </ConnectionProvider>
+      <LanguageProvider>
+        <ConnectionProvider>
+          <Navigator fontsReady={fontsLoaded || fontError !== null} />
+        </ConnectionProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

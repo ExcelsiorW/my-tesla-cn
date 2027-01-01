@@ -1,20 +1,22 @@
 import { revalidateTag } from "next/cache";
 import { connection } from "next/server";
-import { appJson, readJsonBody } from "@/lib/app/request";
+import { appJson, getAppLanguage, readJsonBody } from "@/lib/app/request";
 import { basemapKey } from "@/lib/basemap";
 import { applySetting, settingsPage } from "@/lib/app/settings";
 import type { Preferences } from "@/lib/preferences";
+import type { AppLanguage } from "../../../../../shared/app-language";
 import { storePreferences } from "@/lib/preferences-save";
 import { readTimeZone } from "@/lib/time-zone";
 import { baseline, getPreferences } from "@/lib/viewer";
 import { apiUnauthorized } from "@/lib/auth/session";
 
-function page(preferences: Preferences): Response {
+function page(preferences: Preferences, language: AppLanguage): Response {
   return appJson({
     ...settingsPage(
       preferences,
       Intl.supportedValuesOf("timeZone"),
       readTimeZone(process.env),
+      language,
     ),
     basemapKey: preferences.maps === "show" ? basemapKey(process.env) : null,
   });
@@ -24,7 +26,7 @@ export async function GET() {
   await connection();
   const denied = await apiUnauthorized();
   if (denied) return denied;
-  return page(await getPreferences());
+  return page(await getPreferences(), await getAppLanguage());
 }
 
 export async function PUT(request: Request) {
@@ -45,5 +47,5 @@ export async function PUT(request: Request) {
   } catch {
     return appJson({ error: "The server did not save the settings." }, 500);
   }
-  return page(next);
+  return page(next, await getAppLanguage());
 }

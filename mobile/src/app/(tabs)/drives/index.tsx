@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { useRouter } from "expo-router";
 import { useDrives } from "@/api/queries";
 import { useCar } from "@/car/car-provider";
@@ -10,19 +11,20 @@ import { Screen } from "@/components/screen";
 import { useRefresh } from "@/hooks/use-refresh";
 
 function DrivesLinks() {
+  const t = useT();
   const router = useRouter();
   return (
     <>
       <LinkRow
         icon={icons.timeline}
-        title="Timeline"
-        subtitle="One day at a time"
+        title={t("Timeline")}
+        subtitle={t("One day at a time")}
         onPress={() => router.push("/drives/timeline")}
       />
       <LinkRow
         icon={icons.report}
-        title="Report"
-        subtitle="Totals and exports for a date range"
+        title={t("Report")}
+        subtitle={t("Totals and exports for a date range")}
         onPress={() => router.push("/drives/report")}
       />
     </>
@@ -30,6 +32,7 @@ function DrivesLinks() {
 }
 
 export default function DrivesScreen() {
+  const t = useT();
   const { car } = useCar();
   const drives = useDrives(car.id);
   const refresh = useRefresh(drives);
@@ -46,8 +49,10 @@ export default function DrivesScreen() {
         <QueryView query={drives}>
           {() => (
             <EmptyState
-              title="No drives yet"
-              text="A drive shows here after the car drives. TeslaMate records only from the moment you sign in."
+              title={t("No drives yet")}
+              text={t(
+                "A drive shows here after the car drives. TeslaMate records only from the moment you sign in.",
+              )}
             />
           )}
         </QueryView>

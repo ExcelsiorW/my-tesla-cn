@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import { Button } from "@/components/button";
 import { useNow } from "@/hooks/use-now";
 import type { OverviewMenuKey, OverviewPage } from "@contract";
@@ -38,8 +39,18 @@ const menuLinks: Record<
 
 function Menu({ page }: { page: OverviewPage }) {
   const openTab = useOpenTab();
+  const router = useRouter();
   return (
     <View style={styles.menu}>
+      {page.briefing ? (
+        <MenuRow
+          icon={icons.stats}
+          title={page.briefing.title}
+          subtitle={page.briefing.subtitle}
+          onPress={() => router.push("/briefing")}
+          chevron
+        />
+      ) : null}
       {page.menu.map((row) => {
         const link = menuLinks[row.key];
         return (
@@ -60,25 +71,26 @@ function Menu({ page }: { page: OverviewPage }) {
 }
 
 function useActions(page: OverviewPage): QuickAction[] {
+  const t = useT();
   const router = useRouter();
   const location = page.location;
   return [
     {
       key: "timeline",
       icon: icons.timeline,
-      label: "Timeline",
+      label: t("Timeline"),
       onPress: () => router.navigate("/drives/timeline", { withAnchor: true }),
     },
     {
       key: "report",
       icon: icons.report,
-      label: "Report",
+      label: t("Report"),
       onPress: () => router.navigate("/drives/report", { withAnchor: true }),
     },
     {
       key: "year",
       icon: icons.year,
-      label: "Year",
+      label: t("Year"),
       onPress: () => router.navigate("/insights/year", { withAnchor: true }),
     },
     ...(location
@@ -86,7 +98,7 @@ function useActions(page: OverviewPage): QuickAction[] {
           {
             key: "maps",
             icon: icons.maps,
-            label: "Maps",
+            label: t("Maps"),
             onPress: () =>
               Linking.openURL(
                 mapsUrl(location.latitude, location.longitude, page.car.name),
@@ -98,6 +110,7 @@ function useActions(page: OverviewPage): QuickAction[] {
 }
 
 function Stage({ page }: { page: OverviewPage }) {
+  const t = useT();
   const actions = useActions(page);
   const router = useRouter();
   const now = useNow(30000);
@@ -112,7 +125,7 @@ function Stage({ page }: { page: OverviewPage }) {
       />
       {page.empty ? (
         <EmptyState
-          title={`No data from ${page.car.name} yet`}
+          title={t("No data from {0} yet", page.car.name)}
           text={page.empty}
         />
       ) : null}

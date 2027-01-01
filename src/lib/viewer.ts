@@ -1,7 +1,7 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cacheLife, cacheTag } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
 import type { ChargePrices } from "./charge-cost";
@@ -28,7 +28,9 @@ import {
   userPreferencesTag,
 } from "./preferences-store";
 import { readTimeZone } from "./time-zone";
-import type { PlaceStyle } from "./vehicle";
+import { unknownPlace, type PlaceStyle } from "./vehicle";
+import { placeLanguage, translations } from "./language";
+import { appLanguage } from "../../shared/app-language";
 
 const feedViewer = new AsyncLocalStorage<string>();
 
@@ -108,9 +110,21 @@ export const getFormatter = cache(async (): Promise<Formatter> => {
   return createFormatter(preferences, timeZone);
 });
 
+export async function getAppLanguage() {
+  return appLanguage((await headers()).get("x-my-tesla-language"));
+}
+
 export async function getPlaceStyle(): Promise<PlaceStyle> {
-  const { placeNames, addressDetail } = await getPreferences();
-  return { placeNames, addressDetail };
+  const [{ placeNames, addressDetail, webLanguage }, request] =
+    await Promise.all([getPreferences(), headers()]);
+  const language = feedViewer.getStore()
+    ? "en"
+    : placeLanguage(webLanguage, request);
+  return {
+    placeNames,
+    addressDetail,
+    fallback: translations(language)(unknownPlace),
+  };
 }
 
 export async function getRangeKind(): Promise<"rated" | "ideal"> {

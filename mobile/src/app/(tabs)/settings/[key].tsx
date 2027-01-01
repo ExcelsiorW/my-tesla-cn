@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { SettingItem, SettingsPage } from "@contract";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -16,6 +17,7 @@ const searchFrom = 12;
 type ChoiceItem = Extract<SettingItem, { kind: "choice" }>;
 
 function Choices({ item }: { item: ChoiceItem }) {
+  const t = useT();
   const palette = usePalette();
   const change = useSettingChange();
   const busy = useSettingsBusy();
@@ -31,7 +33,7 @@ function Choices({ item }: { item: ChoiceItem }) {
       <Stack.Screen options={{ title: item.label }} />
       {item.options.length > searchFrom ? (
         <Stack.SearchBar
-          placeholder="Search"
+          placeholder={t("Search")}
           hideWhenScrolling={false}
           onChangeText={(event) => setSearch(event.nativeEvent.text)}
         />
@@ -66,7 +68,10 @@ function Choices({ item }: { item: ChoiceItem }) {
         })}
       </View>
       {!options.length ? (
-        <EmptyState title="No match" text={`Nothing matches “${search}”.`} />
+        <EmptyState
+          title={t("No match")}
+          text={t("Nothing matches “{0}”.", search)}
+        />
       ) : null}
     </>
   );
@@ -79,14 +84,15 @@ function SettingChoices({
   page: SettingsPage;
   settingKey: string;
 }) {
+  const t = useT();
   const item = page.groups
     .flatMap((group) => group.items)
     .find((entry) => entry.key === settingKey);
   if (item?.kind !== "choice") {
     return (
       <EmptyState
-        title="Setting not found"
-        text="Update My Tesla on the server, then try again."
+        title={t("Setting not found")}
+        text={t("Update My Tesla on the server, then try again.")}
       />
     );
   }

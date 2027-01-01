@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { CarIdentity } from "@contract";
 import * as SecureStore from "expo-secure-store";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
@@ -19,6 +20,7 @@ export async function rememberCar(carId: number): Promise<void> {
 }
 
 export function CarProvider({ children }: { children: ReactNode }) {
+  const t = useT();
   const cars = useCars();
   const [chosen, setChosen] = useState<number | null>(null);
 
@@ -49,8 +51,10 @@ export function CarProvider({ children }: { children: ReactNode }) {
     return (
       <Screen withoutHeader>
         <EmptyState
-          title="No car yet"
-          text="TeslaMate shows a car here after you sign in to your Tesla account in TeslaMate."
+          title={t("No car yet")}
+          text={t(
+            "TeslaMate shows a car here after you sign in to your Tesla account in TeslaMate.",
+          )}
         />
       </Screen>
     );

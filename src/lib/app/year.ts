@@ -38,14 +38,14 @@ export function yearPage(
   now: Date,
 ): YearPage {
   const base = {
-    title: "Year in review",
+    title: f.t("Year in review"),
     year: input.year,
     years: input.years,
   };
   if (input.year === null || !input.window) {
     return {
       ...base,
-      subtitle: "No drive or charge yet.",
+      subtitle: f.t("No drive or charge yet."),
       hero: [],
       heroBlocks: [],
       sections: [],
@@ -62,22 +62,25 @@ export function yearPage(
     busiestMonth &&
       record({
         key: "month",
-        title: `Busiest month: ${monthName(busiestMonth.at, f.timeZone)}`,
+        title: f.t(
+          "Busiest month: {0}",
+          monthName(busiestMonth.at, f.timeZone, f.language),
+        ),
         value: f.distance(busiestMonth.distanceKm),
-        detail: `${f.duration(busiestMonth.minutes)} driving`,
+        detail: f.t("{0} driving", f.duration(busiestMonth.minutes)),
       }),
     busiestDay &&
       record({
         key: "day",
-        title: `Busiest day: ${f.day(busiestDay.at, now)}`,
+        title: f.t("Busiest day: {0}", f.day(busiestDay.at, now)),
         value: f.distance(busiestDay.distanceKm),
-        detail: `${f.duration(busiestDay.minutes)} driving`,
+        detail: f.t("{0} driving", f.duration(busiestDay.minutes)),
         target: { kind: "day", day: localDayKey(busiestDay.at, f.timeZone) },
       }),
     longest &&
       record({
         key: "drive",
-        title: `Longest drive: ${longest.from} → ${longest.to}`,
+        title: f.t("Longest drive: {0} → {1}", longest.from, longest.to),
         value: f.distance(longest.distanceKm),
         detail: `${f.date(longest.startAt)} · ${f.duration(longest.durationMin)}`,
         target: { kind: "drive", id: longest.id },
@@ -85,7 +88,7 @@ export function yearPage(
     charge &&
       record({
         key: "charge",
-        title: `Biggest charge: ${charge.place}`,
+        title: f.t("Biggest charge: {0}", charge.place),
         value: f.energy(charge.addedKwh),
         detail: [
           f.date(charge.startAt),
@@ -98,7 +101,7 @@ export function yearPage(
   ].filter((row): row is AppRecord => Boolean(row));
   return {
     ...base,
-    subtitle: `${f.date(from)} to ${f.date(lastDay)}`,
+    subtitle: f.t("{0} to {1}", f.date(from), f.date(lastDay)),
     ...statsHero(input.drives, input.charges, car, f),
     sections: [
       {
@@ -107,12 +110,12 @@ export function yearPage(
         period: false,
         panels: [
           panel(
-            `Distance (${f.units.distance})`,
+            f.t("Distance ({0})", f.units.distance),
             [
               input.drives.drives > 0 &&
                 chartBlock(
                   buildChart({
-                    title: "Distance",
+                    title: f.t("Distance"),
                     rows: bucketRows(input.months, f),
                     xKey: "at",
                     xFormat: "month",
@@ -121,7 +124,7 @@ export function yearPage(
                     series: [
                       {
                         key: "distance",
-                        label: "Distance",
+                        label: f.t("Distance"),
                         unit: f.units.distance,
                         color: "chart1",
                         kind: "bar",
@@ -131,22 +134,31 @@ export function yearPage(
                   }),
                 ),
             ],
-            "Per month",
+            f.t("Per month"),
+            f.t,
           ),
-          panel("Records", [
-            records.length > 0 && { kind: "records", rows: records },
-          ]),
-          panel("Top places", [
-            places.top.length > 0 && {
-              kind: "records",
-              rows: visitedRecords(
-                places.top.slice(0, yearPlaceLimit),
-                places,
-                f,
-                now,
-              ),
-            },
-          ]),
+          panel(
+            f.t("Records"),
+            [records.length > 0 && { kind: "records", rows: records }],
+            null,
+            f.t,
+          ),
+          panel(
+            f.t("Top places"),
+            [
+              places.top.length > 0 && {
+                kind: "records",
+                rows: visitedRecords(
+                  places.top.slice(0, yearPlaceLimit),
+                  places,
+                  f,
+                  now,
+                ),
+              },
+            ],
+            null,
+            f.t,
+          ),
         ],
       },
     ],

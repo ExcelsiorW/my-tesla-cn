@@ -1,3 +1,5 @@
+import { useLanguage, useT } from "@/i18n/provider";
+import { LanguageControl } from "@/i18n/language-control";
 import { useMutation } from "@tanstack/react-query";
 import { CameraView, useCameraPermissions } from "expo-camera";
 import * as Device from "expo-device";
@@ -44,24 +46,31 @@ function WaitingPanel({
   waiting: Waiting;
   onCancel: () => void;
 }) {
+  const t = useT();
   return (
-    <Panel title="Allow this phone on the web">
+    <Panel title={t("Allow this phone on the web")}>
       <View style={styles.waiting}>
         <TeslaMark size={36} kind="breathe" />
         <Text
           variant="display"
-          accessibilityLabel={`Check number ${waiting.check.split("").join(" ")}`}
+          accessibilityLabel={t(
+            "Check number {0}",
+            waiting.check.split("").join(" "),
+          )}
           style={styles.check}
         >
           {waiting.check}
         </Text>
       </View>
       <Text>
-        The page with the code now asks whether to allow this phone. Press Allow
-        there only if it shows {waiting.check}, to sign in as {waiting.account}.
+        {t(
+          "The page with the code now asks whether to allow this phone. Press Allow there only if it shows {0}, to sign in as {1}.",
+          waiting.check,
+          waiting.account,
+        )}
       </Text>
       <Text variant="caption">{hostOf(waiting.url)}</Text>
-      <Button label="Cancel" kind="secondary" onPress={onCancel} />
+      <Button label={t("Cancel")} kind="secondary" onPress={onCancel} />
     </Panel>
   );
 }
@@ -77,16 +86,23 @@ function LinkPanel({
   onConnect: () => void;
   onCancel: () => void;
 }) {
+  const t = useT();
   return (
-    <Panel title="Sign in from the code">
+    <Panel title={t("Sign in from the code")}>
       <Text>
-        The camera opened a My Tesla code for {hostOf(pairing.url)}. Connect
-        only if you scanned it on your own screen. The page then asks you to
-        allow this phone.
+        {t(
+          "The camera opened a My Tesla code for {0}. Connect only if you scanned it on your own screen. The page then asks you to allow this phone.",
+          hostOf(pairing.url),
+        )}
       </Text>
-      <Button label="Connect" busy={busy} disabled={busy} onPress={onConnect} />
       <Button
-        label="Cancel"
+        label={t("Connect")}
+        busy={busy}
+        disabled={busy}
+        onPress={onConnect}
+      />
+      <Button
+        label={t("Cancel")}
         kind="secondary"
         disabled={busy}
         onPress={onCancel}
@@ -96,11 +112,16 @@ function LinkPanel({
 }
 
 export default function ConnectScreen() {
+  const t = useT();
+  const { language } = useLanguage();
   const { save } = useConnectionState();
   const fromLink = pairingOfLink(useLocalSearchParams());
   const [doneCode, setDoneCode] = useState<string | null>(null);
   const linked = fromLink && fromLink.code !== doneCode ? fromLink : null;
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{
+    text: string;
+    language: typeof language;
+  } | null>(null);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
   const [, requestCamera] = useCameraPermissions();
   const scanning = useRef(false);
@@ -117,7 +138,8 @@ export default function ConnectScreen() {
           },
         }),
       );
-      if (!answer) throw new ApiError("The server is not a My Tesla server.");
+      if (!answer)
+        throw new ApiError(t("The server is not a My Tesla server."));
       return {
         url: pairing.url,
         token: answer.token,
@@ -130,7 +152,7 @@ export default function ConnectScreen() {
       setDoneCode(pairing.code);
       setWaiting(next);
     },
-    onError: (error) => setProblem(error.message),
+    onError: (error) => setProblem({ text: error.message, language }),
   });
   const { mutate: claimCode } = claim;
 
@@ -138,11 +160,11 @@ export default function ConnectScreen() {
     mutationFn: async () => {
       const connection = { url: demoUrl, token: null };
       if (!carList(await request(connection, "/api/cars.json"))) {
-        throw new ApiError("The demo did not answer.");
+        throw new ApiError(t("The demo did not answer."));
       }
       await save(connection);
     },
-    onError: (error) => setProblem(error.message),
+    onError: (error) => setProblem({ text: error.message, language }),
   });
 
   useEffect(() => {
@@ -152,15 +174,18 @@ export default function ConnectScreen() {
       if (Platform.OS === "ios") CameraView.dismissScanner().catch(() => null);
       const pairing = pairingOf(data);
       if (!pairing) {
-        setProblem(
-          "This code is not from My Tesla. On the web, open Settings, then Mobile app, and press Pair a phone.",
-        );
+        setProblem({
+          text: t(
+            "This code is not from My Tesla. On the web, open Settings, then Mobile app, and press Pair a phone.",
+          ),
+          language,
+        });
         return;
       }
       claimCode(pairing);
     });
     return () => subscription.remove();
-  }, [claimCode]);
+  }, [claimCode, t, language]);
 
   useEffect(() => {
     if (!waiting) return;
@@ -183,7 +208,7 @@ export default function ConnectScreen() {
         if (!stopped && error instanceof SignedOutError) {
           stopped = true;
           setWaiting(null);
-          setProblem(error.message);
+          setProblem({ text: error.message, language });
         }
       }
       if (!stopped) timer = setTimeout(check, pollMs);
@@ -193,12 +218,15 @@ export default function ConnectScreen() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [waiting, save]);
+  }, [waiting, save, language]);
 
   const scan = async () => {
     setProblem(null);
     if (Platform.OS === "ios" && !(await requestCamera()).granted) {
-      setProblem("Allow the camera for My Tesla in the phone settings.");
+      setProblem({
+        text: t("Allow the camera for My Tesla in the phone settings."),
+        language,
+      });
       return;
     }
     scanning.current = true;
@@ -206,7 +234,7 @@ export default function ConnectScreen() {
       await CameraView.launchScanner({ barcodeTypes: ["qr"] });
     } catch {
       scanning.current = false;
-      setProblem("This phone cannot scan codes.");
+      setProblem({ text: t("This phone cannot scan codes."), language });
     }
   };
 
@@ -216,11 +244,12 @@ export default function ConnectScreen() {
   const { top, bottom } = useSafeAreaInsets();
   const { height } = useSafeAreaFrame();
   const frame = launchFrame(height, space.lg);
-  const problemText = problem ? (
-    <Text variant="label" tone="destructive" style={styles.centered}>
-      {problem}
-    </Text>
-  ) : null;
+  const problemText =
+    problem && problem.language === language ? (
+      <Text variant="label" tone="destructive" style={styles.centered}>
+        {problem.text}
+      </Text>
+    ) : null;
   return (
     <View style={[styles.screen, { backgroundColor: palette.background }]}>
       <ScrollView
@@ -249,22 +278,25 @@ export default function ConnectScreen() {
                 accessibilityRole="header"
                 style={styles.centered}
               >
-                My Tesla
+                {t("My Tesla")}
               </Text>
               <Text variant="label" style={styles.centered}>
-                Sign in to the My Tesla server that reads your TeslaMate data.
+                {t(
+                  "Sign in to the My Tesla server that reads your TeslaMate data.",
+                )}
               </Text>
             </View>
             <View style={[styles.column, styles.actions]}>
+              <LanguageControl />
               {problemText}
               <Button
-                label="Scan the code"
+                label={t("Scan the code")}
                 busy={claim.isPending}
                 disabled={busy}
                 onPress={scan}
               />
               <Button
-                label="Open the demo"
+                label={t("Open the demo")}
                 kind="secondary"
                 busy={demo.isPending}
                 disabled={busy}
@@ -274,8 +306,9 @@ export default function ConnectScreen() {
                 }}
               />
               <Text variant="caption" style={styles.centered}>
-                To get the code, open Settings on the web, then Mobile app, and
-                press Pair a phone.
+                {t(
+                  "To get the code, open Settings on the web, then Mobile app, and press Pair a phone.",
+                )}
               </Text>
             </View>
           </>

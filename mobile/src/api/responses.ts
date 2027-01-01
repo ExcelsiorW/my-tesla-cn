@@ -1,6 +1,8 @@
+import { appTranslate, type AppLanguage } from "@/i18n/language";
 import { chapterViews } from "../../../shared/recap-photos";
 import type {
   AppMe,
+  BriefingPage,
   AppUser,
   CarIdentity,
   CarList,
@@ -23,23 +25,55 @@ import type {
 
 type Shape = Record<string, unknown>;
 
+const knownServerErrors = new Set([
+  "The demo needs no pairing.",
+  "Too many tries. Wait a while.",
+  "This code does not work. If the page on the web now asks to allow a phone, press Deny there, then show a new code.",
+  "The pairing ended. Scan a new code on the web.",
+  "The recap opens in December.",
+  "Send a JSON body with a key and a value.",
+  "The server does not know this value.",
+  "Push alerts need the MQTT feed.",
+  "Send a JSON body with an Expo push token and events.",
+  "Another signed-in phone uses this push token.",
+  "Send a JSON body with an Expo push token.",
+  "Turn on an alert on this phone first.",
+]);
+
+function translateServerError(message: string, language: AppLanguage): string {
+  return knownServerErrors.has(message)
+    ? appTranslate(language, message)
+    : message;
+}
+
 export function responseProblem(
   status: number,
   contentType: string | null,
   serverMessage: string | null,
+  language: AppLanguage = "en",
 ): string | null {
+  const t = (key: string, ...values: (string | number)[]) =>
+    appTranslate(language, key, ...values);
   if (status === 401 || status === 403) {
-    return "The server refused the request. Pair this phone from Settings on the web.";
+    return t(
+      "The server refused the request. Pair this phone from Settings on the web.",
+    );
   }
   if (status === 404) {
-    return "The server does not know this request. Update My Tesla on the server.";
+    return t(
+      "The server does not know this request. Update My Tesla on the server.",
+    );
   }
   if (status >= 400 && status < 500) {
-    return serverMessage ?? `The server refused the request (${status}).`;
+    return serverMessage
+      ? translateServerError(serverMessage, language)
+      : t("The server refused the request ({0}).", status);
   }
-  if (status >= 500) return "The server failed. Try again later.";
+  if (status >= 500) return t("The server failed. Try again later.");
   if (status !== 204 && !contentType?.includes("application/json")) {
-    return "The server answered with a login page. A proxy in front of My Tesla asks for its own login, so let the app through.";
+    return t(
+      "The server answered with a login page. A proxy in front of My Tesla asks for its own login, so let the app through.",
+    );
   }
   return null;
 }
@@ -120,6 +154,10 @@ export const overviewPage = (value: unknown) =>
   shaped<OverviewPage>(
     value,
     (shape) =>
+      (shape.briefing === undefined ||
+        (isRecord(shape.briefing) &&
+          typeof shape.briefing.title === "string" &&
+          typeof shape.briefing.subtitle === "string")) &&
       validOffer(shape.recap) &&
       isRecord(shape.car) &&
       isRecord(shape.activity) &&
@@ -368,4 +406,67 @@ function validPhoto(value: unknown): boolean {
     height >= 0.1 &&
     height + top <= 1
   );
+}
+
+function validCard(card: unknown): boolean {
+  return (
+    isRecord(card) &&
+    typeof card.title === "string" &&
+    typeof card.warning === "boolean" &&
+    Array.isArray(card.notes) &&
+    card.notes.every((note) => typeof note === "string") &&
+    Array.isArray(card.metrics) &&
+    card.metrics.every(
+      (row) =>
+        isRecord(row) &&
+        typeof row.label === "string" &&
+        typeof row.value === "string" &&
+        (row.detail === null || typeof row.detail === "string"),
+    )
+  );
+}
+
+export function briefingPage(value: unknown) {
+  return shaped<BriefingPage>(value, (shape) => {
+    const { controls, period, previous, next } = shape;
+    return (
+      typeof shape.title === "string" &&
+      typeof shape.dates === "string" &&
+      typeof shape.shareDates === "string" &&
+      Array.isArray(shape.days) &&
+      shape.days.length <= 31 &&
+      shape.days.every(
+        (row) =>
+          isRecord(row) &&
+          typeof row.day === "string" &&
+          dayPattern.test(row.day) &&
+          typeof row.label === "string" &&
+          typeof row.distance === "string" &&
+          typeof row.spokenLabel === "string" &&
+          typeof row.share === "number" &&
+          row.share >= 0 &&
+          row.share <= 1,
+      ) &&
+      (period === "day" || period === "week" || period === "month") &&
+      [previous, next].every(
+        (day) =>
+          day === null || (typeof day === "string" && dayPattern.test(day)),
+      ) &&
+      isRecord(controls) &&
+      [
+        "day",
+        "week",
+        "month",
+        "back",
+        "forward",
+        "latest",
+        "breakdown",
+        "reserve",
+        "share",
+      ].every((key) => typeof controls[key] === "string") &&
+      validCard(shape.report) &&
+      (shape.forecast === null || validCard(shape.forecast)) &&
+      (shape.parking === null || validCard(shape.parking))
+    );
+  });
 }

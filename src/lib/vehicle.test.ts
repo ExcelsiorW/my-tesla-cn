@@ -177,6 +177,18 @@ describe("placeLabel", () => {
     expect(placeLabel(empty)).toBe("Unknown place");
   });
 
+  test("localizes only the missing address when names are hidden or absent", () => {
+    const style = {
+      placeNames: "geofence",
+      addressDetail: "city",
+      fallback: "未知地点",
+    } as const;
+    expect(placeLabel({ ...empty, name: "Office" }, style)).toBe("未知地点");
+    expect(placeLabel({ ...empty, geofence: "Unknown place" }, style)).toBe(
+      "Unknown place",
+    );
+  });
+
   test("follows the place style", () => {
     const place = {
       geofence: "Home",

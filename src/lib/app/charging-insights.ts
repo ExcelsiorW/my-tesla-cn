@@ -9,7 +9,7 @@ import {
   chargeHistory,
   chargeLegs,
   chargeTime,
-  chargeTimeTitle,
+  chargeTimeHistoryDays,
   type LevelTime,
 } from "../charge-time";
 import type { Formatter } from "../format";
@@ -54,8 +54,13 @@ function curveDash(index: number): ChartDash | undefined {
     : laterCurveDashes[(index - 1) % laterCurveDashes.length];
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+function plural(
+  count: number,
+  one: string,
+  many: string,
+  f: Formatter,
+): string {
+  return `${count} ${f.t(count === 1 ? one : many)}`;
 }
 
 function typeStat(
@@ -66,9 +71,9 @@ function typeStat(
   const perKwh = totals ? costPerKwh(totals.cost, totals.costedKwh) : null;
   return appStat(label, f.energy(totals?.addedKwh ?? 0), {
     detail: [
-      plural(totals?.sessions ?? 0, "session", "sessions"),
+      plural(totals?.sessions ?? 0, "session", "sessions", f),
       totals && totals.cost !== null ? f.cost(totals.cost) : null,
-      perKwh === null ? null : `${f.cost(perKwh)} per kWh`,
+      perKwh === null ? null : f.t("{0} per kWh", f.cost(perKwh)),
     ]
       .filter(Boolean)
       .join(" · "),
@@ -87,23 +92,31 @@ function chargeTimeBlocks(
     {
       kind: "note",
       role: "heading",
-      text: `${label}: ${plural(history.sessions, "charge", "charges")}, ${history.from}% to ${history.to}%`,
+      text: f.t(
+        "{0}: {1}, {2}% to {3}%",
+        label,
+        plural(history.sessions, "charge", "charges", f),
+        history.from,
+        history.to,
+      ),
     },
     {
       kind: "table",
-      columns: ["Levels", "Typical", "Slow"],
+      columns: [f.t("Levels"), f.t("Typical"), f.t("Slow")],
       rows: chargeLegs(input.batteryLevel).map((leg) => {
         const time = chargeTime(input.levelTimes, fast, leg);
         return {
           key: `${fast ? "dc" : "ac"}-${leg.from}-${leg.to}`,
           cells: [
-            appValue(`${leg.from}% → ${leg.to}%${leg.current ? " (now)" : ""}`),
+            appValue(
+              `${leg.from}% → ${leg.to}%${leg.current ? f.t(" (now)") : ""}`,
+            ),
             ...(time
               ? [
                   appValue(f.duration(time.typicalMin)),
                   appValue(f.duration(time.slowMin)),
                 ]
-              : [noRecordCell]),
+              : [appValue(f.t(noRecordCell.text))]),
           ],
         };
       }),
@@ -120,8 +133,8 @@ function placeRecord(place: ChargingPlace, f: Formatter): AppRecord {
     badge: place.fast ? "DC" : "AC",
     value: f.energy(place.addedKwh),
     detail: [
-      plural(place.sessions, "session", "sessions"),
-      perKwh === null ? null : `${f.cost(perKwh)} per kWh`,
+      plural(place.sessions, "session", "sessions", f),
+      perKwh === null ? null : f.t("{0} per kWh", f.cost(perKwh)),
       place.cost === null ? null : f.cost(place.cost),
     ]
       .filter(Boolean)
@@ -144,44 +157,46 @@ export function chargingInsightsPage(
   const curves = curveRows(input.curves);
   const curveNames = curveLabels(curves.keys, f.date, f.clock);
   const base = {
-    title: "Charging insights",
-    subtitle: periodLabel(period),
+    title: f.t("Charging insights"),
+    subtitle: periodLabel(period, f),
     period,
-    periods: periodChoices(),
+    periods: periodChoices(f),
   };
   if (totals.sessions === 0) {
     return {
       ...base,
       hero: [],
-      heroBlocks: [{ kind: "note", text: "No charge in this period." }],
+      heroBlocks: [{ kind: "note", text: f.t("No charge in this period.") }],
       sections: [],
     };
   }
   return {
     ...base,
     hero: statsWithValue([
-      appStat("Sessions", String(totals.sessions)),
-      appStat("Energy added", `${f.number(totals.addedKwh)} kWh`),
+      appStat(f.t("Sessions"), String(totals.sessions)),
+      appStat(f.t("Energy added"), `${f.number(totals.addedKwh)} kWh`),
       appStat(
-        "Cost per kWh",
+        f.t("Cost per kWh"),
         totals.perKwh === null ? "—" : f.cost(totals.perKwh),
         {
           detail:
-            totals.cost === null ? null : `${f.cost(totals.cost)} in total`,
+            totals.cost === null
+              ? null
+              : f.t("{0} in total", f.cost(totals.cost)),
         },
       ),
       appStat(
-        `Cost per 100 ${f.units.distance}`,
+        f.t("Cost per 100 {0}", f.units.distance),
         totals.perKm === null ? "—" : f.cost((totals.perKm * hundred) / 100),
-        { detail: `${f.distance(input.drivenKm)} driven` },
+        { detail: f.t("{0} driven", f.distance(input.drivenKm)) },
       ),
     ]),
     heroBlocks: [
       {
         kind: "stats",
         stats: [
-          typeStat("AC charging", totals.ac, f),
-          typeStat("DC fast charging", totals.dc, f),
+          typeStat(f.t("AC charging"), totals.ac, f),
+          typeStat(f.t("DC fast charging"), totals.dc, f),
         ],
       },
     ],
@@ -191,47 +206,68 @@ export function chargingInsightsPage(
         subtitle: null,
         period: false,
         panels: [
-          panel("DC charging curves (kW)", [
-            curves.keys.length > 0
-              ? chartBlock(
-                  buildChart({
-                    title: "DC curves",
-                    rows: curves.rows,
-                    xKey: "level",
-                    xFormat: "percent",
-                    style: f.chartStyle,
-                    left: "zero",
-                    series: curves.keys.map((key, index) => ({
-                      key: key.key,
-                      label: curveNames[index]!,
-                      unit: "kW",
-                      color: curveColors[index % curveColors.length]!,
-                      dash: curveDash(index),
-                    })),
-                  }),
-                )
-              : { kind: "note", text: "No DC fast charge in this period." },
-          ]),
-          panel(chargeTimeTitle, [
-            ...chargeTimeBlocks("DC fast charging", true, input, f),
-            ...chargeTimeBlocks("AC charging", false, input, f),
-            input.levelTimes.length > 0 && {
-              kind: "note",
-              role: "caption",
-              text: "The time that past charges spent at each battery percent. The slow time fits a cold battery or a busy charger.",
-            },
-          ]),
           panel(
-            "When the car charges",
-            [heatmap(input.starts, sundayFirst, f, "charges")],
-            "Charge starts",
+            f.t("DC charging curves (kW)"),
+            [
+              curves.keys.length > 0
+                ? chartBlock(
+                    buildChart({
+                      title: f.t("DC curves"),
+                      rows: curves.rows,
+                      xKey: "level",
+                      xFormat: "percent",
+                      style: f.chartStyle,
+                      left: "zero",
+                      series: curves.keys.map((key, index) => ({
+                        key: key.key,
+                        label: curveNames[index]!,
+                        unit: "kW",
+                        color: curveColors[index % curveColors.length]!,
+                        dash: curveDash(index),
+                      })),
+                    }),
+                  )
+                : {
+                    kind: "note",
+                    text: f.t("No DC fast charge in this period."),
+                  },
+            ],
+            null,
+            f.t,
           ),
-          panel("Top charging places", [
-            input.places.length > 0 && {
-              kind: "records",
-              rows: input.places.map((place) => placeRecord(place, f)),
-            },
-          ]),
+          panel(
+            f.t("Charging time, last {0} years", chargeTimeHistoryDays / 365),
+            [
+              ...chargeTimeBlocks(f.t("DC fast charging"), true, input, f),
+              ...chargeTimeBlocks(f.t("AC charging"), false, input, f),
+              input.levelTimes.length > 0 && {
+                kind: "note",
+                role: "caption",
+                text: f.t(
+                  "The time that past charges spent at each battery percent. The slow time fits a cold battery or a busy charger.",
+                ),
+              },
+            ],
+            null,
+            f.t,
+          ),
+          panel(
+            f.t("When the car charges"),
+            [heatmap(input.starts, sundayFirst, f, "charges")],
+            f.t("Charge starts"),
+            f.t,
+          ),
+          panel(
+            f.t("Top charging places"),
+            [
+              input.places.length > 0 && {
+                kind: "records",
+                rows: input.places.map((place) => placeRecord(place, f)),
+              },
+            ],
+            null,
+            f.t,
+          ),
         ],
       },
     ],

@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type {
   AppBlock,
   AppSection,
@@ -23,9 +24,10 @@ export function PeriodControl({
   page: InsightPage;
   onChange: (period: PeriodId) => void;
 }) {
+  const t = useT();
   return (
     <SegmentedControl
-      label="Period"
+      label={t("Period")}
       size="compact"
       items={page.periods}
       value={page.period}

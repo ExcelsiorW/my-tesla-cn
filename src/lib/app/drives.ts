@@ -51,7 +51,7 @@ export function tripRow(
   const clock = f.clock(trip.startAt);
   const duration = f.duration(summary.totalMin);
   const title = tripDestination(trip).place;
-  const subtitle = dotted([tripOrigin(trip), stopsText(summary)]);
+  const subtitle = dotted([tripOrigin(trip, f.t), stopsText(summary, f.t)]);
   const distance = f.distance(summary.distanceKm);
   const consumption = appValue(
     f.efficiency(summary.consumptionWhPerKm),
@@ -67,14 +67,10 @@ export function tripRow(
     segments: tripSegments(trip),
     distance,
     consumption,
-    label: spokenLabel([
-      clock,
-      duration,
-      title,
-      subtitle,
-      distance,
-      consumption.text,
-    ]),
+    label: spokenLabel(
+      [clock, duration, title, subtitle, distance, consumption.text],
+      f.language,
+    ),
   };
 }
 
@@ -93,7 +89,11 @@ export function driveList(
   return {
     summary: trips.length
       ? [
-          `${trips.length} recent ${trips.length === 1 ? "trip" : "trips"}`,
+          f.t(
+            "{0} recent {1}",
+            trips.length,
+            f.t(trips.length === 1 ? "trip" : "trips"),
+          ),
           f.distance(totalKm),
         ]
       : [],
@@ -107,7 +107,7 @@ export function driveList(
         return {
           title: group.label,
           total,
-          label: spokenLabel([group.label, ...total]),
+          label: spokenLabel([group.label, ...total], f.language),
           rows: group.items.map(({ trip }) => tripRow(trip, rated, f)),
         };
       }),
@@ -131,19 +131,19 @@ function driveCharts(series: DrivePoint[], f: Formatter): AppChart[] {
   return [
     buildChart({
       ...common,
-      title: "Speed and power",
+      title: f.t("Speed and power"),
       left: "zero",
       series: [
         {
           key: "speed",
-          label: "Speed",
+          label: f.t("Speed"),
           unit: f.units.speed,
           color: "chart1",
           kind: "area",
         },
         {
           key: "power",
-          label: "Power",
+          label: f.t("Power"),
           unit: "kW",
           color: "chart4",
           axis: "right",
@@ -152,11 +152,11 @@ function driveCharts(series: DrivePoint[], f: Formatter): AppChart[] {
     }),
     buildChart({
       ...common,
-      title: `Elevation (${f.units.elevation})`,
+      title: f.t("Elevation ({0})", f.units.elevation),
       series: [
         {
           key: "elevation",
-          label: "Elevation",
+          label: f.t("Elevation"),
           unit: f.units.elevation,
           color: "chart3",
           kind: "area",
@@ -165,10 +165,10 @@ function driveCharts(series: DrivePoint[], f: Formatter): AppChart[] {
     }),
     buildChart({
       ...common,
-      title: "Battery (%)",
+      title: f.t("Battery (%)"),
       leftFormat: "percent",
       series: [
-        { key: "battery", label: "Battery", unit: "%", color: "chart2" },
+        { key: "battery", label: f.t("Battery"), unit: "%", color: "chart2" },
       ],
     }),
   ].filter((chart): chart is AppChart => chart !== null);
@@ -191,16 +191,21 @@ export function driveDetail(
   return {
     title: drive.to,
     subtitle: dotted([
-      `from ${drive.from}`,
-      `${f.day(drive.startAt, now)} ${f.clock(drive.startAt)} to ${f.clock(drive.endAt)}`,
+      f.t("from {0}", drive.from),
+      f.t(
+        "{0} {1} to {2}",
+        f.day(drive.startAt, now),
+        f.clock(drive.startAt),
+        f.clock(drive.endAt),
+      ),
       drive.outsideTempAvg !== null &&
-        `${f.temperature(drive.outsideTempAvg)} outside`,
+        f.t("{0} outside", f.temperature(drive.outsideTempAvg)),
     ]),
-    notice: drive.leftOpen ? leftOpenNotice : null,
+    notice: drive.leftOpen ? f.t(leftOpenNotice) : null,
     stats: statsWithValue([
-      appStat("Distance", f.distance(drive.distanceKm)),
-      appStat("Duration", f.duration(drive.durationMin)),
-      appStat("Consumption", f.efficiency(drive.efficiencyWhPerKm), {
+      appStat(f.t("Distance"), f.distance(drive.distanceKm)),
+      appStat(f.t("Duration"), f.duration(drive.durationMin)),
+      appStat(f.t("Consumption"), f.efficiency(drive.efficiencyWhPerKm), {
         assessment: assessConsumption(
           drive.efficiencyWhPerKm,
           ratedWhPerKm(car),
@@ -208,29 +213,33 @@ export function driveDetail(
           drive.distanceKm,
         ),
       }),
-      appStat("Battery", levelsText(drive.startLevel, drive.endLevel), {
-        detail: levelsUsedText(drive.startLevel, drive.endLevel),
+      appStat(f.t("Battery"), levelsText(drive.startLevel, drive.endLevel), {
+        detail: levelsUsedText(drive.startLevel, drive.endLevel, f.t),
       }),
-      appStat("Top speed", f.speed(drive.speedMaxKmh)),
+      appStat(f.t("Top speed"), f.speed(drive.speedMaxKmh)),
       appStat(
-        "Peak power",
+        f.t("Peak power"),
         drive.powerMaxKw === null ? "—" : `${drive.powerMaxKw} kW`,
         {
           detail:
             drive.powerMinKw !== null && drive.powerMinKw < 0
-              ? `Regen up to ${-drive.powerMinKw} kW`
+              ? f.t("Regen up to {0} kW", -drive.powerMinKw)
               : null,
         },
       ),
       appStat(
-        "Energy recovered",
+        f.t("Energy recovered"),
         hasSeries ? f.energyFine(energy.recoveredKwh) : "—",
-        { detail: hasSeries ? `${f.energyFine(energy.usedKwh)} used` : null },
+        {
+          detail: hasSeries
+            ? f.t("{0} used", f.energyFine(energy.usedKwh))
+            : null,
+        },
       ),
-      appStat("Climb", f.elevation(drive.ascentM), {
+      appStat(f.t("Climb"), f.elevation(drive.ascentM), {
         detail:
           drive.descentM !== null
-            ? `${f.elevation(drive.descentM)} descent`
+            ? f.t("{0} descent", f.elevation(drive.descentM))
             : null,
       }),
     ]),
@@ -252,20 +261,25 @@ export function tripDetail(
   return {
     title: tripDestination(trip).place,
     subtitle: dotted([
-      tripOrigin(trip),
-      `${f.day(trip.startAt, now)} ${f.clock(trip.startAt)} to ${f.clock(trip.endAt)}`,
+      tripOrigin(trip, f.t),
+      f.t(
+        "{0} {1} to {2}",
+        f.day(trip.startAt, now),
+        f.clock(trip.startAt),
+        f.clock(trip.endAt),
+      ),
     ]),
     stats: statsWithValue([
-      appStat("Distance", f.distance(summary.distanceKm), {
-        detail: `${summary.legs} ${summary.legs === 1 ? "drive" : "drives"}`,
+      appStat(f.t("Distance"), f.distance(summary.distanceKm), {
+        detail: `${summary.legs} ${f.t(summary.legs === 1 ? "drive" : "drives")}`,
       }),
-      appStat("Duration", f.duration(summary.totalMin), {
-        detail: `${f.duration(summary.drivingMin)} driving`,
+      appStat(f.t("Duration"), f.duration(summary.totalMin), {
+        detail: f.t("{0} driving", f.duration(summary.drivingMin)),
       }),
-      appStat("Stopped", f.duration(summary.stoppedMin), {
-        detail: stopsText(summary),
+      appStat(f.t("Stopped"), f.duration(summary.stoppedMin), {
+        detail: stopsText(summary, f.t),
       }),
-      appStat("Consumption", f.efficiency(summary.consumptionWhPerKm), {
+      appStat(f.t("Consumption"), f.efficiency(summary.consumptionWhPerKm), {
         assessment: assessConsumption(
           summary.consumptionWhPerKm,
           ratedWhPerKm(car),
@@ -273,19 +287,19 @@ export function tripDetail(
           summary.distanceKm,
         ),
       }),
-      appStat("Battery", levelsText(summary.startLevel, summary.endLevel)),
-      appStat("Energy used", f.energy(summary.energyUsedKwh), {
+      appStat(f.t("Battery"), levelsText(summary.startLevel, summary.endLevel)),
+      appStat(f.t("Energy used"), f.energy(summary.energyUsedKwh), {
         detail:
           summary.charges > 0
-            ? `+${f.energy(summary.energyAddedKwh)} added`
+            ? f.t("+{0} added", f.energy(summary.energyAddedKwh))
             : null,
       }),
-      appStat("Charging cost", f.cost(summary.cost)),
-      appStat("Average speed", f.speed(summary.movingSpeedKmh), {
+      appStat(f.t("Charging cost"), f.cost(summary.cost)),
+      appStat(f.t("Average speed"), f.speed(summary.movingSpeedKmh), {
         detail:
           summary.speedMaxKmh === null
             ? null
-            : `Top ${f.speed(summary.speedMaxKmh)}`,
+            : f.t("Top {0}", f.speed(summary.speedMaxKmh)),
       }),
     ]),
     steps: tripSteps(trip).map((step): TripStepRow => {
@@ -305,7 +319,7 @@ export function tripDetail(
           title,
           detail,
           target: { kind: "drive", id: leg.driveId },
-          label: spokenLabel([clock, title, detail]),
+          label: spokenLabel([clock, title, detail], f.language),
         };
       }
       const { stop } = step;
@@ -319,7 +333,7 @@ export function tripDetail(
         title: stop.place,
         detail,
         target: charge ? { kind: "charge", id: charge.id } : null,
-        label: spokenLabel([clock, stop.place, detail]),
+        label: spokenLabel([clock, stop.place, detail], f.language),
       };
     }),
     routes: showMaps

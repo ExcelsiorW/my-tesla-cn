@@ -1,3 +1,4 @@
+import type { Translate } from "./language";
 import type { Formatter } from "./format";
 import type { ChargingPlace, VisitedPlace } from "./places-data";
 import type { LngLat } from "./route";
@@ -69,14 +70,13 @@ export function tripMarkers(
   ];
 }
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 export function placesOnMap(
   visited: VisitedPlace[],
   charging: ChargingPlace[],
+  t: Translate,
 ): MapPlace[] {
+  const plural = (count: number, one: string, many: string) =>
+    `${count} ${t(count === 1 ? one : many)}`;
   const chargingKeys = new Set(charging.map((place) => place.key));
   const visitKeys = new Set(visited.map((place) => place.key));
   return [

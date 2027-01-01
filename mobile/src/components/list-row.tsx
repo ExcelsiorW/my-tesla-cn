@@ -1,3 +1,4 @@
+import { useLanguage } from "@/i18n/provider";
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { radius, space } from "@/theme/tokens";
@@ -29,6 +30,7 @@ export function ListRow({
   selected?: boolean;
   disabled?: boolean;
 }) {
+  const { language } = useLanguage();
   const palette = usePalette();
   const stacked = useLargeText() && Boolean(start) && startWidth === undefined;
   const rowStyle = stacked ? [styles.row, styles.stackedRow] : styles.row;
@@ -63,7 +65,12 @@ export function ListRow({
   );
   if (!onPress) {
     return (
-      <View accessible accessibilityLabel={label} style={rowStyle}>
+      <View
+        accessible
+        accessibilityLanguage={language}
+        accessibilityLabel={label}
+        style={rowStyle}
+      >
         {body}
       </View>
     );
@@ -71,6 +78,7 @@ export function ListRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLanguage={language}
       accessibilityLabel={label}
       accessibilityState={{ selected, disabled }}
       disabled={disabled}

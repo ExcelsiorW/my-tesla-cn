@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { PeriodId } from "@contract";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -19,6 +20,7 @@ const kinds = [
 ] as const;
 
 function Insights({ initialKind }: { initialKind: InsightKind }) {
+  const t = useT();
   const router = useRouter();
   const { car } = useCar();
   const [kind, setKind] = useState<InsightKind>(initialKind);
@@ -28,16 +30,16 @@ function Insights({ initialKind }: { initialKind: InsightKind }) {
   return (
     <Screen refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}>
       <SegmentedControl
-        label="Insight"
-        items={kinds}
+        label={t("Insight")}
+        items={kinds.map((item) => ({ ...item, label: t(item.label) }))}
         value={kind}
         onChange={setKind}
       />
       {kind === "stats" ? (
         <LinkRow
           icon={icons.year}
-          title="Year in review"
-          subtitle="Totals, records, and top places of one year"
+          title={t("Year in review")}
+          subtitle={t("Totals, records, and top places of one year")}
           onPress={() => router.push("/insights/year")}
         />
       ) : null}

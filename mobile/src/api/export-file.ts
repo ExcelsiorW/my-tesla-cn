@@ -1,6 +1,8 @@
 import { Directory, File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 import { authorization, type Connection } from "@/connection/server";
+import { readLanguage } from "@/i18n/provider";
+import { appTranslate } from "@/i18n/language";
 import { ApiError } from "./client";
 
 const exportTypes: Record<string, string> = {
@@ -23,10 +25,17 @@ export async function shareExport(
   fileName: string,
 ): Promise<void> {
   if (!path.startsWith("/api/cars/") || !/^[\w.-]+$/.test(fileName)) {
-    throw new ApiError("The server sent an export that the app cannot open.");
+    throw new ApiError(
+      appTranslate(
+        readLanguage(),
+        "The server sent an export that the app cannot open.",
+      ),
+    );
   }
   if (!(await Sharing.isAvailableAsync())) {
-    throw new ApiError("This phone cannot share files.");
+    throw new ApiError(
+      appTranslate(readLanguage(), "This phone cannot share files."),
+    );
   }
   forgetExports();
   const folder = exportsFolder();
@@ -36,7 +45,9 @@ export async function shareExport(
     new File(folder, fileName),
     { headers: authorization(connection), idempotent: true },
   ).catch(() => {
-    throw new ApiError("The export did not download. Try again.");
+    throw new ApiError(
+      appTranslate(readLanguage(), "The export did not download. Try again."),
+    );
   });
   await Sharing.shareAsync(file.uri, {
     mimeType: exportTypes[fileName.split(".").pop() ?? ""],

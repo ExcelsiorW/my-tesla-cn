@@ -148,13 +148,13 @@ The web keeps solid lines and draws no heatmap key. An older server sends no `ca
 
 | Package | Version | Note |
 |---|---|---|
-| expo | 58.0.14 | |
-| expo-router | 58.0.23 | Native tabs from `expo-router/native-tabs` |
-| expo-symbols | 58.0.4 | Android tab icons need it. It is an optional peer of expo-router. |
+| expo | 58.1.5 | |
+| expo-router | 58.1.2 | Native tabs from `expo-router/native-tabs` |
+| expo-symbols | 58.0.5 | Android tab icons need it. It is an optional peer of expo-router. |
 | react-native-svg | 15.16.0 | |
 | @maplibre/maplibre-react-native | 11.5.0 | Pinned. Not in `bundledNativeModules.json`, so check it at each SDK upgrade. |
 | react-native-gesture-handler | 3.3.0 | Pinned. Bun had installed 3.4.0 as a peer, one day after its release. |
-| react-native-reanimated, react-native-worklets | 4.7.1, 0.13.0 | Peers of expo-router, pinned to the SDK versions |
+| react-native-reanimated, react-native-worklets | 4.7.1, 0.13.3 | Peers of expo-router, pinned to the SDK versions |
 | @tanstack/react-query | 5.104 | `subscribed` and `keepPreviousData` |
 | eslint | 9 | ESLint 10 breaks `eslint-plugin-react` inside `eslint-config-expo` 58. |
 
@@ -219,3 +219,17 @@ Use [Expo Image 58](https://docs.expo.dev/versions/v58.0.0/sdk/image/) with `con
 Use [React Native 0.88 Pressable](https://reactnative.dev/docs/0.88/pressable) for a tap and a hold. Give each control a target of at least 48 points. Give each badge a spoken rule and result. Use a single column at large text sizes.
 
 Pause playback when the app leaves the foreground. Hold the story still with large text or reduced motion. See [Apple Motion](https://developer.apple.com/design/human-interface-guidelines/motion) and [WCAG 2.2 Pause, Stop, Hide](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html).
+
+## Native language choice (2027-01-01)
+
+Offer English and 简体中文 on Connect and in Settings, with the choice stored on the phone. Keep translated interface labels and screen-reader descriptions together, preserve user-provided names, and let the account's unit and date settings continue to control formatting. The server receives an explicit language header, and localized responses use separate caches. Alerts use the language of each registered phone. The iOS camera permission is an operating-system dialog and uses localized native resources based on the system language. Rebuild the client to include those resources.
+
+[Apple's localization guidance](https://developer.apple.com/documentation/xcode/preparing-your-interface-for-localization) asks developers to check translated layout and format dates and numbers. [Apple's inclusion guidance](https://developer.apple.com/design/human-interface-guidelines/inclusion) calls for localized text and familiar interactions. [Android's per-app language guidance](https://developer.android.com/guide/topics/resources/app-languages) describes individual language preferences. [Expo's SDK 58 localization guide](https://docs.expo.dev/guides/localization/) documents localized system-dialog resources. [React Native accessibility](https://reactnative.dev/docs/accessibility) describes language tags for VoiceOver, and [WCAG 2.2](https://www.w3.org/TR/WCAG22/) specifies identifying language and supporting reflow. Test both languages with large text, VoiceOver and TalkBack on devices.
+
+## SDK 58 dependency update, 2027-01-01
+
+The [dependency audit](../docs/security-review.zh-CN.md#2027-01-01-依赖复查) required two [Bun overrides](https://bun.com/docs/pm/overrides). Requests for `css-select@^5.1.0` use 7.0.0 to update the selector parser and DOM utilities used by React Native SVG. Requests for `minimatch@^10.2.2` use 11.0.33. Keep older ESLint dependencies on their own version ranges. Remove each override when the upstream range permits a patched version. Recheck SVG style selectors, Expo fingerprint generation and both platform exports after any change.
+
+Keep the 22 SDK version changes together so the JavaScript packages and native modules follow the [Expo SDK 58 compatibility list](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json). Also align the direct `@expo/log-box` dependency with the 58.0.16 version used by Expo and Router so only one native copy remains. Rebuild the [development clients](https://docs.expo.dev/develop/development-builds/use-development-builds/) with React Native 0.88.2. Check pairing on a release build because [Expo Camera](https://github.com/expo/expo/blob/sdk-58/packages/expo-camera/CHANGELOG.md) fixes Android scanning with R8. Exercise notification registration, opening a deep link from an alert, switching languages and reopening the cached settings. The app reads the notification payload without converting the [iOS notification timestamp](https://github.com/expo/expo/blob/sdk-58/packages/expo-notifications/CHANGELOG.md).
+
+Keep the five tabs, screen-reader labels, touch targets and text scaling. Check compact screens and larger fonts against [Apple accessibility guidance](https://developer.apple.com/design/human-interface-guidelines/accessibility), [Material accessibility](https://m3.material.io/foundations/accessible-design/overview), [React Native 0.88 accessibility](https://reactnative.dev/docs/0.88/accessibility) and [WCAG 2.2](https://www.w3.org/TR/WCAG22/).

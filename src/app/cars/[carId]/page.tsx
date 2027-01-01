@@ -1,3 +1,4 @@
+import { overviewBrief } from "@/lib/briefing-data";
 import { getT, getWebFormatter } from "@/lib/web-locale";
 import { RecapLink } from "@/components/recap-link";
 import { ChevronRight } from "lucide-react";
@@ -103,6 +104,9 @@ export default async function OverviewPage({
   const range = f.distanceValue(snapshot.rangeKm);
   const hasPosition = snapshot.latitude !== null && snapshot.longitude !== null;
 
+  const briefing = hasData
+    ? await overviewBrief(car.id, snapshot, now, f, todayRecords, today.start)
+    : null;
   return (
     <PageTransition>
       <div className="overview-hero">
@@ -185,6 +189,26 @@ export default async function OverviewPage({
             />
           </section>
 
+          {briefing && (
+            <Link
+              href={carPath(car, "/stats/briefing")}
+              prefetch={false}
+              className="mt-6 flex items-center justify-between gap-3 rounded-xl bg-card px-5 py-4 transition-tesla hover:bg-accent"
+            >
+              <span>
+                <span className="block text-sm font-medium">
+                  {briefing.title}
+                </span>
+                <span className="mt-1 block text-sm text-muted-foreground tabular">
+                  {briefing.subtitle}
+                </span>
+              </span>
+              <ChevronRight
+                aria-hidden
+                className="size-5 shrink-0 text-subtle"
+              />
+            </Link>
+          )}
           <dl className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
             <Stat label={t("Odometer")}>
               <AnimatedNumber

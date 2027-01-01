@@ -354,6 +354,7 @@ export type CarImageFrame = {
 };
 
 export type OverviewPage = {
+  briefing?: { title: string; subtitle: string };
   recap?: RecapOffer | null;
   car: {
     id: number;
@@ -509,4 +510,43 @@ export type RecapPage = {
   badges: RecapBadge[];
   months: RecapMonth[];
   collection: string;
+};
+
+export type BriefingPeriod = "day" | "week" | "month";
+
+export type BriefingCard = {
+  title: string;
+  metrics: { label: string; value: string; detail: string | null }[];
+  notes: string[];
+  warning: boolean;
+};
+
+export type BriefingPage = {
+  title: string;
+  period: BriefingPeriod;
+  dates: string;
+  shareDates: string;
+  days: {
+    day: string;
+    label: string;
+    distance: string;
+    share: number;
+    spokenLabel: string;
+  }[];
+  previous: string | null;
+  next: string | null;
+  controls: {
+    day: string;
+    week: string;
+    month: string;
+    back: string;
+    forward: string;
+    latest: string;
+    breakdown: string;
+    reserve: string;
+    share: string;
+  };
+  report: BriefingCard;
+  forecast: BriefingCard | null;
+  parking: BriefingCard | null;
 };

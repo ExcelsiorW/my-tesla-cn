@@ -75,7 +75,7 @@ export default async function PlacesPage({
     visitsByFence,
     chargesByFence,
   } = placesFigures(visited, charging);
-  const mapPlaces = mapsShown ? placesOnMap(visited, charging) : [];
+  const mapPlaces = mapsShown ? placesOnMap(visited, charging, f.t) : [];
   const periodLabel =
     periods.find((candidate) => candidate.id === period)?.label ?? "";
 

@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { AppBlock } from "@contract";
 import { StyleSheet, View } from "react-native";
 import { largeTextCap } from "@/theme/text-size";
@@ -14,6 +15,7 @@ function shade(share: number): number {
 }
 
 export function Heatmap({ block }: { block: HeatmapBlock }) {
+  const t = useT();
   const palette = usePalette();
   return (
     <View>
@@ -70,7 +72,11 @@ export function Heatmap({ block }: { block: HeatmapBlock }) {
       </View>
       <View
         accessible
-        accessibilityLabel={`Darker cells mean more ${block.unit}. The most in one hour: ${block.max}.`}
+        accessibilityLabel={t(
+          "Darker cells mean more {0}. The most in one hour: {1}.",
+          block.unit,
+          block.max,
+        )}
         style={styles.key}
       >
         <Text

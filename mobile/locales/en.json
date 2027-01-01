@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "My Tesla scans the code in Settings on the web to connect to your server."
+  }
+}

@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
@@ -9,10 +10,11 @@ import { TeslaMark } from "./tesla-mark";
 import { Text } from "./text";
 
 function Pending() {
+  const t = useT();
   return (
     <View
       accessible
-      accessibilityLabel="Loading"
+      accessibilityLabel={t("Loading")}
       accessibilityRole="progressbar"
       style={styles.pending}
     >
@@ -28,10 +30,11 @@ export function Problem({
   message: string;
   onRetry: () => void;
 }) {
+  const t = useT();
   return (
-    <Panel title="No answer">
+    <Panel title={t("No answer")}>
       <Text>{message}</Text>
-      <Button label="Try again" kind="secondary" onPress={onRetry} />
+      <Button label={t("Try again")} kind="secondary" onPress={onRetry} />
     </Panel>
   );
 }
@@ -43,12 +46,15 @@ export function QueryView<T>({
   query: UseQueryResult<T>;
   children: (data: T) => ReactNode;
 }) {
+  const t = useT();
   if (query.data !== undefined) {
     return (
       <>
         {query.error ? (
           <View style={styles.banner}>
-            <Notice text={`${query.error.message} The values can be old.`} />
+            <Notice
+              text={t("{0} The values can be old.", query.error.message)}
+            />
           </View>
         ) : null}
         {children(query.data)}

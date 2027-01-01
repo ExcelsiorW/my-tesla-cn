@@ -1,5 +1,6 @@
+import { type AppLanguage } from "../../../shared/app-language";
 import { parsePrice } from "../charge-cost";
-import { createFormatter } from "../format";
+import { appFormatter } from "./locale";
 import { periods } from "../insights";
 import {
   addressDetailOptions,
@@ -92,12 +93,14 @@ export function settingsPage(
   preferences: Preferences,
   timeZones: string[],
   serverTimeZone: string,
+  language: AppLanguage = "en",
 ): SettingsPage {
-  const f = createFormatter(
+  const f = appFormatter(
     preferences,
     resolveTimeZone(preferences, serverTimeZone),
+    language,
   );
-  return {
+  const page: SettingsPage = {
     preview: previewRows(f).map(([label, value]) => appStat(label, value)),
     groups: [
       {
@@ -239,6 +242,35 @@ export function settingsPage(
         items: cardSwitches(preferences, false),
       },
     ],
+  };
+  if (language === "en") return page;
+  const t = f.t;
+  return {
+    ...page,
+    preview: page.preview.map((stat) => ({ ...stat, label: t(stat.label) })),
+    groups: page.groups.map((group) => ({
+      ...group,
+      title: t(group.title),
+      note: group.note === null ? null : t(group.note),
+      items: group.items.map((item) => ({
+        ...item,
+        label: t(item.label),
+        hint: item.hint === null ? null : t(item.hint),
+        ...(item.kind === "choice"
+          ? {
+              options: item.options.map((option) => ({
+                ...option,
+                label:
+                  item.key === "timeZone"
+                    ? option.id === autoTimeZone
+                      ? f.t("Automatic ({0})", serverTimeZone)
+                      : option.label
+                    : t(option.label),
+              })),
+            }
+          : {}),
+      })),
+    })),
   };
 }
 

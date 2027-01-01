@@ -22,18 +22,20 @@ Record a version constraint when the framework controls a runtime or peer depend
 
 The local shadcn/ui components use Base UI 1.8.0 and Tailwind CSS. The [web dependency review](ui-stack.md#web-dependency-review-2026-12-31) removes the shadcn 4.21.0 CLI from the installed tree. Bun 1.4.3 remains the lockfile writer. Recheck the dashboard with [`bun audit`](https://bun.com/docs/pm/cli/audit) after updating. The [security review](../docs/security-review.zh-CN.md) records the advisories that remain in this revision.
 
+On 2027-01-01 the web lockfile moved to `typescript-eslint` 8.79.0 within the range allowed by `eslint-config-next`. This resolves the two previous `minimatch` advisories with version 11.0.33 without overriding the older major version used by ESLint. See the [follow-up audit](../docs/security-review.zh-CN.md#2027-01-01-依赖复查).
+
 ## Mobile app
 
-Research date: 2026-10-17. The versions come from `expo-template-default@58.0.23` and `bun x expo install`, which picks the version that fits the SDK.
+Updated 2027-01-01. The app stays on Expo SDK 58. The [SDK 58 package set](https://github.com/expo/expo/blob/sdk-58/packages/expo/bundledNativeModules.json) and the [Expo CLI compatibility check](https://docs.expo.dev/more/expo-cli/#version-validation) determine the versions in the mobile lockfile.
 
 | Component | Selection | Reason |
 |---|---|---|
-| Framework | Expo SDK 58.0.14, React Native 0.88.0, React 19.3.0 | The current SDK. Expo builds, push, and the native modules come from one release. |
-| Navigation | Expo Router 58.0.23 with `expo-router/native-tabs` | File routes like the web app, native tab bars, typed routes, and `Stack.Protected` for the Connect screen |
+| Framework | Expo SDK 58.1.5, React Native 0.88.2, React 19.3.0 | The current SDK. Expo builds, push, and the native modules come from one release. |
+| Navigation | Expo Router 58.1.2 with `expo-router/native-tabs` | File routes like the web app, native tab bars, typed routes, and `Stack.Protected` for the Connect screen |
 | Server data | TanStack Query 5.104.3 | Cache, refetch on focus and at an interval, and mutations for the alert settings |
-| Push | `expo-notifications` 58.1.5 and the Expo push service | One token for iOS and Android, and no Apple or Google key on the server |
-| Scanner | `expo-camera` 58.0.10, `launchScanner` only | The system QR scanner on iOS and Android, with no camera screen of the app's own |
-| Secrets | `expo-secure-store` 58.0.2 | The phone token stays in the Keychain or the Android Keystore, for this device only |
+| Push | `expo-notifications` 58.1.12 and the Expo push service | One token for iOS and Android, and no Apple or Google key on the server |
+| Scanner | `expo-camera` 58.0.15, `launchScanner` only | The system QR scanner on iOS and Android, with no camera screen of the app's own |
+| Secrets | `expo-secure-store` 58.0.4 | The phone token stays in the Keychain or the Android Keystore, for this device only |
 | Maps | `@maplibre/maplibre-react-native` 11.5.0, pinned | The engine of the web maps, with the same CARTO styles. New architecture only, with an Expo config plugin. |
 | Font | `@expo-google-fonts/inter` 0.4.2, 400 and 500 | The two weights of the web |
 | Language | TypeScript 6.0.3 | The SDK template pins it. The root keeps TypeScript 5 for the source gate. |

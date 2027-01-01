@@ -7,8 +7,13 @@ import { dayStrip } from "./overview";
 import { spokenLabel } from "./spoken";
 import { appStat } from "./values";
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+function plural(
+  count: number,
+  one: string,
+  many: string,
+  f: Formatter,
+): string {
+  return `${count} ${f.t(count === 1 ? one : many)}`;
 }
 
 export function timelinePage(
@@ -36,13 +41,13 @@ export function timelinePage(
         : []
       : [
           appStat(
-            "Driven",
+            f.t("Driven"),
             `${f.number(Math.round(f.distanceValue(view.drivenKm) ?? 0))} ${f.units.distance}`,
-            { detail: plural(records.drives.length, "drive", "drives") },
+            { detail: plural(records.drives.length, "drive", "drives", f) },
           ),
-          appStat("Driving time", f.duration(view.drivingMin)),
-          appStat("Charged", `${f.number(view.chargedKwh, 1)} kWh`, {
-            detail: plural(records.charges.length, "session", "sessions"),
+          appStat(f.t("Driving time"), f.duration(view.drivingMin)),
+          appStat(f.t("Charged"), `${f.number(view.chargedKwh, 1)} kWh`, {
+            detail: plural(records.charges.length, "session", "sessions", f),
           }),
           rest,
         ],
@@ -55,7 +60,7 @@ export function timelinePage(
       title: row.title,
       detail: row.detail,
       target: row.target,
-      label: spokenLabel([row.time, row.title, row.detail]),
+      label: spokenLabel([row.time, row.title, row.detail], f.language),
     })),
   };
 }

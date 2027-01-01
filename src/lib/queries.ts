@@ -16,7 +16,12 @@ import {
   type DriveEnergy,
   type DrivePoint,
 } from "./drive-series";
-import { driveEfficiency, placeLabel, type RecordedState } from "./vehicle";
+import {
+  driveEfficiency,
+  visiblePlace,
+  unknownPlace,
+  type RecordedState,
+} from "./vehicle";
 import { getEfficiencyRangeKind, getPlaceStyle, getRangeKind } from "./viewer";
 
 export type Car = {
@@ -64,6 +69,8 @@ export type Drive = {
   endAt: Date;
   from: string;
   to: string;
+  fromMissing?: boolean;
+  toMissing?: boolean;
   distanceKm: number | null;
   durationMin: number | null;
   efficiencyWhPerKm: number | null;
@@ -83,6 +90,7 @@ export type Charge = {
   startAt: Date;
   endAt: Date | null;
   place: string;
+  placeMissing?: boolean;
   energyAddedKwh: number | null;
   startLevel: number | null;
   endLevel: number | null;
@@ -337,30 +345,36 @@ async function queryDrives(
     left join positions ep on ep.id = d.end_position_id
     order by d.start_date desc
   `;
-  return rows.map((row) => ({
-    id: row.id,
-    startAt: row.startAt,
-    endAt: row.endAt,
-    from: placeLabel(row.start, style),
-    to: placeLabel(row.end, style),
-    distanceKm: row.distanceKm,
-    durationMin: row.durationMin,
-    speedMaxKmh: row.speedMaxKmh,
-    powerMaxKw: row.powerMaxKw,
-    powerMinKw: row.powerMinKw,
-    ascentM: row.ascentM,
-    descentM: row.descentM,
-    outsideTempAvg: row.outsideTempAvg,
-    startLevel: row.startLevel,
-    endLevel: row.endLevel,
-    leftOpen: row.leftOpen,
-    efficiencyWhPerKm: driveEfficiency({
-      startRangeKm: row.startRangeKm,
-      endRangeKm: row.endRangeKm,
+  return rows.map((row) => {
+    const from = visiblePlace(row.start, style);
+    const to = visiblePlace(row.end, style);
+    return {
+      id: row.id,
+      startAt: row.startAt,
+      endAt: row.endAt,
+      from: from ?? style.fallback ?? unknownPlace,
+      to: to ?? style.fallback ?? unknownPlace,
+      fromMissing: from === null,
+      toMissing: to === null,
       distanceKm: row.distanceKm,
-      carEfficiencyKwhPerKm: car.efficiencyKwhPerKm,
-    }),
-  }));
+      durationMin: row.durationMin,
+      speedMaxKmh: row.speedMaxKmh,
+      powerMaxKw: row.powerMaxKw,
+      powerMinKw: row.powerMinKw,
+      ascentM: row.ascentM,
+      descentM: row.descentM,
+      outsideTempAvg: row.outsideTempAvg,
+      startLevel: row.startLevel,
+      endLevel: row.endLevel,
+      leftOpen: row.leftOpen,
+      efficiencyWhPerKm: driveEfficiency({
+        startRangeKm: row.startRangeKm,
+        endRangeKm: row.endRangeKm,
+        distanceKm: row.distanceKm,
+        carEfficiencyKwhPerKm: car.efficiencyKwhPerKm,
+      }),
+    };
+  });
 }
 
 export function recentDrives(car: Car, limit = 50): Promise<Drive[]> {
@@ -519,8 +533,12 @@ export async function recentCharges(
     order by cp.start_date desc
     limit ${limit}
   `;
-  return rows.map(({ place, ...row }) => ({
-    ...row,
-    place: placeLabel(place, style),
-  }));
+  return rows.map(({ place, ...row }) => {
+    const name = visiblePlace(place, style);
+    return {
+      ...row,
+      place: name ?? style.fallback ?? unknownPlace,
+      placeMissing: name === null,
+    };
+  });
 }

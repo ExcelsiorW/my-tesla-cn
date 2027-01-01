@@ -51,6 +51,22 @@ function dayStart(dayKey: string, timeZone: string): Date {
   return localDayKey(second, timeZone) === dayKey ? second : first;
 }
 
+export function sameLocalClock(
+  dayKey: string,
+  timeZone: string,
+  now: Date,
+): Date {
+  const wall = now.getTime() + offsetMs(now.getTime(), timeZone);
+  const target = Date.parse(dayKey) + (wall % dayMs);
+  const first = target - offsetMs(target, timeZone);
+  const second = target - offsetMs(first, timeZone);
+  return new Date(
+    second + offsetMs(second, timeZone) === target
+      ? second
+      : Math.max(first, second),
+  );
+}
+
 export function dayWindow(
   dayKey: string,
   timeZone: string,

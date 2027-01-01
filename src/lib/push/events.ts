@@ -36,7 +36,21 @@ export const carEvents = [
 
 export type CarEventId = (typeof carEvents)[number]["id"];
 
-export type CarAlert = { event: CarEventId; body: string };
+export type CarAlert = {
+  event: CarEventId;
+  body: string;
+  message?: { key: string; values: (string | number)[]; translate: number[] };
+};
+
+function alert(
+  event: CarEventId,
+  body: string,
+  key: string,
+  values: (string | number)[],
+  translate: number[] = [],
+): CarAlert {
+  return { event, body, message: { key, values, translate } };
+}
 
 export type CarWatch = {
   view: LiveView;
@@ -100,16 +114,26 @@ function changes(car: string, before: LiveView, after: LiveView): CarAlert[] {
   const was = before.charging.state;
   const now = after.charging.state;
   if (was !== null && was !== "Charging" && now === "Charging") {
-    alerts.push({
-      event: "charging-started",
-      body: `${car} charges to ${limitText(after)}.`,
-    });
+    alerts.push(
+      alert(
+        "charging-started",
+        `${car} charges to ${limitText(after)}.`,
+        "{0} charges to {1}.",
+        [car, limitText(after)],
+        [1],
+      ),
+    );
   }
   if (was === "Charging" && now === "Complete") {
-    alerts.push({
-      event: "charging-complete",
-      body: `${car} reached ${limitText(after)}.`,
-    });
+    alerts.push(
+      alert(
+        "charging-complete",
+        `${car} reached ${limitText(after)}.`,
+        "{0} reached {1}.",
+        [car, limitText(after)],
+        [1],
+      ),
+    );
   }
   if (
     was === "Charging" &&
@@ -117,29 +141,48 @@ function changes(car: string, before: LiveView, after: LiveView): CarAlert[] {
     now !== "Charging" &&
     now !== "Complete"
   ) {
-    alerts.push({
-      event: "charging-stopped",
-      body: `${car} stopped charging before ${limitText(after)}.`,
-    });
+    alerts.push(
+      alert(
+        "charging-stopped",
+        `${car} stopped charging before ${limitText(after)}.`,
+        "{0} stopped charging before {1}.",
+        [car, limitText(after)],
+        [1],
+      ),
+    );
   }
   if (
     before.software.updateAvailable === false &&
     after.software.updateAvailable === true
   ) {
     const version = after.software.updateVersion;
-    alerts.push({
-      event: "update-available",
-      body: version
-        ? `${car} can install ${version}.`
-        : `${car} can install a software update.`,
-    });
+    alerts.push(
+      version
+        ? alert(
+            "update-available",
+            `${car} can install ${version}.`,
+            "{0} can install {1}.",
+            [car, version],
+          )
+        : alert(
+            "update-available",
+            `${car} can install a software update.`,
+            "{0} can install a software update.",
+            [car],
+          ),
+    );
   }
   for (const tire of after.tireWarnings) {
     if (!before.tireWarnings.includes(tire)) {
-      alerts.push({
-        event: "tire-warning",
-        body: `${car} warns about the ${tire} tire.`,
-      });
+      alerts.push(
+        alert(
+          "tire-warning",
+          `${car} warns about the ${tire} tire.`,
+          "{0} warns about the {1} tire.",
+          [car, tire],
+          [1],
+        ),
+      );
     }
   }
   return alerts;
@@ -174,10 +217,15 @@ export function watchStep(
     now - unlockedSince >= unlockedAlertMs
   ) {
     unlockedSent = true;
-    alerts.push({
-      event: "left-unlocked",
-      body: `${car} has been unlocked for ${Math.round((now - unlockedSince) / 60_000)} minutes.`,
-    });
+    const minutes = Math.round((now - unlockedSince) / 60_000);
+    alerts.push(
+      alert(
+        "left-unlocked",
+        `${car} has been unlocked for ${minutes} minutes.`,
+        "{0} has been unlocked for {1} minutes.",
+        [car, minutes],
+      ),
+    );
   }
   return {
     watch: { view, firstSeen: watch.firstSeen, unlockedSince, unlockedSent },

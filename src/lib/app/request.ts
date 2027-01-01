@@ -1,7 +1,8 @@
 import "server-only";
 import { connection } from "next/server";
 import { findCar } from "../queries";
-import { getFormatter, getPreferences } from "../viewer";
+import { getAppLanguage, getPreferences, getTimeZone } from "../viewer";
+import { appFormatter } from "./locale";
 import { apiUnauthorized } from "../auth/session";
 
 export { readJsonBody } from "./json-body";
@@ -23,16 +24,20 @@ export function parseId(value: string): number | null {
   return recordId.test(value) ? Number(value) : null;
 }
 
+export { getAppLanguage };
+
 export async function appContext(params: Promise<{ carId: string }>) {
   await connection();
   if (await apiUnauthorized()) return null;
   const { carId } = await params;
   const id = parseId(carId);
-  const [car, f, preferences] = await Promise.all([
+  const [car, preferences, timeZone, language] = await Promise.all([
     id === null ? null : findCar(id),
-    getFormatter(),
     getPreferences(),
+    getTimeZone(),
+    getAppLanguage(),
   ]);
+  const f = appFormatter(preferences, timeZone, language);
   return car
     ? {
         car,

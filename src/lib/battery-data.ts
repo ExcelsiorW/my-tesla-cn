@@ -219,7 +219,7 @@ export const idlePeriods = cache(
         )) as sleep
         from states st
         where st.car_id = ${carId}
-          and st.state in ('asleep', 'offline')
+          and st.state = 'asleep'
           and st.start_date < v.end_date
           and (st.end_date is null or st.end_date > v.start_date)
       ) s

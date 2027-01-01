@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { CarIdentity, OverviewPage } from "@contract";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -17,6 +18,7 @@ function CarOption({
   entry: CarIdentity;
   onPress: () => void;
 }) {
+  const t = useT();
   const page = useOverview(entry.id).data;
   const parts = [page?.battery?.value.text, page?.activity.label].filter(
     (part): part is string => Boolean(part),
@@ -24,7 +26,7 @@ function CarOption({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[`Show ${entry.name}`, ...parts].join(", ")}
+      accessibilityLabel={[t("Show {0}", entry.name), ...parts].join(", ")}
       onPress={onPress}
       style={({ pressed }) => [styles.option, pressed && styles.pressed]}
     >
@@ -35,6 +37,7 @@ function CarOption({
 }
 
 export function CarTitle({ page }: { page: OverviewPage }) {
+  const t = useT();
   const palette = usePalette();
   const { cars, car, choose } = useCar();
   const [open, setOpen] = useState(false);
@@ -44,7 +47,9 @@ export function CarTitle({ page }: { page: OverviewPage }) {
       <Pressable
         accessibilityRole={others.length ? "button" : "header"}
         accessibilityLabel={
-          others.length ? `${page.car.name}, change the car` : page.car.name
+          others.length
+            ? t("{0}, change the car", page.car.name)
+            : page.car.name
         }
         accessibilityState={others.length ? { expanded: open } : undefined}
         disabled={!others.length}

@@ -26,6 +26,19 @@ export function resolveLanguage(
   return language;
 }
 
+export function placeLanguage(
+  preference: Language | "auto",
+  request: Pick<Headers, "get">,
+): Language {
+  const app = request.get("x-my-tesla-language");
+  if (app !== null) return app === "zh-CN" ? "zh-CN" : "en";
+  const page =
+    request.get("rsc") === "1" || request.get("accept")?.includes("text/html");
+  return page
+    ? resolveLanguage(preference, request.get("accept-language"))
+    : "en";
+}
+
 const chinese: Readonly<Record<string, string>> = messages;
 
 function translator(language: Language): Translate {

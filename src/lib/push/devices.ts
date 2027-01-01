@@ -1,3 +1,5 @@
+import type { AppLanguage } from "../../../shared/app-language";
+import { appTranslator } from "../app/locale";
 import type { Session } from "../auth/store";
 import {
   eventTitle,
@@ -12,6 +14,7 @@ export type PushDevice = {
   updatedAt: string;
   sessionId: string | null;
   registrationId?: string;
+  language?: AppLanguage;
 };
 
 export type PushMessage = {
@@ -40,7 +43,7 @@ export function parseDevice(
   sessionId: string | null = null,
 ): PushDevice | null {
   if (!input || typeof input !== "object") return null;
-  const { token, events } = input as Record<string, unknown>;
+  const { token, events, language } = input as Record<string, unknown>;
   if (!isPushToken(token) || !Array.isArray(events)) return null;
   if (!events.every(isCarEventId)) return null;
   return {
@@ -48,6 +51,7 @@ export function parseDevice(
     events: [...new Set(events)],
     updatedAt: now.toISOString(),
     sessionId,
+    ...(language === "zh-CN" ? { language: "zh-CN" as const } : {}),
   };
 }
 
@@ -110,6 +114,7 @@ export function sameRegistration(
     snapshot.sessionId === device.sessionId &&
     snapshot.updatedAt === device.updatedAt &&
     snapshot.registrationId === device.registrationId &&
+    snapshot.language === device.language &&
     snapshot.events.length === device.events.length &&
     snapshot.events.every((event) => device.events.includes(event))
   );
@@ -138,23 +143,36 @@ export function alertMessages(
   return alerts.flatMap((alert) =>
     devices
       .filter((device) => device.events.includes(alert.event))
-      .map((device) => ({
-        to: device.token,
-        title: eventTitle(alert.event),
-        body: alert.body,
-        data: { event: alert.event, carId, url: alertUrl(alert.event) },
-        sound: "default" as const,
-        priority: "high" as const,
-        channelId: alert.event,
-      })),
+      .map((device) => {
+        const t = appTranslator(device.language ?? "en");
+        const message = alert.message;
+        const values = message?.values.map((value, index) =>
+          message.translate.includes(index) && typeof value === "string"
+            ? t(value)
+            : value,
+        );
+        return {
+          to: device.token,
+          title: t(eventTitle(alert.event)),
+          body: message && values ? t(message.key, ...values) : alert.body,
+          data: { event: alert.event, carId, url: alertUrl(alert.event) },
+          sound: "default" as const,
+          priority: "high" as const,
+          channelId: alert.event,
+        };
+      }),
   );
 }
 
-export function testMessage(token: string): PushMessage {
+export function testMessage(
+  token: string,
+  language: AppLanguage = "en",
+): PushMessage {
+  const t = appTranslator(language);
   return {
     to: token,
     title: "My Tesla",
-    body: "Alerts reach this phone.",
+    body: t("Alerts reach this phone."),
     data: { event: "test", carId: null, url: "/" },
     sound: "default",
     priority: "high",

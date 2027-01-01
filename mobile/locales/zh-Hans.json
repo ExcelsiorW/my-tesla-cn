@@ -1,0 +1,5 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "My Tesla 需要扫描网页设置中的二维码以连接服务器。"
+  }
+}

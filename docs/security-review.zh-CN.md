@@ -46,6 +46,12 @@
 
 剩余两项涉及开发工具 `@typescript-eslint/typescript-estree` 依赖的 `minimatch@10.2.6`，分别涉及[通配模式展开可能消耗过多资源](https://github.com/advisories/GHSA-g3hv-75wg-m249)和[转义后的匹配范围可能不准确](https://github.com/advisories/GHSA-c859-jr93-m5j4)。在本次独立生产包中未找到该依赖包。上游版本范围为 `^10.2.2`，保留兼容版本并跟踪上游更新。完整审计仍会以非零状态退出。升级后重新运行 `bun pm why minimatch` 和 `bun audit --json`。
 
+## 2027-01-01 依赖复查
+
+在项目根目录和 `mobile/` 分别运行 `bun audit --json`，包含开发依赖。网页锁文件原有 2 条公告匹配记录，手机端有 73 条。更新两份锁文件后，两次检查均返回 0 条。统计按本次查询结果计算，同一公告可匹配多个版本。
+
+网页端升级 `typescript-eslint` 后已解决上节的两项遗留问题。手机端的 `css-select` 和 `minimatch` 使用[限定版本范围的覆盖规则](../research/mobile-ui.md#sdk-58-dependency-update-2027-01-01)。升级 Expo 或 React Native SVG 时，先检查上游版本范围能否直接使用已修复的依赖，再决定是否移除这些规则。
+
 ## 部署边界
 
 - 有账号的成员按现有产品设计可以访问所有车辆。隐藏地图、降低地址精度属于显示偏好。围栏优先仍会显示自己设置的名称。GPX 包含完整轨迹，授权请求显式加上 `summary.json?location=1` 仍可读取位置。导出、订阅链接和备份都需要限制访问。

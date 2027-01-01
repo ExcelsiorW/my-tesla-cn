@@ -157,6 +157,14 @@ export default async function StatsPage({
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
+            href={carPath(car, "/stats/briefing?period=week")}
+            prefetch={false}
+            className="inline-flex h-9 items-center gap-2 rounded bg-card px-3 text-sm font-medium transition-tesla hover:bg-accent"
+          >
+            {t("Driving reports")}
+            <ChevronRight aria-hidden className="size-4" />
+          </Link>
+          <Link
             href={carPath(car, "/stats/year")}
             transitionTypes={["tab-forward"]}
             className="inline-flex h-9 items-center gap-2 rounded bg-card px-3 text-sm font-medium transition-tesla hover:bg-accent"

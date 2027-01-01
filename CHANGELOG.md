@@ -6,10 +6,13 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 ### ExcelsiorW/my-tesla-cn
 
-This repository modifies [woosal1337/my-tesla at `5fcdbcd`](https://github.com/woosal1337/my-tesla/commit/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66), four commits after the upstream `v2.5.0` tag. The package version remains 2.5.0. Use the Git revision to identify a build. [Compare this branch with its upstream base](https://github.com/ExcelsiorW/my-tesla-cn/compare/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66...main).
+This repository modifies [woosal1337/my-tesla at `5fcdbcd`](https://github.com/woosal1337/my-tesla/commit/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66), four commits after the upstream `v2.5.0` tag. The web package now targets 3.0.0. Use the Git revision to identify a build. [Compare this branch with its upstream base](https://github.com/ExcelsiorW/my-tesla-cn/compare/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66...main).
 
 | Date | 本仓库改动 | Changes in this repository |
 |---|---|---|
+| 2027-01-01 | 更新网页与手机端锁文件，修复本次依赖审计报告的问题。 | Updated both lockfiles to address the [dependency audit findings](docs/security-review.zh-CN.md#2027-01-01-依赖复查). |
+| 2027-01-01 | 同步 Expo SDK 58 推荐的 22 项手机端依赖，另统一 `@expo/log-box` 至 58.0.16，消除重复原生模块。需重新构建手机应用。 | Aligned 22 native app dependencies with [Expo SDK 58](research/mobile-ui.md#sdk-58-dependency-update-2027-01-01), including React Native 0.88.2 and Expo Router 58.1.2. Aligned `@expo/log-box` to 58.0.16 to remove the duplicate native module. Rebuild the phone clients. |
+| 2027-01-01 | V3.0 新增今日简报、周报和月报、个性化续航预测、驻车异常掉电分析及手机应用简体中文支持。 | Added daily, weekly and monthly [driving reports](docs/decisions/0053-calendar-briefings.md), [personalized range and parking analysis](docs/decisions/0052-personalized-range-and-parking.md), and Simplified Chinese in the native apps. |
 | 2027-01-01 | 首页标语说明 TeslaMate 的用途，功能列表补充实时车况和手机应用，写明有效充电门槛与全部语言选项，演示说明标注无需 Tesla 账号。 | README taglines explain what TeslaMate is; feature lists add live status and the native apps, define a qualifying charge and list every language option; the demo notes that no Tesla account is needed. |
 | 2027-01-01 | 中文网页的车辆概览和切车菜单显示中文车漆名，手机上用「Model 3+」等简称，宽屏上显示完整版本。 | Added Chinese paint and trim names to Overview and the car switcher. The Chinese phone layout uses short labels such as “Model 3+”. |
 | 2027-01-01 | 公开中英文版本，更新安装命令和源码链接，将静态站点部署改为手动触发。 | Published the bilingual edition, updated installation and source links, and made static site deployment manual. |

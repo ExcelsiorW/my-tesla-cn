@@ -361,7 +361,8 @@ export function tripDestination(trip: Trip): {
   roundTrip: boolean;
 } {
   if (
-    trip.from === unknownPlace ||
+    (trip.drives[0]?.fromMissing ?? trip.from === unknownPlace) ||
+    trip.drives.at(-1)?.toMissing ||
     trip.from !== trip.to ||
     trip.stops.length === 0
   ) {

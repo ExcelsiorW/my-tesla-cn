@@ -3,6 +3,7 @@ import { createFormatter } from "../format";
 import { defaultPreferences } from "../preferences";
 import type { Car } from "../queries";
 import type { AppBlock, InsightPage } from "./contract";
+import { appFormatter } from "./locale";
 import { placesPage, type PlacesInput } from "./places";
 import { statsPage, type StatsInput } from "./stats";
 
@@ -400,6 +401,21 @@ describe("placesPage", () => {
             weight: 1,
             kind: "charge",
           },
+        ],
+      },
+    ]);
+    const zh = appFormatter(defaultPreferences, "Asia/Shanghai", "zh-CN");
+    expect(
+      blocksOf(
+        placesPage(placed, defaultPreferences, "30d", zh, now, true),
+        zh.t("Map"),
+      ),
+    ).toMatchObject([
+      {
+        kind: "map",
+        places: [
+          { label: "Home", detail: "20 次到访" },
+          { label: "Supercharger", detail: "1 次充电" },
         ],
       },
     ]);

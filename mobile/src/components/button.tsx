@@ -1,3 +1,4 @@
+import { useLanguage } from "@/i18n/provider";
 import { use } from "react";
 import { ActivityIndicator, Pressable, StyleSheet } from "react-native";
 import { radius, space } from "@/theme/tokens";
@@ -18,6 +19,7 @@ export function Button({
   busy?: boolean;
   disabled?: boolean;
 }) {
+  const { language } = useLanguage();
   const palette = usePalette();
   const primary = kind === "primary";
   const secondaryColor = use(OnCard) ? palette.background : palette.card;
@@ -25,6 +27,7 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLanguage={language}
       accessibilityLabel={label}
       accessibilityState={{ disabled: inactive, busy }}
       disabled={inactive}

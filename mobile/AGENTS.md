@@ -2,7 +2,7 @@
 
 Follow the [root instructions](../AGENTS.md) as well. Paths starting with `src/` here refer to `mobile/src/`. Run commands from the repository root unless a step says otherwise.
 
-Read the [setup and folder map](../docs/mobile.md#code-layout), [mobile architecture](../docs/decisions/0020-mobile-app-and-push-alerts.md) and the relevant sections of the [UI reference](../docs/mobile-ui.md) before editing. The native app uses English. Web language preferences must leave its responses compatible.
+Read the [setup and folder map](../docs/mobile.md#code-layout), [mobile architecture](../docs/decisions/0020-mobile-app-and-push-alerts.md) and the relevant sections of the [UI reference](../docs/mobile-ui.md) before editing. The native app supports English and Simplified Chinese through its phone-local language choice. Web language preferences must leave its responses compatible.
 
 ## Data and account boundaries
 

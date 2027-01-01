@@ -602,6 +602,28 @@ describe("overviewPage", () => {
       now,
     );
     expect(unknown.location?.place).toBeNull();
+    const hidden = overviewPage(
+      {
+        ...input,
+        lastDrive: { ...lastDrive, to: "未知地点", toMissing: true },
+      },
+      f,
+      now,
+    );
+    expect(hidden.location?.place).toBeNull();
+    const named = overviewPage(
+      {
+        ...input,
+        lastCharge: {
+          ...lastCharge,
+          place: "Unknown place",
+          placeMissing: false,
+        },
+      },
+      f,
+      now,
+    );
+    expect(named.location?.place).toBe("Unknown place");
     expect(unknown.location?.since).toStartWith("Parked since today at 16:25");
     expect(menuSubtitle(unknown, "location")).toBe("Map and Open in Maps");
   });

@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { LngLat, MapMarker, MapPlace } from "@contract";
 import {
   Camera,
@@ -83,6 +84,7 @@ function useMapHeight(size: MapSize): number {
 }
 
 function Cover({ cover }: { cover: MapCover }) {
+  const t = useT();
   const palette = usePalette();
   const reduced = useReducedMotion();
   const [opacity] = useState(() => new Animated.Value(1));
@@ -111,7 +113,7 @@ function Cover({ cover }: { cover: MapCover }) {
       ]}
     >
       {cover === "failed" ? (
-        <Text variant="label">The map did not load.</Text>
+        <Text variant="label">{t("The map did not load.")}</Text>
       ) : (
         <TeslaMark size={44} kind="breathe" />
       )}
@@ -130,6 +132,7 @@ function MapCanvas({
   view: InitialViewState;
   children: ReactNode;
 }) {
+  const t = useT();
   const palette = usePalette();
   useBasemapKey();
   const mapStyle = useMapStyle();
@@ -152,7 +155,7 @@ function MapCanvas({
       accessible
       accessibilityRole="image"
       accessibilityLabel={
-        cover === "failed" ? `${label}. The map did not load.` : label
+        cover === "failed" ? t("{0}. The map did not load.", label) : label
       }
       accessibilityState={{ busy: cover === "loading" }}
       style={[
@@ -333,12 +336,13 @@ export function RouteMap({
 }
 
 function Legend() {
+  const t = useT();
   const palette = usePalette();
   return (
     <View style={styles.legend}>
       {[
-        { label: "Visited", color: palette.primary },
-        { label: "Charged", color: palette.charge },
+        { label: t("Visited"), color: palette.primary },
+        { label: t("Charged"), color: palette.charge },
       ].map((entry) => (
         <View key={entry.label} style={styles.legendItem}>
           <View style={[styles.legendDot, { backgroundColor: entry.color }]} />
@@ -367,6 +371,7 @@ export function MapSection({
 }
 
 export function PlacesMap({ places }: { places: readonly MapPlace[] }) {
+  const t = useT();
   const palette = usePalette();
   const bounds = boundsOf(
     places.map((place): LngLat => [place.longitude, place.latitude]),
@@ -375,7 +380,7 @@ export function PlacesMap({ places }: { places: readonly MapPlace[] }) {
   return (
     <View style={styles.places}>
       <MapCanvas
-        label={`Map of ${places.length} places`}
+        label={t("Map of {0} places", places.length)}
         size="hero"
         view={{ bounds, padding: fitPadding }}
       >

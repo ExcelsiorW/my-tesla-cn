@@ -74,6 +74,8 @@ Report device, integration, CI, and live checks separately.
 
 ## Layout check
 
+Set `CHROMIUM_EXECUTABLE_PATH` or `WEBKIT_EXECUTABLE_PATH` to use an installed test browser. With neither set, Playwright uses its default executables.
+
 The layout check opens every page of the demo in WebKit, the Safari engine, and in Chrome. It uses widths of 390, 768, 1007, 1280, and 1440 px, with metric and with US units. It fails when a value wraps to a second line, when a value is cut off, or when a page is wider than the screen.
 
 1. Install the test browsers one time:

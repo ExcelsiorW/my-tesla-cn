@@ -10,8 +10,10 @@ const settings = [
   { pressure: "psi", distance: "mi", temperature: "f", currency: "TRY" },
 ].map((units) => ({ ...units, theme: "dark", splash: false }));
 const engines: Record<string, () => Promise<Browser>> = {
-  webkit: () => webkit.launch(),
-  chromium: () => chromium.launch(),
+  webkit: () =>
+    webkit.launch({ executablePath: process.env.WEBKIT_EXECUTABLE_PATH }),
+  chromium: () =>
+    chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH }),
 };
 
 type Report = { wrapped: string[]; cut: string[]; overflow: number };
@@ -119,6 +121,9 @@ async function pagesToCheck(browser: Browser): Promise<string[]> {
     `${car}/charging/insights`,
     `${car}/battery`,
     `${car}/stats`,
+    `${car}/stats/briefing`,
+    `${car}/stats/briefing?period=week`,
+    `${car}/stats/briefing?period=month`,
     `${car}/stats/year`,
     `${car}/stats/recap`,
     `${car}/places`,

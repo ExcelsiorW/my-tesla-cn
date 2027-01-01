@@ -24,12 +24,14 @@
 
 ## What you can explore
 
+- **Driving reports** — Open Overview or Stats to [compare days, weeks and months](docs/decisions/0053-calendar-briefings.md). Select a day to see its figures. Save an image on the web or share a summary from the phone.
+- **Personalized range and parked drain** — Estimate remaining distance from the last 90 days of driving. Compare parked losses with earlier stops and see sleep and offline time separately.
 - **Drives** — Review each day’s routes and stops, or pick a date range for a report. Export a drive as a GPX track or download drives and charges as CSV files.
 - **Maps** — View the car’s location, frequently visited places and routes. In Simplified Chinese, both light and dark maps prefer Chinese place and street names.
 - **Charging** — Check how much energy each session added and what it cost. Compare AC and DC costs or see how power changed during a fast charge.
 - **Battery** — After three qualifying charges (each adding at least 100 km of rated range), the dashboard shows a [battery health estimate](docs/decisions/0050-battery-health.md). If you haven’t set the usable capacity when new, the estimate compares the battery with your earliest records.
 - **Live status** — Optionally connect the [MQTT feed](docs/live-status.md) to watch lock, openings, charging, climate, software and driving state on Overview as it happens.
-- **Mobile apps** — Native [iOS and Android apps](docs/mobile.md) pair with a QR code and send push alerts, with the same drives, charging and battery data. The apps are in English.
+- **Mobile apps** — Native [iOS and Android apps](docs/mobile.md) pair with a QR code and send push alerts, with the same drives, charging and battery data. Choose English or Simplified Chinese on each phone.
 
 The dashboard follows your browser language by default. Choose Simplified Chinese, English or browser default under **Settings → Language → Web language**. In Simplified Chinese, the dashboard uses local paint names and short model names on phones.
 

@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { OverviewPage } from "@contract";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -18,13 +19,14 @@ export function LockHistory({
 }: {
   history: NonNullable<OverviewPage["history"]>;
 }) {
+  const t = useT();
   const palette = usePalette();
   const large = useLargeText();
   const [expanded, setExpanded] = useState(false);
   const rows = expanded ? history : history.slice(0, shownFirst);
   const hidden = history.length - shownFirst;
   return (
-    <Panel title="Locks and Sentry Mode">
+    <Panel title={t("Locks and Sentry Mode")}>
       {history.length ? (
         <>
           {rows.map((event) => (
@@ -50,7 +52,7 @@ export function LockHistory({
           ))}
           {hidden > 0 ? (
             <Button
-              label={expanded ? "Show fewer" : `Show ${hidden} more`}
+              label={expanded ? t("Show fewer") : t("Show {0} more", hidden)}
               kind="secondary"
               onPress={() => setExpanded((value) => !value)}
             />
@@ -58,8 +60,9 @@ export function LockHistory({
         </>
       ) : (
         <Text variant="label">
-          No change in the last 7 days. My Tesla records each lock and Sentry
-          Mode change from the MQTT feed.
+          {t(
+            "No change in the last 7 days. My Tesla records each lock and Sentry Mode change from the MQTT feed.",
+          )}
         </Text>
       )}
     </Panel>

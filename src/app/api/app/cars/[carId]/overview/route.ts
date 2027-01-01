@@ -1,3 +1,4 @@
+import { overviewBrief } from "@/lib/briefing-data";
 import { overviewPage } from "@/lib/app/overview";
 import { appContext, appJson, appNotFound } from "@/lib/app/request";
 import { capacityHistory } from "@/lib/battery-data";
@@ -45,8 +46,8 @@ export async function GET(
     visitedPlaceCount(car.id, from),
   ]);
   const render = show.render ? carImage(car) : null;
-  return appJson(
-    overviewPage(
+  return appJson({
+    ...overviewPage(
       {
         car,
         image: render?.url ?? null,
@@ -69,5 +70,17 @@ export async function GET(
       f,
       now,
     ),
-  );
+    briefing: await overviewBrief(
+      car.id,
+      snapshot,
+      now,
+      f,
+      today,
+      window.start,
+      {
+        capacity,
+        usableKwhNew,
+      },
+    ),
+  });
 }

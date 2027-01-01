@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { AppStat, OverviewPage } from "@contract";
 import { useRouter } from "expo-router";
 import { useLiveChanges } from "@/api/live";
@@ -15,14 +16,15 @@ import { StatGrid } from "@/components/stat";
 import { useRefresh } from "@/hooks/use-refresh";
 
 function Tires({ tires }: { tires: NonNullable<OverviewPage["tires"]> }) {
+  const t = useT();
   const stats: AppStat[] = [
-    { label: "Front left", value: tires.frontLeft, detail: null },
-    { label: "Front right", value: tires.frontRight, detail: null },
-    { label: "Rear left", value: tires.rearLeft, detail: null },
-    { label: "Rear right", value: tires.rearRight, detail: null },
+    { label: t("Front left"), value: tires.frontLeft, detail: null },
+    { label: t("Front right"), value: tires.frontRight, detail: null },
+    { label: t("Rear left"), value: tires.rearLeft, detail: null },
+    { label: t("Rear right"), value: tires.rearRight, detail: null },
   ];
   return (
-    <Panel title="Tire pressure">
+    <Panel title={t("Tire pressure")}>
       <StatGrid stats={stats} />
       {tires.warnings.map((warning) => (
         <Notice key={warning} text={warning} />
@@ -32,12 +34,13 @@ function Tires({ tires }: { tires: NonNullable<OverviewPage["tires"]> }) {
 }
 
 function TodayPanel({ today }: { today: NonNullable<OverviewPage["today"]> }) {
+  const t = useT();
   const router = useRouter();
   return (
-    <Panel title="Today">
-      <DayStrip today={today} label="Today, hour by hour" />
+    <Panel title={t("Today")}>
+      <DayStrip today={today} label={t("Today, hour by hour")} />
       <Button
-        label="Timeline"
+        label={t("Timeline")}
         kind="secondary"
         onPress={() => router.push("/drives/timeline", { withAnchor: true })}
       />
@@ -46,6 +49,7 @@ function TodayPanel({ today }: { today: NonNullable<OverviewPage["today"]> }) {
 }
 
 export default function StatusScreen() {
+  const t = useT();
   const { car } = useCar();
   const overview = useOverview(car.id);
   useLiveChanges(car.id, ["overview", car.id]);
@@ -60,14 +64,17 @@ export default function StatusScreen() {
             {page.today ? <TodayPanel today={page.today} /> : null}
             {page.tires ? <Tires tires={page.tires} /> : null}
             {page.stats.length ? (
-              <Panel title="Car">
+              <Panel title={t("Car")}>
                 <StatGrid stats={page.stats} />
               </Panel>
             ) : null}
             {!page.live && !page.history && !page.tires ? (
               <EmptyState
-                title="No status yet"
-                text={`TeslaMate fills this page after ${car.name} sends its first values.`}
+                title={t("No status yet")}
+                text={t(
+                  "TeslaMate fills this page after {0} sends its first values.",
+                  car.name,
+                )}
               />
             ) : null}
           </>

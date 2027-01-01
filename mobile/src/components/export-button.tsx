@@ -1,3 +1,4 @@
+import { useT } from "@/i18n/provider";
 import type { AppExport } from "@contract";
 import { useMutation } from "@tanstack/react-query";
 import { shareExport } from "@/api/export-file";
@@ -12,6 +13,7 @@ export function ExportButton({
   item: AppExport;
   disabled?: boolean;
 }) {
+  const t = useT();
   const connection = useConnection();
   const share = useMutation({
     mutationFn: () => shareExport(connection, item.path, item.file),
@@ -19,7 +21,7 @@ export function ExportButton({
   return (
     <>
       <Button
-        label={`Share ${item.label}`}
+        label={t("Share {0}", item.label)}
         kind="secondary"
         busy={share.isPending}
         disabled={disabled}

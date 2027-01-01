@@ -18,7 +18,7 @@ import {
   efficiencyBands,
   efficiencyScatter,
   pressureRows,
-  softwareTitle,
+  softwareUpdateLimit,
   statsTotals,
   updateDays,
 } from "../stats-figures";
@@ -57,8 +57,13 @@ type StatsSettings = Pick<
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const pressureTooltipDigits = { bar: 2, psi: 1, kpa: 0 };
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
+function plural(
+  count: number,
+  one: string,
+  many: string,
+  f: Formatter,
+): string {
+  return `${count} ${f.t(count === 1 ? one : many)}`;
 }
 
 export function heatmap(
@@ -72,12 +77,12 @@ export function heatmap(
   return {
     kind: "heatmap",
     rows: order.map((day) => ({
-      label: weekdays[day]!,
+      label: f.t(weekdays[day]!),
       values: grid[day] ?? [],
     })),
     hours: [0, 6, 12, 18, 24].map((hour) => f.hour(hour)),
     max: Math.max(1, ...grid.flat()),
-    unit,
+    unit: f.t(unit),
   };
 }
 
@@ -94,12 +99,16 @@ export function statsHero(
   );
   return {
     hero: statsWithValue([
-      appStat("Distance", `${f.number(distanceTotal)} ${f.units.distance}`, {
-        detail: plural(drives.drives, "drive", "drives"),
-      }),
-      appStat("Driving time", f.duration(drives.minutes)),
-      appStat("Energy used", `${f.number(drives.usedKwh)} kWh`),
-      appStat("Efficiency", f.efficiency(whPerKm), {
+      appStat(
+        f.t("Distance"),
+        `${f.number(distanceTotal)} ${f.units.distance}`,
+        {
+          detail: plural(drives.drives, "drive", "drives", f),
+        },
+      ),
+      appStat(f.t("Driving time"), f.duration(drives.minutes)),
+      appStat(f.t("Energy used"), `${f.number(drives.usedKwh)} kWh`),
+      appStat(f.t("Efficiency"), f.efficiency(whPerKm), {
         assessment: assessConsumption(
           whPerKm,
           ratedWhPerKm(car),
@@ -112,23 +121,23 @@ export function statsHero(
       {
         kind: "stats",
         stats: statsWithValue([
-          appStat("Charged", `${f.number(charges.addedKwh)} kWh`, {
-            detail: plural(charges.sessions, "session", "sessions"),
+          appStat(f.t("Charged"), `${f.number(charges.addedKwh)} kWh`, {
+            detail: plural(charges.sessions, "session", "sessions", f),
           }),
-          appStat("Charging cost", f.cost(charges.cost), {
+          appStat(f.t("Charging cost"), f.cost(charges.cost), {
             detail:
               costPer100 === null
                 ? null
-                : `${f.cost(costPer100)} per 100 ${f.units.distance}`,
+                : f.t("{0} per 100 {1}", f.cost(costPer100), f.units.distance),
           }),
           appStat(
-            "Top speed",
+            f.t("Top speed"),
             drives.speedMaxKmh === null
               ? "—"
               : `${f.number(f.speedValue(drives.speedMaxKmh) ?? 0)} ${f.units.speed}`,
           ),
           appStat(
-            "Longest drive",
+            f.t("Longest drive"),
             drives.longestKm === null
               ? "—"
               : `${f.number(f.distanceValue(drives.longestKm) ?? 0)} ${f.units.distance}`,
@@ -149,7 +158,7 @@ export function statsPage(
 ): InsightPage {
   const { drives, charges } = input;
   const unit = bucketUnit(period);
-  const bucketNote = `Per ${unit}`;
+  const bucketNote = f.t("Per {0}", f.t(unit));
   const odometerSeries = odometerRows(input.odometer, f);
   const xFormat = unit === "month" ? "month" : "day";
   const rows = bucketRows(input.buckets, f);
@@ -180,10 +189,10 @@ export function statsPage(
   ] as const;
 
   return {
-    title: "Stats",
-    subtitle: periodLabel(period),
+    title: f.t("Stats"),
+    subtitle: periodLabel(period, f),
     period,
-    periods: periodChoices(),
+    periods: periodChoices(f),
     ...statsHero(drives, charges, car, f),
     sections: [
       {
@@ -192,14 +201,14 @@ export function statsPage(
         period: false,
         panels: [
           panel(
-            `Distance (${f.units.distance})`,
+            f.t("Distance ({0})", f.units.distance),
             [
               drives.drives > 0 &&
                 chartBlock(
-                  bucketChart("Distance", [
+                  bucketChart(f.t("Distance"), [
                     {
                       key: "distance",
-                      label: "Distance",
+                      label: f.t("Distance"),
                       unit: f.units.distance,
                       color: "chart1",
                       kind: "bar",
@@ -209,36 +218,42 @@ export function statsPage(
                 ),
             ],
             bucketNote,
+            f.t,
           ),
-          panel(`Odometer (${f.units.distance})`, [
-            odometerSeries.length > 1 &&
-              chartBlock(
-                buildChart({
-                  title: "Odometer",
-                  rows: odometerSeries,
-                  xKey: "at",
-                  xFormat: "day",
-                  style,
-                  series: [
-                    {
-                      key: "odometer",
-                      label: "Odometer",
-                      unit: f.units.distance,
-                      color: "chart1",
-                    },
-                  ],
-                }),
-              ),
-          ]),
           panel(
-            "Energy (kWh)",
+            f.t("Odometer ({0})", f.units.distance),
+            [
+              odometerSeries.length > 1 &&
+                chartBlock(
+                  buildChart({
+                    title: f.t("Odometer"),
+                    rows: odometerSeries,
+                    xKey: "at",
+                    xFormat: "day",
+                    style,
+                    series: [
+                      {
+                        key: "odometer",
+                        label: f.t("Odometer"),
+                        unit: f.units.distance,
+                        color: "chart1",
+                      },
+                    ],
+                  }),
+                ),
+            ],
+            null,
+            f.t,
+          ),
+          panel(
+            f.t("Energy (kWh)"),
             [
               (drives.drives > 0 || charges.sessions > 0) &&
                 chartBlock(
-                  bucketChart("Energy", [
+                  bucketChart(f.t("Energy"), [
                     {
                       key: "used",
-                      label: "Used",
+                      label: f.t("Used"),
                       unit: "kWh",
                       color: "chart1",
                       kind: "bar",
@@ -246,7 +261,7 @@ export function statsPage(
                     },
                     {
                       key: "charged",
-                      label: "Charged",
+                      label: f.t("Charged"),
                       unit: "kWh",
                       color: "charge",
                       kind: "bar",
@@ -256,20 +271,21 @@ export function statsPage(
                 ),
             ],
             bucketNote,
+            f.t,
           ),
           ...(charges.cost === null
             ? []
             : [
                 panel(
                   settings.currency === "none"
-                    ? "Charging cost"
-                    : `Charging cost (${settings.currency})`,
+                    ? f.t("Charging cost")
+                    : f.t("Charging cost ({0})", settings.currency),
                   [
                     chartBlock(
-                      bucketChart("Charging cost", [
+                      bucketChart(f.t("Charging cost"), [
                         {
                           key: "cost",
-                          label: "Cost",
+                          label: f.t("Cost"),
                           unit: "",
                           color: "charge",
                           kind: "bar",
@@ -281,30 +297,35 @@ export function statsPage(
                   [
                     bucketNote,
                     charges.estimatedCosts
-                      ? `${charges.estimatedCosts} of ${charges.sessions} charges from your price`
+                      ? f.t(
+                          "{0} of {1} charges from your price",
+                          charges.estimatedCosts,
+                          charges.sessions,
+                        )
                       : null,
                   ]
                     .filter(Boolean)
                     .join(" · "),
+                  f.t,
                 ),
               ]),
           panel(
-            `Temperature (${f.units.temperature})`,
+            f.t("Temperature ({0})", f.units.temperature),
             [
               chartBlock(
                 bucketChart(
-                  "Temperature",
+                  f.t("Temperature"),
                   [
                     {
                       key: "outside",
-                      label: "Outside",
+                      label: f.t("Outside"),
                       unit: f.units.temperature,
                       color: "chart1",
                       digits: 1,
                     },
                     {
                       key: "cabin",
-                      label: "Cabin",
+                      label: f.t("Cabin"),
                       unit: f.units.temperature,
                       color: "chart4",
                       digits: 1,
@@ -314,48 +335,60 @@ export function statsPage(
                 ),
               ),
             ],
-            `Average while driving, per ${unit}`,
+            f.t("Average while driving, per {0}", f.t(unit)),
+            f.t,
           ),
-          panel(`Efficiency (${f.units.efficiency}) and temperature`, [
-            scatter.length > 2 &&
-              chartBlock(
-                buildChart({
-                  title: "Efficiency and temperature",
-                  rows: scatter,
-                  xKey: "x",
-                  xFormat: "number",
-                  xUnit: f.units.temperature,
-                  style,
-                  series: [
-                    {
-                      key: "y",
-                      label: "Efficiency",
-                      unit: f.units.efficiency,
-                      color: "chart1",
-                      kind: "dot",
-                      digits: efficiencyDigits(settings),
-                    },
-                  ],
-                }),
-              ),
-          ]),
           panel(
-            "By temperature",
+            f.t("Efficiency ({0}) and temperature", f.units.efficiency),
+            [
+              scatter.length > 2 &&
+                chartBlock(
+                  buildChart({
+                    title: f.t("Efficiency and temperature"),
+                    rows: scatter,
+                    xKey: "x",
+                    xFormat: "number",
+                    xUnit: f.units.temperature,
+                    style,
+                    series: [
+                      {
+                        key: "y",
+                        label: f.t("Efficiency"),
+                        unit: f.units.efficiency,
+                        color: "chart1",
+                        kind: "dot",
+                        digits: efficiencyDigits(settings),
+                      },
+                    ],
+                  }),
+                ),
+            ],
+            null,
+            f.t,
+          ),
+          panel(
+            f.t("By temperature"),
             [
               temperatureBandRows.length > 0 && {
                 kind: "shares",
                 rows: temperatureBandRows.map((band) => ({
-                  label: `${band.from} to ${band.to} ${f.units.temperature}`,
+                  label: f.t(
+                    "{0} to {1} {2}",
+                    band.from,
+                    band.to,
+                    f.units.temperature,
+                  ),
                   share: band.share,
                   text: `${f.distance(band.distanceKm)} · ${f.efficiency(band.whPerKm)}`,
                   color: "primary",
                 })),
               },
             ],
-            temperatureBandRows.length ? "Share of distance" : null,
+            temperatureBandRows.length ? f.t("Share of distance") : null,
+            f.t,
           ),
           panel(
-            "By speed",
+            f.t("By speed"),
             [
               speeds.length > 0 && {
                 kind: "shares",
@@ -363,86 +396,115 @@ export function statsPage(
                   label:
                     band.to === null
                       ? `${band.from}+ ${f.units.speed}`
-                      : `${band.from} to ${band.to} ${f.units.speed}`,
+                      : f.t(
+                          "{0} to {1} {2}",
+                          band.from,
+                          band.to,
+                          f.units.speed,
+                        ),
                   share: band.share,
                   text: `${Math.round(band.share * 100)}% · ${f.efficiency(band.whPerKm)}`,
                   color: "primary",
                 })),
               },
             ],
-            speeds.length ? "Share of driving time" : null,
+            speeds.length ? f.t("Share of driving time") : null,
+            f.t,
           ),
           panel(
-            "When the car drives",
+            f.t("When the car drives"),
             [
               drives.drives > 0 &&
                 heatmap(input.starts, settings.weekStart === "sunday", f),
             ],
-            drives.drives ? "Drive starts" : null,
+            drives.drives ? f.t("Drive starts") : null,
+            f.t,
           ),
-          panel("Longest drives", [
-            input.longest.length > 0 && {
-              kind: "records",
-              rows: input.longest.map((drive, index) => ({
-                key: String(drive.id),
-                rank: index + 1,
-                title: `${drive.from} → ${drive.to}`,
-                badge: null,
-                value: f.distance(drive.distanceKm),
-                detail: `${f.day(drive.startAt, now)} · ${f.duration(drive.durationMin)}`,
-                note: null,
-                bar: null,
-                target: { kind: "drive", id: drive.id },
-                links: [],
-              })),
-            },
-          ]),
-          panel(`Tire pressure (${f.units.pressure})`, [
-            chartBlock(
-              buildChart({
-                title: "Tire pressure",
-                rows: pressureRows(input.pressure, f),
-                xKey: "at",
-                xFormat: "day",
-                style,
-                series: tires.map(([key, label, color, dash]) => ({
-                  key,
-                  label,
-                  unit: f.units.pressure,
-                  color,
-                  dash,
-                  digits: pressureDigits,
-                })),
-              }),
-            ),
-            ...input.leaks.map((leak): AppBlock => ({
-              kind: "notice",
-              text: leakWarning(leak, (bar) => f.pressure(bar)),
-            })),
-          ]),
-          panel(softwareTitle, [
-            input.updates.length > 0 && {
-              kind: "records",
-              rows: updateDays(input.updates, now).map(
-                ({ update, days }, index) => ({
-                  key: String(update.startAt.getTime()),
-                  rank: null,
-                  title: update.version,
+          panel(
+            f.t("Longest drives"),
+            [
+              input.longest.length > 0 && {
+                kind: "records",
+                rows: input.longest.map((drive, index) => ({
+                  key: String(drive.id),
+                  rank: index + 1,
+                  title: `${drive.from} → ${drive.to}`,
                   badge: null,
-                  value: `${index === 0 ? "Current · " : ""}${plural(days, "day", "days")}`,
-                  detail: `${f.day(update.startAt, now)}${
-                    update.endAt
-                      ? ` · ${f.duration((update.endAt.getTime() - update.startAt.getTime()) / 60_000)} to install`
-                      : ""
-                  }`,
+                  value: f.distance(drive.distanceKm),
+                  detail: `${f.day(drive.startAt, now)} · ${f.duration(drive.durationMin)}`,
                   note: null,
                   bar: null,
-                  target: null,
+                  target: { kind: "drive", id: drive.id },
                   links: [],
+                })),
+              },
+            ],
+            null,
+            f.t,
+          ),
+          panel(
+            f.t("Tire pressure ({0})", f.units.pressure),
+            [
+              chartBlock(
+                buildChart({
+                  title: f.t("Tire pressure"),
+                  rows: pressureRows(input.pressure, f),
+                  xKey: "at",
+                  xFormat: "day",
+                  style,
+                  series: tires.map(([key, label, color, dash]) => ({
+                    key,
+                    label: f.t(label),
+                    unit: f.units.pressure,
+                    color,
+                    dash,
+                    digits: pressureDigits,
+                  })),
                 }),
               ),
-            },
-          ]),
+              ...input.leaks.map((leak): AppBlock => ({
+                kind: "notice",
+                text: leakWarning(leak, (bar) => f.pressure(bar), f.t),
+              })),
+            ],
+            null,
+            f.t,
+          ),
+          panel(
+            f.t("Software, last {0} updates", softwareUpdateLimit),
+            [
+              input.updates.length > 0 && {
+                kind: "records",
+                rows: updateDays(input.updates, now).map(
+                  ({ update, days }, index) => ({
+                    key: String(update.startAt.getTime()),
+                    rank: null,
+                    title: update.version,
+                    badge: null,
+                    value: `${index === 0 ? `${f.t("Current")} · ` : ""}${plural(days, "day", "days", f)}`,
+                    detail: `${f.day(update.startAt, now)}${
+                      update.endAt
+                        ? f.t(
+                            " · {0} to install",
+                            f.duration(
+                              (update.endAt.getTime() -
+                                update.startAt.getTime()) /
+                                60_000,
+                            ),
+                          )
+                        : ""
+                    }`,
+                    note: null,
+                    bar: null,
+                    target: null,
+                    links: [],
+                  }),
+                ),
+              },
+            ],
+            null,
+            f.t,
+          ),
         ],
       },
     ],

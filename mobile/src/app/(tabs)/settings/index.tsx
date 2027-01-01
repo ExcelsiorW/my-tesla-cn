@@ -1,3 +1,5 @@
+import { useT } from "@/i18n/provider";
+import { LanguageControl } from "@/i18n/language-control";
 import type { PushEvent, SettingItem, SettingsPage } from "@contract";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -39,19 +41,30 @@ type ChoiceItem = Extract<SettingItem, { kind: "choice" }>;
 type PriceItem = Extract<SettingItem, { kind: "price" }>;
 
 function ThemePanel() {
+  const t = useT();
   const [choice, setChoice] = useState(readThemeChoice);
   return (
-    <Panel title="Appearance">
+    <Panel title={t("Appearance")}>
       <SegmentedControl
-        label="Theme"
-        items={themeChoices}
+        label={t("Theme")}
+        items={themeChoices.map((item) => ({ ...item, label: t(item.label) }))}
         value={choice}
         onChange={(next) => {
           saveThemeChoice(next);
           setChoice(next);
         }}
       />
-      <Text variant="caption">This phone keeps the theme.</Text>
+      <Text variant="caption">{t("This phone keeps the theme.")}</Text>
+    </Panel>
+  );
+}
+
+function LanguagePanel() {
+  const t = useT();
+  return (
+    <Panel title={t("Language")}>
+      <LanguageControl />
+      <Text variant="caption">{t("This phone keeps the language.")}</Text>
     </Panel>
   );
 }
@@ -90,6 +103,7 @@ function PriceField({
   item: PriceItem;
   onSave: (text: string) => void;
 }) {
+  const t = useT();
   const [text, setText] = useState(priceText(item.value));
   return (
     <View style={styles.price}>
@@ -97,7 +111,7 @@ function PriceField({
         label={item.label}
         value={text}
         onChangeText={setText}
-        placeholder="Not set"
+        placeholder={t("Not set")}
         keyboardType="decimal-pad"
         onEndEditing={() => {
           if (text.trim() !== priceText(item.value)) onSave(text.trim());
@@ -138,11 +152,12 @@ function SettingControl({
 }
 
 function SettingGroups({ page }: { page: SettingsPage }) {
+  const t = useT();
   const change = useSettingChange();
   const busy = useSettingsBusy();
   return (
     <>
-      <Panel title="Preview">
+      <Panel title={t("Preview")}>
         <StatGrid stats={page.preview} />
       </Panel>
       {page.groups.map((group) => (
@@ -169,6 +184,7 @@ function SettingGroups({ page }: { page: SettingsPage }) {
 }
 
 function AlertSwitches({ events }: { events: readonly PushEvent[] }) {
+  const t = useT();
   const { chosen, update, test } = useAlertChoices(events);
   const busy = update.isPending || test.isPending;
   const toggle = (id: string, on: boolean) =>
@@ -193,10 +209,10 @@ function AlertSwitches({ events }: { events: readonly PushEvent[] }) {
         </Text>
       ) : null}
       {test.isSuccess ? (
-        <Text variant="label">The server sent a test alert.</Text>
+        <Text variant="label">{t("The server sent a test alert.")}</Text>
       ) : null}
       <Button
-        label="Send a test alert"
+        label={t("Send a test alert")}
         kind="secondary"
         busy={test.isPending}
         disabled={!chosen.length}
@@ -207,39 +223,43 @@ function AlertSwitches({ events }: { events: readonly PushEvent[] }) {
 }
 
 function Alerts() {
+  const t = useT();
   const palette = usePalette();
   const catalog = usePushCatalog();
   if (catalog.isPending) return <ActivityIndicator color={palette.subtle} />;
   if (catalog.error) return <Text>{catalog.error.message}</Text>;
   if (!catalog.data.enabled) {
     return (
-      <Text>The server sends alerts only with the TeslaMate MQTT feed.</Text>
+      <Text>
+        {t("The server sends alerts only with the TeslaMate MQTT feed.")}
+      </Text>
     );
   }
   return <AlertSwitches events={catalog.data.events} />;
 }
 
 function ServerPanel() {
+  const t = useT();
   const connection = useConnection();
   const forgetPhone = useForgetPhone();
   const me = useMe();
   const signedIn = connection.token !== null;
   return (
-    <Panel title="Account">
+    <Panel title={t("Account")}>
       {signedIn ? (
         <Text>
           {me.data
             ? `${me.data.user.name} · ${me.data.user.email}`
-            : "Signed in"}
+            : t("Signed in")}
         </Text>
       ) : (
-        <Text>The demo needs no account.</Text>
+        <Text>{t("The demo needs no account.")}</Text>
       )}
       <Text variant="caption">
         {connection.url.replace(/^https?:\/\//, "")}
       </Text>
       <Button
-        label={signedIn ? "Sign out" : "Disconnect"}
+        label={signedIn ? t("Sign out") : t("Disconnect")}
         kind="secondary"
         onPress={async () => {
           await unregisterAlerts(connection);
@@ -252,15 +272,17 @@ function ServerPanel() {
 }
 
 export default function SettingsScreen() {
+  const t = useT();
   const settings = useSettings();
   const refresh = useRefresh(settings);
   return (
     <Screen refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}>
+      <LanguagePanel />
       <ThemePanel />
       <QueryView query={settings}>
         {(page) => <SettingGroups page={page} />}
       </QueryView>
-      <Panel title="Alerts">
+      <Panel title={t("Alerts")}>
         <Alerts />
       </Panel>
       <ServerPanel />

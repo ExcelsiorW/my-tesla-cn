@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createFormatter } from "./format";
 import { dayWindow } from "./insights";
-import { resolveLanguage, translations } from "./language";
+import { placeLanguage, resolveLanguage, translations } from "./language";
 import { liveTiles } from "./live/tiles";
 import { liveView } from "./live/view";
 import { defaultPreferences, parsePreferences } from "./preferences";
@@ -32,6 +32,25 @@ describe("Web language", () => {
     expect(resolveLanguage("auto", "zh;q=0.1, en-US;q=0.9")).toBe("en");
     expect(resolveLanguage("auto", "zh;q=0")).toBe("en");
     expect(resolveLanguage("auto", null)).toBe("en");
+  });
+  test("localizes missing places for web pages and keeps native language independent", () => {
+    const page = new Headers({
+      accept: "text/html",
+      "accept-language": "zh-Hans",
+    });
+    expect(placeLanguage("auto", page)).toBe("zh-CN");
+    expect(placeLanguage("en", page)).toBe("en");
+    const navigation = new Headers({ rsc: "1", accept: "*/*" });
+    expect(placeLanguage("zh-CN", navigation)).toBe("zh-CN");
+    const native = new Headers({
+      accept: "application/json",
+      "accept-language": "zh-CN",
+    });
+    expect(placeLanguage("zh-CN", native)).toBe("en");
+    native.set("x-my-tesla-language", "zh-CN");
+    expect(placeLanguage("en", native)).toBe("zh-CN");
+    native.set("x-my-tesla-language", "unsupported");
+    expect(placeLanguage("zh-CN", native)).toBe("en");
   });
   test("preserves the placeholders of each message", () => {
     const fields = (s: string) => s.match(/\{\d+\}/g)?.sort() ?? [];

@@ -1,3 +1,4 @@
+import { useLanguage } from "@/i18n/provider";
 import {
   StyleSheet,
   Text as NativeText,
@@ -62,9 +63,11 @@ export function Text({
   style,
   ...props
 }: TextProps) {
+  const { language } = useLanguage();
   const palette = usePalette();
   return (
     <NativeText
+      accessibilityLanguage={language}
       maxFontSizeMultiplier={
         largeVariants.has(variant) ? largeTextCap : textCap
       }

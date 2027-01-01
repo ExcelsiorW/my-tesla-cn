@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import type { PushCatalog } from "@/lib/app/contract";
-import { readJsonBody } from "@/lib/app/request";
+import { getAppLanguage, readJsonBody } from "@/lib/app/request";
+import { appTranslator } from "@/lib/app/locale";
 import { apiUnauthorized, currentSession } from "@/lib/auth/session";
 import { deliver, pushEnabled } from "@/lib/push/alerts";
 import { readDevices, saveDevice } from "@/lib/push/device-store";
@@ -23,8 +24,16 @@ export async function GET() {
   await connection();
   const denied = await apiUnauthorized();
   if (denied) return denied;
+  const t = appTranslator(await getAppLanguage());
   return Response.json(
-    { enabled: pushEnabled(), events: carEvents } satisfies PushCatalog,
+    {
+      enabled: pushEnabled(),
+      events: carEvents.map((event) => ({
+        ...event,
+        title: t(event.title),
+        description: t(event.description),
+      })),
+    } satisfies PushCatalog,
     { headers: noStore },
   );
 }
@@ -74,7 +83,7 @@ export async function POST(request: Request) {
     return problem(404, "Turn on an alert on this phone first.");
   }
   try {
-    if (!(await deliver([testMessage(token)], [saved]))) {
+    if (!(await deliver([testMessage(token, saved.language)], [saved]))) {
       return problem(401, "Sign in to My Tesla.");
     }
   } catch {
