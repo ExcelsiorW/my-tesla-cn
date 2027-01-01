@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { processWide } from "./sqlite";
 
@@ -23,12 +23,21 @@ export function updateJsonFile(
 ): Promise<void> {
   const write = writes.queue.then(async () => {
     const next = update(await readJsonFile(path));
+    if (next === undefined) return;
     await mkdir(dirname(path), { recursive: true, mode: 0o700 });
     const temporary = `${path}.${randomUUID()}.tmp`;
-    await writeFile(temporary, `${JSON.stringify(next, null, 2)}\n`, {
-      mode: 0o600,
-    });
-    await rename(temporary, path);
+    const file = await open(temporary, "wx", 0o600);
+    try {
+      try {
+        await file.writeFile(`${JSON.stringify(next, null, 2)}\n`);
+      } finally {
+        await file.close();
+      }
+      await rename(temporary, path);
+    } catch (error) {
+      await unlink(temporary).catch(() => undefined);
+      throw error;
+    }
   });
   writes.queue = write.catch(() => undefined);
   return write;

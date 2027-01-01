@@ -48,6 +48,7 @@ export async function verifyAccessToken(
     const { payload } = await jwtVerify(token, keys, {
       issuer: `https://${config.teamDomain}`,
       audience: config.audience,
+      requiredClaims: ["exp"],
     });
     return {
       ok: true,

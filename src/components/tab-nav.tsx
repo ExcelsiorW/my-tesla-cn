@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import {
   BatteryCharging,
   BatteryMedium,
@@ -53,9 +55,14 @@ function useTabs(basePath: string, visible: readonly TabId[]) {
 type TabsProps = { basePath: string; visible: readonly TabId[] };
 
 export function TabNav({ basePath, visible }: TabsProps) {
+  const t = useT();
+
   const items = useTabs(basePath, visible);
   return (
-    <nav aria-label="Sections" className="hidden items-center gap-1 md:flex">
+    <nav
+      aria-label={t("Sections")}
+      className="hidden items-center gap-1 md:flex"
+    >
       {items.map((tab) => (
         <Link
           key={tab.id}
@@ -76,7 +83,7 @@ export function TabNav({ basePath, visible }: TabsProps) {
               className="absolute inset-0 rounded bg-accent"
             />
           )}
-          <span className="relative">{tab.label}</span>
+          <span className="relative">{t(tab.label)}</span>
           <PendingTrace className="inset-x-3 -bottom-1" />
         </Link>
       ))}
@@ -85,10 +92,12 @@ export function TabNav({ basePath, visible }: TabsProps) {
 }
 
 export function TabBar({ basePath, visible }: TabsProps) {
+  const t = useT();
+
   const items = useTabs(basePath, visible);
   return (
     <nav
-      aria-label="Sections"
+      aria-label={t("Sections")}
       style={{ viewTransitionName: "tab-bar" }}
       className="fixed inset-x-0 bottom-0 z-50 bg-background/80 pb-[max(env(safe-area-inset-bottom),0.5rem)] backdrop-blur-xl md:hidden"
     >
@@ -119,7 +128,7 @@ export function TabBar({ basePath, visible }: TabsProps) {
                 />
               )}
               <Icon className="size-5" strokeWidth={1.75} />
-              {tab.label}
+              {t(tab.label)}
               <PendingTrace className="inset-x-3 bottom-0" />
             </Link>
           );

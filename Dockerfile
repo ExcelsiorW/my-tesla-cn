@@ -12,10 +12,14 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN bun run build \
     && bun build src/cli/reset-password.ts --target=node \
-       --outfile=.next/standalone/reset-password.mjs
+       --outfile=.next/standalone/reset-password.mjs \
+    && bun build src/cli/battery-health.ts --target=node --conditions=react-server \
+       --outfile=.next/standalone/battery-health.mjs
 
 FROM node:24-bookworm-slim AS runtime
+ARG SOURCE_REVISION
 ENV NODE_ENV=production \
+    SOURCE_REVISION=${SOURCE_REVISION} \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
@@ -28,6 +32,7 @@ RUN groupadd --system --gid 1001 dashboard \
 COPY --from=build --chown=dashboard:dashboard /app/.next/standalone ./
 COPY --from=build --chown=dashboard:dashboard /app/.next/static ./.next/static
 COPY --from=build --chown=dashboard:dashboard /app/public ./public
+COPY --chown=dashboard:dashboard LICENSE THIRD_PARTY_NOTICES.md NOTICE.TeslaMate.txt ./
 USER dashboard
 EXPOSE 3000
 VOLUME ["/data"]

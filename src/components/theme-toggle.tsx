@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { Moon, Sun } from "lucide-react";
 import { useTransition } from "react";
 import { saveTheme } from "@/app/cars/[carId]/settings/actions";
@@ -12,6 +14,8 @@ function currentTheme(): "light" | "dark" {
 }
 
 export function ThemeToggle({ className }: { className?: string }) {
+  const t = useT();
+
   const [pending, startTransition] = useTransition();
 
   function toggle() {
@@ -26,8 +30,8 @@ export function ThemeToggle({ className }: { className?: string }) {
     <button
       type="button"
       onClick={toggle}
-      aria-label="Switch between light and dark mode"
-      title="Switch between light and dark mode"
+      aria-label={t("Switch between light and dark mode")}
+      title={t("Switch between light and dark mode")}
       aria-busy={pending}
       className={cn(
         "grid size-9 place-items-center rounded bg-card text-foreground transition-tesla hover:bg-accent",

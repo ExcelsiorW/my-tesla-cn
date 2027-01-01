@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { ChevronDown } from "lucide-react";
 import { motion } from "motion/react";
 import { useId, useState, type ReactNode } from "react";
@@ -57,7 +59,7 @@ export function SettingRow({
     >
       <div className="min-w-0">
         <p className="text-sm font-medium">{label}</p>
-        {hint && <p className="mt-0.5 text-xs text-subtle">{hint}</p>}
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
       </div>
       <div className="shrink-0">{control}</div>
     </div>
@@ -75,6 +77,7 @@ export function Choice<T extends string>({
   options: readonly { id: T; label: string }[];
   onChange: (value: T) => void;
 }) {
+  const t = useT();
   const group = useId();
   const dense = options.length > 4;
   return (
@@ -90,6 +93,11 @@ export function Choice<T extends string>({
             key={option.id}
             type="button"
             role="radio"
+            lang={
+              option.id === "zh-CN" || option.id === "en"
+                ? option.id
+                : undefined
+            }
             aria-checked={active}
             onClick={() => onChange(option.id)}
             className={cn(
@@ -107,7 +115,7 @@ export function Choice<T extends string>({
                 className="absolute inset-0 rounded bg-foreground"
               />
             )}
-            <span className="relative">{option.label}</span>
+            <span className="relative">{t(option.label)}</span>
           </button>
         );
       })}
@@ -193,6 +201,8 @@ export function PriceInput({
   decimalComma: boolean;
   onChange: (value: number | null) => void;
 }) {
+  const t = useT();
+
   const shown = priceText(value, decimalComma);
   const [text, setText] = useState(shown);
   const [synced, setSynced] = useState(shown);
@@ -230,7 +240,7 @@ export function PriceInput({
           aria-label={label}
           aria-invalid={invalid}
           aria-describedby={invalid ? hintId : undefined}
-          placeholder="Not set"
+          placeholder={t("Not set")}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onBlur={commit}
@@ -245,7 +255,7 @@ export function PriceInput({
       </div>
       {invalid && (
         <p id={hintId} className="mt-1.5 text-xs text-destructive">
-          Use a number, for example {priceText(3.25, decimalComma)}.
+          {t("Use a number, for example")} {priceText(3.25, decimalComma)}.
         </p>
       )}
     </div>

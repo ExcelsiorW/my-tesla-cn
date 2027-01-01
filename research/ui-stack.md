@@ -32,7 +32,7 @@ Universal Sans is Tesla's own typeface and has no public licence. Inter is the n
 
 | Need | Selection | Index tier | Version |
 |---|---|---|---|
-| Components | shadcn/ui on Base UI, the shadcn 4 default | S | shadcn 4.21.0, `@base-ui/react` 1.8.0 |
+| Components | shadcn/ui on Base UI, the shadcn 4 default | S | Local components from shadcn 4.21.0, `@base-ui/react` 1.8.0 |
 | Class merging | `cn` by shadcn, added by the shadcn CLI | Not listed | 0.4.0 |
 | Screen transitions | React `ViewTransition`, built into the Next.js App Router | Not a package | Next.js 16.3.8 |
 | Small motion | Motion, for the sliding tab highlight and the activity island | S | 13.4.6 |
@@ -238,3 +238,54 @@ Use [Next.js Image](https://nextjs.org/docs/app/api-reference/components/image) 
 Use Next.js 16.4.5 for the [security fixes](https://github.com/vercel/next.js/releases/tag/v16.4.5). Keep [partial prefetching](https://nextjs.org/docs/app/api-reference/config/next-config-js/partialPrefetching) off to keep the existing behavior of links. The recap still waits for a tap before it requests the story. Check both the server build and the [static export](https://nextjs.org/docs/app/guides/static-exports).
 
 Keep Pause and the separate controls for each direction. Check the story with reduced motion on. See [Apple Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [Material accessible design](https://m3.material.io/foundations/accessible-design/overview) and [WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide).
+
+## Web language in Settings
+
+Reuse the existing single-choice control for three mutually exclusive language options.
+Name each language in its own language and mark it with the matching HTML language tag.
+The page declares the resolved language, including on the sign-in screen.
+The server reads the browser preference only when the viewer has no explicit choice.
+The client receives the same language as the server.
+
+This follows the guidance for [Apple segmented controls](https://developer.apple.com/design/human-interface-guidelines/segmented-controls), [Material 3 segmented buttons](https://m3.material.io/components/segmented-buttons/guidelines), [WCAG 2.2 Language of Page](https://www.w3.org/WAI/WCAG22/Understanding/language-of-page.html) and [Language of Parts](https://www.w3.org/WAI/WCAG22/Understanding/language-of-parts.html).
+The server uses the [Next.js request headers](https://nextjs.org/docs/app/api-reference/functions/headers) and the [Next.js language negotiation pattern](https://nextjs.org/docs/app/guides/internationalization).
+
+## Web dependency review, 2026-12-31
+
+Our only application import from the shadcn CLI was its Tailwind stylesheet. The [shadcn CLI eject guidance](https://ui.shadcn.com/docs/cli#eject) allows a project to own those utilities locally. Keep the three [Tailwind custom variants](https://tailwindcss.com/docs/adding-custom-styles#adding-custom-variants) used by the [Base UI menu](https://base-ui.com/react/components/menu) and [popover](https://base-ui.com/react/components/popover). The application’s own skeleton animation and the installed `tw-animate-css` remain in place. The local component source, theme and `components.json` still work without shipping the CLI as an application dependency.
+
+This removes the CLI’s [Zod 3 advisory](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) and its tooling dependencies without an incompatible version override. When regenerating a component, use a separately reviewed CLI version and check for any new custom variants. The local variants will need explicit updates. Keep the same keyboard, contrast and reduced-motion behavior under [WCAG 2.2](https://www.w3.org/TR/WCAG22/).
+
+## Long durations in narrow columns, 2026-12-31
+
+At 390 CSS pixels WebKit gave the Stats driving-time cell 163 pixels. A two-digit hour and minute value needed 166 pixels. The same issue appeared in Year in review, and a 320-pixel device left only 128 pixels. Keep the formatter’s precision, tabular numbers and one-line reading. Only compound duration metrics use the inline size of their own column to cap the font. English and Chinese text both fit the tested range without a client-side measurement or extra JavaScript. The distance and energy metrics retain their previous typography.
+
+The implementation uses [Tailwind container queries](https://tailwindcss.com/docs/responsive-design#container-queries) and [CSS container units](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Containment/Container_queries). Test narrow screens under the [WCAG reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) and preserve the unit labels when [resizing text](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html).
+
+## Calendar link selection, 2026-12-31
+
+Keep the generated link with the car and event selection that produced it. Render the copy and subscription buttons only for the matching selection. This also covers a change while the server is still generating the link. It preserves the existing native select and announced status. See [React state as a snapshot](https://react.dev/learn/state-as-a-snapshot), [WCAG 2.2 labels and instructions](https://www.w3.org/TR/WCAG22/#labels-or-instructions), [Apple accessibility](https://developer.apple.com/design/human-interface-guidelines/accessibility) and [Material accessibility](https://m3.material.io/foundations/accessible-design/overview).
+
+## Source links in Settings, 2027-01-01
+
+Expose source, comparison and license as a single read-only group in the existing Settings list. The web server supplies the revision. No user input or GitHub lookup is needed. Keep the link text explicit, the tap area at least 44 px high, and the new-tab announcement available to screen readers. On narrow screens the existing row stacks each link below its label. The fallback explains that a branch can move. See [decision 0051](../docs/decisions/0051-source-links.md).
+
+Guidance consulted includes [Apple Settings](https://developer.apple.com/design/human-interface-guidelines/settings), [Material 3 lists](https://m3.material.io/components/lists/guidelines), WCAG 2.2 [link purpose](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html) and [target size](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html), [Next.js runtime environment variables](https://nextjs.org/docs/app/guides/environment-variables#runtime-environment-variables), and [GitHub commit comparisons](https://docs.github.com/en/pull-requests/how-tos/commit-changes/comparing-commits).
+
+## Credits on web maps, 2027-01-01
+
+Restore MapLibre's [responsive attribution control](https://maplibre.org/maplibre-gl-js/docs/API/type-aliases/AttributionControlOptions/) by overriding the wrapper's compact setting with default options. Leave the credits visible when a map loads. On small maps, MapLibre can collapse them on drag and the user can expand them. Keep links to both providers next to galleries that contain map screenshots. See [CARTO attribution](https://carto.com/attribution/) and [OpenStreetMap attribution for interactive maps and static images](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines#Interactive_maps).
+
+Keep the [TeslaMate disclaimer](https://github.com/teslamate-org/teslamate/blob/main/TRADEMARK.md#6-requirements-for-third-party-projects) intact on the introduction page and in the source group. Use the same English sentence in both locations and show the translation alongside it for Chinese readers.
+
+## Readable revision labels, 2027-01-01
+
+Use the existing muted foreground for the 12 px hints in Settings rows. The build and upstream IDs need to be readable to compare revisions. Against the card color this raises contrast from 2.98 to 5.91 in light mode and from 3.45 to 6.68 in dark mode, exceeding the [WCAG 2.2 minimum for ordinary text](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). The layout and text sizes stay the same.
+
+## Web map language, 2027-01-01
+
+The [Positron](https://basemaps.cartocdn.com/gl/positron-gl-style/style.json) and [Dark Matter](https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json) styles use English or local names depending on the layer and zoom. Public CARTO samples for Shanghai and London contain `name:zh-Hans` on some features. Follow the account or browser language from [decision 0048](../docs/decisions/0048-web-language.md). In Chinese, select the first nonempty value from `name:zh-Hans`, `name:zh`, `name` and `name:en`. Keep the provider style in English. This uses the same tiles and sends no addresses to a translation service.
+
+Use [MapLibre GL JS 6.11.2](https://github.com/maplibre/maplibre-gl-js/tree/v6.11.2) to [change name labels](https://maplibre.org/maplibre-gl-js/docs/examples/change-a-maps-language/) when each style loads. Keep house numbers, route overlays, markers and attribution intact. The [Next.js 16 client component](https://nextjs.org/docs/16/app/getting-started/server-and-client-components) subscribes to style changes through a [React effect](https://react.dev/reference/react/useEffect). Recreate the map on a language change so its constructor also picks up the localized gesture hints. Preserve the existing [map controls](https://developer.apple.com/design/human-interface-guidelines/maps) and give their zoom buttons localized [accessible names](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html).
+
+The tests use the same `@maplibre/maplibre-gl-style-spec` 26.4.4 already resolved for the renderer as a direct development dependency. They validate the [text field expression](https://maplibre.org/maplibre-style-spec/expressions/) and evaluate sample features offline.

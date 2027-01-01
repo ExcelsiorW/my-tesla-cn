@@ -1,6 +1,6 @@
 import type { Formatter } from "../format";
 import type { VisitedPlace } from "../places-data";
-import { placesFigures } from "../places-figures";
+import { placesFigures, yearPlaceLimit } from "../places-figures";
 import type { Car } from "../queries";
 import type {
   BiggestCharge,
@@ -30,8 +30,6 @@ export type YearInput = {
   charge: BiggestCharge | null;
   visited: VisitedPlace[];
 };
-
-const shownPlaces = 5;
 
 export function yearPage(
   input: YearInput,
@@ -142,7 +140,7 @@ export function yearPage(
             places.top.length > 0 && {
               kind: "records",
               rows: visitedRecords(
-                places.top.slice(0, shownPlaces),
+                places.top.slice(0, yearPlaceLimit),
                 places,
                 f,
                 now,

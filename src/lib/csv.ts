@@ -1,6 +1,6 @@
 export type CsvValue = string | number | null;
 
-const formulaStart = /^[=+\-@\t\r]/;
+const formulaStart = /^(?:[\t\r\n]|\s*[=+\-@＝＋－＠])/;
 
 export function csvCell(value: CsvValue): string {
   if (value === null) return "";

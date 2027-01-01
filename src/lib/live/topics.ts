@@ -1,6 +1,32 @@
+import { livePayload, liveViewTopics } from "./view";
+
 export type LiveValues = Readonly<Record<string, string>>;
 
-export type LiveTopic = { carId: number; key: string };
+export type LiveTopic = { carId: number; key: string; refreshOnly: boolean };
+
+const refreshTopics = new Set([
+  "latitude",
+  "longitude",
+  "battery_level",
+  "usable_battery_level",
+  "rated_battery_range_km",
+  "ideal_battery_range_km",
+  "odometer",
+  "outside_temp",
+  "charge_energy_added",
+  "charger_voltage",
+  "charger_actual_current",
+  "charger_phases",
+  "fast_charger_present",
+  "fast_charger_brand",
+  "fast_charger_type",
+  "conn_charge_cable",
+  "battery_heater",
+  "battery_heater_on",
+]);
+const maxCarId = 32_767;
+const maxPayloadBytes = 16 * 1024;
+const maxRouteBytes = 256 * 1024;
 
 function carsPrefix(namespace: string | null): string {
   return namespace ? `teslamate/${namespace}/cars/` : "teslamate/cars/";
@@ -13,14 +39,20 @@ export function topicFilter(namespace: string | null): string {
 export function parseTopic(
   topic: string,
   namespace: string | null,
+  payloadBytes: number,
 ): LiveTopic | null {
   const prefix = carsPrefix(namespace);
   if (!topic.startsWith(prefix)) return null;
-  const parts = topic.slice(prefix.length).split("/");
-  if (parts.length !== 2 || !parts[1]) return null;
-  const carId = Number(parts[0]);
-  if (!Number.isInteger(carId) || carId <= 0) return null;
-  return { carId, key: parts[1] };
+  const [id, key, extra] = topic.slice(prefix.length).split("/", 3);
+  if (extra !== undefined || !key || !/^[1-9]\d{0,4}$/.test(id)) return null;
+  const carId = Number(id);
+  if (carId > maxCarId) return null;
+  if (payloadBytes > (key === "active_route" ? maxRouteBytes : maxPayloadBytes))
+    return null;
+  if (key === "display_name" || liveViewTopics.has(key)) {
+    return { carId, key, refreshOnly: false };
+  }
+  return refreshTopics.has(key) ? { carId, key, refreshOnly: true } : null;
 }
 
 export function withMessage(
@@ -34,6 +66,7 @@ export function withMessage(
     delete next[key];
     return next;
   }
-  if (values[key] === payload) return values;
-  return { ...values, [key]: payload };
+  const value = livePayload(key, payload);
+  if (values[key] === value) return values;
+  return { ...values, [key]: value };
 }

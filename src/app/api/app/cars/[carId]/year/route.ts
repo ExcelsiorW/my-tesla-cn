@@ -1,6 +1,6 @@
 import { appContext, appJson, appNotFound } from "@/lib/app/request";
 import { yearPage } from "@/lib/app/year";
-import { visitedPlaces } from "@/lib/places-data";
+import { yearPlaces } from "@/lib/places-data";
 import {
   biggestCharge,
   dataYears,
@@ -63,7 +63,7 @@ export async function GET(
       statsBuckets(car.id, from, "day", f.timeZone, false, to),
       longestDrives(car.id, from, to),
       biggestCharge(car.id, from, to),
-      visitedPlaces(car.id, from, to),
+      yearPlaces(car.id, from, to),
     ]);
   return appJson(
     yearPage(

@@ -15,6 +15,8 @@ export function VisitedPlaces({
   f: Formatter;
   now: Date;
 }) {
+  const t = f.t;
+
   return (
     <ol className="space-y-4">
       {places.map((place, index) => (
@@ -30,7 +32,7 @@ export function VisitedPlaces({
               <span className="shrink-0 text-sm tabular">
                 {place.visits}{" "}
                 <span className="text-muted-foreground">
-                  {place.visits === 1 ? "visit" : "visits"}
+                  {t(place.visits === 1 ? "visit" : "visits")}
                 </span>
               </span>
             </div>
@@ -48,8 +50,8 @@ export function VisitedPlaces({
             <p className="mt-1.5 truncate text-xs text-subtle tabular">
               {[
                 place.city && place.city !== place.label ? place.city : null,
-                `${f.span(place.parkedS / 60)} parked`,
-                `last visit ${f.dayInline(place.lastAt, now)}`,
+                t("{0} parked", f.span(place.parkedS / 60)),
+                t("last visit {0}", f.dayInline(place.lastAt, now)),
               ]
                 .filter(Boolean)
                 .join(" · ")}

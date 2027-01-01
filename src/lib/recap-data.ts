@@ -33,7 +33,7 @@ export async function loadRecap(car: Car, f: Formatter, now: Date) {
     getPreferences(),
   ]);
   const sql = database();
-  const [drives, charges, updates, recovery, capacity] = await Promise.all([
+  const [drives, charges, updates, recovery, { capacity }] = await Promise.all([
     recapDrives(sql, w, efficiency),
     recapCharges(sql, w, sessions.relation, range),
     recapUpdates(sql, w),

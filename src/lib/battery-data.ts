@@ -1,10 +1,10 @@
 import "server-only";
 import { connection } from "next/server";
 import { cache } from "react";
-import { chargeSessions, type ChargeSessions } from "./charge-sessions";
+import { capacityHistoryQuery } from "./battery-capacity-sql";
+import { chargeSessions } from "./charge-sessions";
 import { database } from "./database";
-import type { CapacityPoint, IdlePeriod } from "./insights";
-import { lastUsableCharge } from "./last-charge-sql";
+import type { IdlePeriod } from "./insights";
 import { latestRangedPositionDate } from "./latest-position-sql";
 import { rangeColumn } from "./range-columns";
 import type { LevelTrendPoint, RangeGroup, StateTime } from "./trends";
@@ -15,11 +15,6 @@ import {
   stateTimesQuery,
 } from "./trends-sql";
 import { getEfficiencyRangeKind, getRangeKind } from "./viewer";
-
-export type BatteryCapacityPoint = CapacityPoint & {
-  rangeKm: number;
-  odometerKm: number | null;
-};
 
 export type BatteryTotals = {
   sessions: number;
@@ -34,76 +29,10 @@ export type BatteryNow = {
   at: Date | null;
 };
 
-type Sessions = ChargeSessions["relation"];
-
-const efficiency = (carId: number, sessions: Sessions) => database()`
-  select coalesce(derived, rated) as kwh_per_km
-  from (
-    select
-      round(
-        (cp.charge_energy_added
-          / nullif(cp.end_rated_range_km - cp.start_rated_range_km, 0))::numeric,
-        3
-      )::float8 as derived,
-      count(*) as samples,
-      c.efficiency::float8 as rated
-    from cars c
-    left join ${sessions} cp
-      on cp.car_id = c.id
-      and cp.duration_min > 10
-      and cp.end_battery_level <= 95
-      and cp.start_rated_range_km is not null
-      and cp.end_rated_range_km is not null
-      and cp.charge_energy_added > 0
-    where c.id = ${carId}
-    group by 1, 3
-    order by 2 desc
-    limit 1
-  ) e
-`;
-
-export const capacityHistory = cache(
-  async (carId: number): Promise<BatteryCapacityPoint[]> => {
-    await connection();
-    const [kind, { relation: sessions }] = await Promise.all([
-      getRangeKind(),
-      chargeSessions(carId),
-    ]);
-    return database()<BatteryCapacityPoint[]>`
-      with e as (${efficiency(carId, sessions)})
-      select
-        cp.end_date at time zone 'UTC' as at,
-        (c.rated_battery_range_km * e.kwh_per_km * 100
-          / c.usable_battery_level)::float8 as kwh,
-        (c.preferred_range_km * 100.0
-          / c.usable_battery_level)::float8 as "rangeKm",
-        p.odometer::float8 as "odometerKm"
-      from ${sessions} cp
-      cross join e
-      join lateral (
-        ${lastUsableCharge(database(), database()`cp.id`, kind)}
-      ) c on true
-      left join positions p on p.id = cp.position_id
-      where cp.car_id = ${carId}
-        and cp.end_date is not null
-        and e.kwh_per_km is not null
-        and cp.charge_energy_added >= e.kwh_per_km * 100
-      order by cp.end_date
-    `;
-  },
-);
-
-export const longChargeKwh = cache(
-  async (carId: number): Promise<number | null> => {
-    await connection();
-    const { relation: sessions } = await chargeSessions(carId);
-    const [row] = await database()<{ kwh: number | null }[]>`
-      with e as (${efficiency(carId, sessions)})
-      select (e.kwh_per_km * 100)::float8 as kwh from e
-    `;
-    return row?.kwh ?? null;
-  },
-);
+export const capacityHistory = cache(async (carId: number) => {
+  await connection();
+  return capacityHistoryQuery(database(), carId, await getRangeKind());
+});
 
 export const batteryNow = cache(async (carId: number): Promise<BatteryNow> => {
   await connection();

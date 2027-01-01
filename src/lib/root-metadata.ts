@@ -22,7 +22,6 @@ export const rootMetadata: Metadata = {
   ],
   keywords: [
     "Tesla",
-    "TeslaMate",
     "dashboard",
     "self-hosted",
     "electric vehicle",

@@ -1,0 +1,15 @@
+name: 请求私下联系 · Request a private channel
+description: Use only if private reporting is unavailable. Never enter sensitive details here.
+title: Request for a private contact channel
+body:
+  - type: markdown
+    attributes:
+      value: |
+        此请求会公开显示你的 GitHub 用户名。请保留默认标题，不要写问题细节或联系方式。
+        If **Security → Report a vulnerability** is available, use it instead. Keep the default title and wait for the maintainer to provide a private contact method.
+  - type: checkboxes
+    attributes:
+      label: Contact request
+      options:
+        - label: Please provide a private way to contact the maintainer.
+          required: true

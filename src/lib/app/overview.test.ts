@@ -62,6 +62,7 @@ const input: OverviewInput = {
   show: defaultPreferences.overview,
   showMaps: true,
   capacity: [],
+  usableKwhNew: null,
   driven: {
     drives: 0,
     distanceKm: 0,
@@ -70,7 +71,7 @@ const input: OverviewInput = {
     speedMaxKmh: null,
     longestKm: null,
   },
-  visited: [],
+  visitedCount: 0,
   period: "30d",
 };
 
@@ -292,10 +293,26 @@ describe("overviewPage", () => {
     const page = overviewPage(
       {
         ...input,
+        usableKwhNew: 60,
         capacity: [
-          { at: new Date("2026-08-01T00:00:00Z"), kwh: 60 },
-          { at: new Date("2026-09-01T00:00:00Z"), kwh: 59.5 },
-          { at: new Date("2026-10-01T00:00:00Z"), kwh: 59 },
+          {
+            at: new Date("2026-08-01T00:00:00Z"),
+            usableLevel: 80,
+            limited: false,
+            kwh: 60,
+          },
+          {
+            at: new Date("2026-09-01T00:00:00Z"),
+            usableLevel: 80,
+            limited: false,
+            kwh: 59.5,
+          },
+          {
+            at: new Date("2026-10-01T00:00:00Z"),
+            usableLevel: 80,
+            limited: false,
+            kwh: 59,
+          },
         ],
         driven: {
           drives: 41,
@@ -318,17 +335,18 @@ describe("overviewPage", () => {
   });
 
   test("counts the visited places of the default period in the Places row", () => {
-    const page = overviewPage({ ...input, visited }, f, now);
+    const visitedCount = visited.length;
+    const page = overviewPage({ ...input, visitedCount }, f, now);
     expect(menuSubtitle(page, "places")).toBe("2 places, last 30 days");
     expect(
       menuSubtitle(
-        overviewPage({ ...input, visited: visited.slice(0, 1) }, f, now),
+        overviewPage({ ...input, visitedCount: 1 }, f, now),
         "places",
       ),
     ).toBe("1 place, last 30 days");
     expect(
       menuSubtitle(
-        overviewPage({ ...input, visited, period: "all" }, f, now),
+        overviewPage({ ...input, visitedCount, period: "all" }, f, now),
         "places",
       ),
     ).toBe("2 places, all records");
@@ -415,7 +433,7 @@ describe("overviewPage", () => {
           }),
           lastDrive,
           lastCharge,
-          visited,
+          visitedCount: visited.length,
         },
         f,
         now,

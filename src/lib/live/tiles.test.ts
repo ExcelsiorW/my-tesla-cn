@@ -23,6 +23,31 @@ const parked = {
 };
 
 describe("liveTiles", () => {
+  test("hides a free-text destination at reduced address detail but keeps its ETA", () => {
+    const view = liveView({
+      active_route: JSON.stringify({
+        destination: "32 Sample Road",
+        minutes_to_arrival: 5,
+      }),
+    });
+    expect(liveTiles(view, f).find((tile) => tile.key === "route")?.title).toBe(
+      "To 32 Sample Road",
+    );
+    for (const addressDetail of ["street", "city"] as const) {
+      const formatter = createFormatter(
+        { ...defaultPreferences, addressDetail },
+        "UTC",
+        "zh-CN",
+      );
+      const tiles = liveTiles(view, formatter);
+      expect(tiles.find((tile) => tile.key === "route")).toMatchObject({
+        title: "导航",
+        detail: "5 分钟",
+      });
+      expect(JSON.stringify(tiles)).not.toContain("Sample Road");
+    }
+  });
+
   test("describes a locked car that charges", () => {
     const tiles = liveTiles(liveView(parked, {}, 0), f);
     expect(tiles.map((tile) => [tile.key, tile.title, tile.detail])).toEqual([

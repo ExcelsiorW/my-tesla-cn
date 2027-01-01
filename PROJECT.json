@@ -1,42 +1,11 @@
 {
-  "name": "my-tesla",
-  "board": {
-    "key": "TSLA",
-    "org": "Personal",
-    "org_id": "019fde50-6654-7c03-81a5-2b4aa937b624",
-    "project": "TeslaMate",
-    "project_id": "01a0f415-7d17-72f0-bd9b-251690511fb7",
-    "tool": "obsidian",
-    "tasks": "projects/teslamate/tasks"
-  },
-  "remote": "git@github.com:woosal1337/my-tesla.git",
-  "machines": {
-    "workstation": {
-      "repo": "~/Documents/GitHub/my-tesla",
-      "work": "~/work/my-tesla"
-    },
-    "server": {
-      "repo": "~/repos/my-tesla",
-      "work": "~/work/my-tesla"
-    }
-  },
+  "name": "my-tesla-cn",
+  "remote": "https://github.com/ExcelsiorW/my-tesla-cn.git",
   "github": {
-    "owner": "woosal1337",
-    "url": "https://github.com/woosal1337/my-tesla",
-    "description": "Self-hosted, read-only web dashboard for TeslaMate data. Next.js, TypeScript, and Bun.",
-    "homepage": "",
-    "topics": [
-      "teslamate",
-      "tesla",
-      "dashboard",
-      "nextjs",
-      "typescript",
-      "bun",
-      "tailwindcss",
-      "postgresql"
-    ],
-    "visibility": "private",
-    "default_branch": "main"
+    "owner": "ExcelsiorW",
+    "url": "https://github.com/ExcelsiorW/my-tesla-cn",
+    "default_branch": "main",
+    "upstream": "https://github.com/woosal1337/my-tesla"
   },
   "stack": {
     "runtime": {
@@ -45,7 +14,7 @@
     },
     "framework": {
       "name": "Next.js",
-      "version": "16.3.8"
+      "version": "16.4.5"
     },
     "package_manager": {
       "name": "Bun",
@@ -55,7 +24,7 @@
   },
   "commands": {
     "test": ["bun", "test"],
-    "dev": ["bun", "run", "dev"],
+    "dev": ["bun", "run", "dev", "--hostname", "127.0.0.1"],
     "build": ["bun", "run", "build"],
     "start": ["bun", "run", "start"]
   },
@@ -96,10 +65,6 @@
         "argv": ["bun", "test"]
       }
     ]
-  },
-  "knowledge": {
-    "vault": "base",
-    "note": "projects/teslamate/README.md"
   },
   "foundation": {
     "template": "ege-repository-foundation",

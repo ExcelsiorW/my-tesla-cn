@@ -1,10 +1,13 @@
 "use client";
 
+import { useLanguage, useT } from "@/components/language-provider";
+
 import { LocateFixed, MapPinOff } from "lucide-react";
 import { useEffect, useMemo } from "react";
 import { useBasemapKey } from "@/components/basemap-key";
 import {
-  Map,
+  Map as BaseMap,
+  type MapProps,
   MapControls,
   MapGeoJSON,
   MapMarker,
@@ -15,6 +18,7 @@ import {
   type MapGeoJSONProps,
 } from "@/components/ui/map";
 import { withBasemapKey } from "@/lib/basemap";
+import { chineseMapName, isBasemapName } from "@/lib/map-labels";
 import type { MapPlace, TripMarker } from "@/lib/map-points";
 import { routeBounds, type LngLat } from "@/lib/route";
 
@@ -26,15 +30,60 @@ const quietMap = {
   dragRotate: false,
   pitchWithRotate: false,
   touchPitch: false,
-  attributionControl: { compact: true },
+  attributionControl: {},
 } as const;
 
-function useMapOptions() {
+function ChineseMapLabels() {
+  const { map } = useMap();
+  useEffect(() => {
+    if (!map) return;
+    const apply = () => {
+      for (const layer of map.getStyle()?.layers ?? []) {
+        if (isBasemapName(layer)) {
+          map.setLayoutProperty(layer.id, "text-field", chineseMapName);
+        }
+      }
+    };
+    const subscription = map.on("style.load", apply);
+    apply();
+    return () => subscription.unsubscribe();
+  }, [map]);
+  return null;
+}
+
+function Map({ children, ...props }: MapProps) {
+  const language = useLanguage();
   const key = useBasemapKey();
-  return {
+  const t = useT();
+  const options = {
     ...quietMap,
+    locale: {
+      "Map.Title": t("Map"),
+      "Marker.Title": t("Map marker"),
+      "AttributionControl.ToggleAttribution": t("Toggle attribution"),
+      "CooperativeGesturesHandler.WindowsHelpText": t(
+        "Use Ctrl + scroll to zoom the map",
+      ),
+      "CooperativeGesturesHandler.MacHelpText": t(
+        "Use ⌘ + scroll to zoom the map",
+      ),
+      "CooperativeGesturesHandler.MobileHelpText": t(
+        "Use two fingers to move the map",
+      ),
+    },
     transformRequest: (url: string) => ({ url: withBasemapKey(url, key) }),
   };
+  return (
+    <BaseMap key={language} {...options} {...props}>
+      {language === "zh-CN" && <ChineseMapLabels />}
+      <MapControls
+        position="top-right"
+        zoomInLabel={t("Zoom in")}
+        zoomOutLabel={t("Zoom out")}
+      />
+      {children}
+    </BaseMap>
+  );
 }
 
 const carZoom = 15;
@@ -46,12 +95,14 @@ function RecenterControl({
   longitude: number;
   latitude: number;
 }) {
+  const t = useT();
+
   const { map } = useMap();
   return (
     <div className="absolute top-2 left-2 z-10 overflow-hidden rounded-md border border-border bg-background shadow-sm">
       <button
         type="button"
-        aria-label="Center on the car"
+        aria-label={t("Center on the car")}
         onClick={() =>
           map?.flyTo({
             center: [longitude, latitude],
@@ -65,27 +116,6 @@ function RecenterControl({
       </button>
     </div>
   );
-}
-
-function CollapsedAttribution() {
-  const { map } = useMap();
-
-  useEffect(() => {
-    if (!map) return;
-    const collapse = () =>
-      map
-        .getContainer()
-        .querySelector(".maplibregl-ctrl-attrib")
-        ?.classList.remove("maplibregl-compact-show");
-    collapse();
-    map.on("styledata", collapse);
-    map.once("idle", collapse);
-    return () => {
-      map.off("styledata", collapse);
-    };
-  }, [map]);
-
-  return null;
 }
 
 function CarDot() {
@@ -108,11 +138,13 @@ function EndPoint({ kind }: { kind: "start" | "end" }) {
 type MapTheme = "light" | "dark" | undefined;
 
 export function MapsOff() {
+  const t = useT();
+
   return (
     <div className="grid h-full place-items-center bg-muted/40 text-sm text-subtle">
       <span className="flex items-center gap-2">
         <MapPinOff className="size-4" />
-        Maps are off in Settings.
+        {t("Maps are off in Settings.")}
       </span>
     </div>
   );
@@ -127,16 +159,8 @@ export function LocationMap({
   latitude: number;
   theme?: MapTheme;
 }) {
-  const mapOptions = useMapOptions();
   return (
-    <Map
-      center={[longitude, latitude]}
-      zoom={carZoom}
-      theme={theme}
-      {...mapOptions}
-    >
-      <CollapsedAttribution />
-      <MapControls position="top-right" showZoom />
+    <Map center={[longitude, latitude]} zoom={carZoom} theme={theme}>
       <RecenterControl longitude={longitude} latitude={latitude} />
       <MapMarker longitude={longitude} latitude={latitude}>
         <MarkerContent>
@@ -154,12 +178,13 @@ export function RouteMap({
   route: LngLat[];
   theme?: MapTheme;
 }) {
-  const mapOptions = useMapOptions();
+  const t = useT();
+
   const bounds = routeBounds(route);
   if (!bounds) {
     return (
       <div className="grid h-full place-items-center text-sm text-subtle">
-        TeslaMate stored no positions for this drive.
+        {t("TeslaMate stored no positions for this drive.")}
       </div>
     );
   }
@@ -169,10 +194,7 @@ export function RouteMap({
       bounds={bounds}
       fitBoundsOptions={{ padding: 56, maxZoom: 16 }}
       theme={theme}
-      {...mapOptions}
     >
-      <CollapsedAttribution />
-      <MapControls position="top-right" showZoom />
       <MapRoute
         coordinates={route}
         color={electricBlue}
@@ -215,7 +237,6 @@ export function PlacesMap({
   places: MapPlace[];
   theme?: MapTheme;
 }) {
-  const mapOptions = useMapOptions();
   const bounds = routeBounds(
     places.map((place): LngLat => [place.longitude, place.latitude]),
   );
@@ -226,10 +247,7 @@ export function PlacesMap({
       bounds={bounds}
       fitBoundsOptions={{ padding: 64, maxZoom: 14 }}
       theme={theme}
-      {...mapOptions}
     >
-      <CollapsedAttribution />
-      <MapControls position="top-right" showZoom />
       {places.map((place) => (
         <MapMarker
           key={`${place.kind}-${place.key}`}
@@ -269,7 +287,8 @@ export function TripMap({
   markers: TripMarker[];
   theme?: MapTheme;
 }) {
-  const mapOptions = useMapOptions();
+  const t = useT();
+
   const bounds = routeBounds([
     ...routes.flat(),
     ...markers.map((marker): LngLat => [marker.longitude, marker.latitude]),
@@ -277,7 +296,7 @@ export function TripMap({
   if (!bounds) {
     return (
       <div className="grid h-full place-items-center text-sm text-subtle">
-        No route to show.
+        {t("No route to show.")}
       </div>
     );
   }
@@ -286,10 +305,7 @@ export function TripMap({
       bounds={bounds}
       fitBoundsOptions={{ padding: 56, maxZoom: 15 }}
       theme={theme}
-      {...mapOptions}
     >
-      <CollapsedAttribution />
-      <MapControls position="top-right" showZoom />
       {routes.map((route, index) => (
         <MapRoute
           key={index}
@@ -332,7 +348,6 @@ export function DrivenMap({
   roads: LngLat[][];
   theme?: MapTheme;
 }) {
-  const mapOptions = useMapOptions();
   const geometry = useMemo(
     (): GeoJSON.MultiLineString => ({
       type: "MultiLineString",
@@ -347,10 +362,7 @@ export function DrivenMap({
       bounds={bounds}
       fitBoundsOptions={{ padding: 40, maxZoom: 14 }}
       theme={theme}
-      {...mapOptions}
     >
-      <CollapsedAttribution />
-      <MapControls position="top-right" showZoom />
       <MapGeoJSON data={geometry} fillPaint={false} linePaint={roadPaint} />
     </Map>
   );

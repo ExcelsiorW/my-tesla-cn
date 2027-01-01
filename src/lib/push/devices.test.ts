@@ -7,6 +7,7 @@ import {
   parseDevice,
   parseDevices,
   withDevice,
+  withoutRejectedDevices,
   type PushDevice,
 } from "./devices";
 
@@ -69,15 +70,66 @@ describe("parseDevices", () => {
 });
 
 describe("withDevice", () => {
+  const script = { id: "s1", kind: "device", platform: "script" } as const;
+  const phone = { id: "s2", kind: "device", platform: "ios" } as const;
+  const first = { ...device(["tire-warning"]), sessionId: script.id };
+  const second = { ...device(["tire-warning"], other), sessionId: script.id };
+  const updated = device(["left-unlocked"]);
+
   test("replaces a token, and drops it without events", () => {
-    const list = [device(["tire-warning"]), device(["tire-warning"], other)];
-    expect(withDevice(list, device(["left-unlocked"]))).toEqual([
-      device(["tire-warning"], other),
-      device(["left-unlocked"]),
+    const list = [first, second];
+    expect(withDevice(list, script, updated)).toEqual([
+      second,
+      { ...updated, sessionId: script.id },
     ]);
-    expect(withDevice(list, device([]))).toEqual([
-      device(["tire-warning"], other),
+    expect(withDevice(list, script, device([]))).toEqual([second]);
+    expect(withDevice(list, script, token)).toEqual([second]);
+  });
+
+  test("does not overwrite or delete another active registration", () => {
+    expect(withDevice([first], phone, updated)).toBeNull();
+    expect(withDevice([first], phone, device([]))).toBeNull();
+    expect(withDevice([first], phone, token)).toBeNull();
+  });
+
+  test("keeps only the new token of a paired phone", () => {
+    const old = { ...second, sessionId: phone.id };
+    const fresh = { ...updated, sessionId: phone.id };
+    expect(withDevice([old], phone, updated)).toEqual([fresh]);
+    expect(withDevice([fresh], phone, other)).toEqual([fresh]);
+  });
+
+  test("still supports distinct registrations for a browser session", () => {
+    const web = { id: "s1", kind: "web", platform: null } as const;
+    expect(withDevice([second], web, updated)).toEqual([
+      second,
+      { ...updated, sessionId: web.id },
     ]);
+  });
+});
+
+describe("withoutRejectedDevices", () => {
+  const first = { ...device(["left-unlocked"]), sessionId: "s1" };
+
+  test("only removes the registration whose ticket was rejected", () => {
+    expect(withoutRejectedDevices([first], [{ ...first }])).toEqual([]);
+    for (const newer of [
+      { ...first, sessionId: "s2" },
+      { ...first, updatedAt: new Date(now.getTime() + 1).toISOString() },
+      { ...first, token: other },
+    ]) {
+      const list = [newer];
+      expect(withoutRejectedDevices(list, [first])).toBe(list);
+    }
+  });
+
+  test("preserves a replacement within the same millisecond", () => {
+    const rejected = { ...first, registrationId: "r1" };
+    const updated = { ...first, registrationId: "r2" };
+    const list = parseDevices({ devices: [updated] });
+    expect(withoutRejectedDevices(list, [rejected])).toEqual([updated]);
+    expect(withoutRejectedDevices(list, [updated])).toEqual([]);
+    expect(parseDevice(updated, now, "s1")).toEqual(first);
   });
 });
 

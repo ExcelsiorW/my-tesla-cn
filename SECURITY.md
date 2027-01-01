@@ -2,27 +2,25 @@
 
 ## Report a vulnerability
 
-Do not open a public issue for a security problem.
+请勿在公开 Issue 或 PR 中披露漏洞、位置、车辆识别码、登录凭据或带令牌的链接。请在本仓库的 **Security → Report a vulnerability** 私下报告。如果看不到入口，请先联系维护者约定私密渠道，可通过[联系请求](https://github.com/ExcelsiorW/my-tesla-cn/issues/new?template=private_contact.yml)约定渠道。该请求及你的用户名公开可见，请勿添加细节。
 
-1. Open the repository on GitHub.
-2. Go to Security, then "Report a vulnerability".
-3. Describe the problem, the affected version, and the steps to reproduce it.
+Use **Security → Report a vulnerability** in [this repository](https://github.com/ExcelsiorW/my-tesla-cn/security) when available. If the button is missing, [request a private channel](https://github.com/ExcelsiorW/my-tesla-cn/issues/new?template=private_contact.yml) without disclosing details. The request and your username are visible to others. Keep vulnerability reports out of public issues and pull requests.
 
-You get an answer within 7 days. A fix and an advisory follow as soon as possible.
+Include the affected commit, impact and steps using synthetic records. Omit personal data, secrets and URLs containing tokens. If the same issue affects [upstream](https://github.com/woosal1337/my-tesla/security), coordinate private disclosure with its maintainers.
 
 ## Supported versions
 
-Only the latest release gets security fixes.
+Include the Git revision of this build. The package version alone does not distinguish it from upstream 2.5.0. See the [changes and upgrade steps](CHANGELOG.md#unreleased).
 
 ## Security model
 
-- Every page and API call needs an account. A new install prints a one-time setup link in its log, and the first account is the admin. Read [Accounts and sign-in](docs/authentication.md) and [decision 0023](docs/decisions/0023-native-accounts.md).
-- Passwords are hashed with Argon2id. Sessions, phone tokens, and script tokens are random, and the server keeps only their SHA-256 hash in `auth.sqlite`. Each one can be revoked.
-- Sign-in, setup, and phone pairing are rate limited. A phone works only after the person allows it on the web.
+- Private pages require a browser session. Private APIs accept a session cookie or the appropriate device credential. Setup, sign-in, invite, reset and pairing entry points verify the applicable proof. The health endpoint and public assets are available without an account. Demo mode uses synthetic data. See [Accounts and sign-in](docs/authentication.md) and [decision 0023](docs/decisions/0023-native-accounts.md).
+- Passwords use Argon2id. A session token contains a random ID and a random secret. The server stores the ID and a hash of the secret in `auth.sqlite`. A new calendar link binds the hash to one car and one event selection. [Replace older links](docs/upgrading.md#security-update) to obtain that protection.
+- Sign-in applies per-account backoff. Network limits for sign-in, setup and pairing depend on a correctly configured `TRUSTED_IP_HEADER`. Set limits at the reverse proxy as well. A phone requires web approval before it can read data.
 - Behind Cloudflare Access, `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD` add a check of the signed Access token before the app's own sign-in.
 - The app connects to the database with a read-only role. It refuses the TeslaMate superuser. Every session is read-only and has a statement timeout.
-- The app never sends database values to the browser outside the rendered pages.
-- The container runs as an unprivileged user.
+- A signed-in user can access all cars, use the API and request exports. Hiding maps or shortening addresses is a display preference. See [Privacy](docs/privacy.md).
+- The container runs as an unprivileged user. The example Compose deployment also drops Linux capabilities and disables privilege escalation.
 
 These reports are in scope:
 

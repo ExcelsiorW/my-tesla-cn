@@ -75,16 +75,16 @@ const gallery = [
 
 const steps = [
   {
-    title: "Create a read-only role",
-    code: "CREATE ROLE teslamate_ro WITH LOGIN PASSWORD '…';\nGRANT SELECT ON ALL TABLES IN SCHEMA public TO teslamate_ro;",
+    title: "Build this version from a clean checkout",
+    code: 'docker build --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t my-tesla:zh-cn .',
   },
   {
-    title: "Add one service to your TeslaMate Compose file",
-    code: "dashboard:\n  image: ghcr.io/woosal1337/my-tesla:latest\n  environment:\n    DATABASE_URL: postgresql://teslamate_ro:…@database/teslamate",
+    title: "Create a read-only role and fill in deploy/.env",
+    code: "TESLAMATE_RO_PASSWORD=…\nTESLAMATE_NETWORK=teslamate_default\nSITE_URL=https://tesla.example.com",
   },
   {
-    title: "Put a login in front of it",
-    code: "Cloudflare Access, Tailscale, Authelia,\nAuthentik, or oauth2-proxy",
+    title: "Start the dashboard behind HTTPS",
+    code: "cd deploy\ndocker compose up -d --wait dashboard\ndocker compose logs dashboard",
   },
 ];
 
@@ -92,7 +92,7 @@ const principles = [
   {
     icon: ShieldCheck,
     title: "Read-only by design",
-    text: "The app connects with a role that can only read, and refuses the TeslaMate superuser.",
+    text: "Use a dedicated read-only database role. The dashboard rejects the default administrator accounts.",
   },
   {
     icon: Server,
@@ -102,7 +102,7 @@ const principles = [
   {
     icon: EyeOff,
     title: "Hide the maps",
-    text: "One setting removes every map, route, and place before you share the screen.",
+    text: "Hide maps and choose how much of each address to display. Check place names before sharing a screen.",
   },
 ];
 
@@ -247,9 +247,9 @@ export function Landing({
             Every drive, charge, and kilometer of your Tesla.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground">
-            {project.name} is a dashboard for the data that TeslaMate records.
-            It runs on your server, only reads your database, and looks like the
-            Tesla app.
+            {project.name} runs on your server. Explore your driving history,
+            charging costs and battery health with read-only access to your
+            vehicle database.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             {live && <DemoButton size="lg" />}
@@ -274,7 +274,7 @@ export function Landing({
         <Section
           id="features"
           eyebrow="Features"
-          title="Eight pages for everything TeslaMate records."
+          title="From a single drive to your year in review."
         >
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((feature) => (
@@ -313,7 +313,7 @@ export function Landing({
         <Section
           id="self-host"
           eyebrow="Self-host"
-          title="Next to your TeslaMate stack, in three steps."
+          title="Add the dashboard to your server in three steps."
         >
           <ol className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             {steps.map((step, index) => (
@@ -427,11 +427,28 @@ export function Landing({
               </a>
             </div>
           </div>
-          <p className="text-xs text-subtle">
-            This project is an unofficial community tool and is not affiliated
-            with, endorsed by, or supported by the official TeslaMate project.
-            &quot;Tesla&quot; and related marks are trademarks of Tesla, Inc.
-            This project is not affiliated with Tesla, Inc.
+          <p>
+            Map data ©{" "}
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              className="underline"
+              rel="noreferrer"
+            >
+              OpenStreetMap contributors
+            </a>{" "}
+            · Basemaps ©{" "}
+            <a
+              href="https://carto.com/attributions"
+              className="underline"
+              rel="noreferrer"
+            >
+              CARTO
+            </a>
+          </p>
+          <p>
+            {project.teslamateDisclaimer} &quot;Tesla&quot; and related marks
+            are trademarks of Tesla, Inc. This project is not affiliated with
+            Tesla, Inc.
           </p>
         </div>
       </footer>

@@ -1,6 +1,6 @@
 # Mobile app
 
-Build the iOS or Android app from the [v2.5.0 source](https://github.com/woosal1337/my-tesla/tree/v2.5.0/mobile). The [Expo config](../mobile/app.config.ts) sets the app version to **1.0.0**. The [web server](../package.json) has its own version, **2.5.0**. Use the same release tag for both to get the December recap.
+Build the native app from [mobile/](../mobile/) in the same checkout as the server. The [Expo config](../mobile/app.config.ts) sets app version **1.0.0**. The [web package](../package.json) retains upstream version **2.5.0**. The native app uses English. The web language setting applies to desktop and mobile browsers.
 
 [Build the app](#run-on-a-simulator-or-a-phone) · [Pair a phone](#sign-in-to-a-real-server) · [Set up alerts](#push-alerts) · [Browse all screens](screenshots.md#mobile-app)
 
@@ -87,7 +87,7 @@ On the Android emulator, `localhost` is the emulator itself. Run `adb reverse tc
 
 **For your own car**, follow the [pairing steps](#sign-in-to-a-real-server). The Connect screen reads the server address from the QR code. Use an HTTPS address the phone can reach.
 
-**For a demo build**, the public [project site](https://mytesla.chele.bi) serves a static landing page. It has no car list at `/api/cars.json`. The **Open the demo** button needs that endpoint.
+**For a demo build**, the [upstream project site](https://mytesla.chele.bi) serves a static landing page. It has no car list at `/api/cars.json`. The **Open the demo** button needs that endpoint.
 
 1. [Start the demo server](demo-site.md#run-it-locally) on your computer.
 2. For a local build only, set `demoUrl` in [connect.tsx](../mobile/src/app/connect.tsx) to the local demo address. Use `http://localhost:3000` for the iOS Simulator. On Android, run `adb reverse tcp:3000 tcp:3000` before you use that address.
@@ -100,8 +100,8 @@ Pair the phone from your account on the web. The phone gets its own token and ne
 
 1. Set `SITE_URL` on the server to the address that the phone uses. Without it, the code holds the address that the browser uses.
 2. Sign in on the web. Open **Settings → Mobile app → Pair a phone** for your car.
-3. Tap **Scan the code** in the app and scan the QR code. If you use the phone camera instead, check the server address and tap **Connect**.
-4. Check the phone details on the web. Select **Allow** to open the selected car on your phone.
+3. Tap **Scan the code** in the app and scan the QR code. Use the in-app scanner for development builds. The phone camera routes `mytesla://` to the production build. If you use that option, check the server address and tap **Connect**.
+4. Check the phone details on the web. Select **Allow** only if you started the pairing and the four digits match on both screens. Otherwise select **Deny**.
 
 The code holds the server address, the car, and a single-use code that lasts 90 seconds, and the page shows a new one every minute. The phone gets its own token. The app keeps it in the Keychain or the Android Keystore through `expo-secure-store`, for this device only, and sends it as `Authorization: Bearer`. It lasts 90 days after its last use. **Account** on the web lists the phone and signs it out. The app then shows the Connect screen again. **Sign out** in the Settings tab of the app also ends the token on the server. Both ways remove the stored car list, the Settings, the alert choices, and the last shared export from the phone, so a new pairing starts with no alerts. [Decision 0023](decisions/0023-native-accounts.md) explains the design.
 
@@ -124,11 +124,11 @@ The server watches the TeslaMate MQTT feed and sends an alert when an event happ
 
 ### Set up push for your own build
 
-1. The repository is linked to the EAS project `@woosal/my-tesla`. `app.config.ts` holds its project ID and owner. For a build of your own, make an Expo account, run `eas init` in `mobile/`, and set the new values in the environment of every build:
+1. The defaults in [app.config.ts](../mobile/app.config.ts) identify the upstream Expo project. Use an EAS project you control. Set its ID and owner for every build and configure your own iOS bundle identifier and Android package name before signing.
 
    ```bash
-   export EAS_PROJECT_ID=<the project id>
-   export EAS_OWNER=<your Expo account>
+   export EAS_PROJECT_ID="your-project-id"
+   export EAS_OWNER="your-expo-account"
    ```
 
 2. Run `eas credentials` once for each platform. EAS keeps the Apple push key and the Firebase key. Android needs a Firebase project with FCM v1. Read [Expo push notification setup](https://docs.expo.dev/push-notifications/push-notifications-setup/).
@@ -148,7 +148,7 @@ The app needs no change. It reads the list from the server.
 
 ## Store builds
 
-`mobile/eas.json` has the `production` profile for the stores. EAS Build makes both apps in the cloud:
+Configure [your own project and credentials](#set-up-push-for-your-own-build) before using the `production` profile in [eas.json](../mobile/eas.json).
 
 ```bash
 cd mobile
@@ -156,15 +156,15 @@ bun x eas-cli build --platform android --profile production
 bun x eas-cli build --platform ios --profile production
 ```
 
-- **Android** signs with the keystore that EAS keeps for the project. The first build made it.
-- **iOS** uses `credentialsSource: local`, so the build reads `mobile/credentials.json`, which Git ignores. The file points at the `.p12` of the Apple Distribution certificate and at the App Store provisioning profile of `bi.chele.mytesla`. The private key and the `.p12` password are in the vault as `MYTESLA_IOS_DIST_KEY_B64` and `MYTESLA_IOS_DIST_P12_PASSWORD`; the profile downloads from the Apple Developer portal. `eas build --non-interactive` cannot create a distribution certificate itself, so the certificate, the bundle identifier with its push capability, and the profile were made through the App Store Connect API.
+- **Android** uses the keystore configured for your EAS project.
+- **iOS** uses `credentialsSource: local`. Use a private, ignored `mobile/credentials.json` that references your own distribution certificate and provisioning profile. Keep the credentials, keys and passwords outside Git.
 - The app version is `version` in `app.config.ts`. EAS keeps the build number and the version code (`appVersionSource: remote`) and raises them on each production build.
 
 A store build connects to any server through the pairing code, so one build serves every install. Submit with `eas submit` once the app record exists in App Store Connect and Google Play.
 
 ## Code layout
 
-See the [mobile project guide](../mobile/AGENTS.md) for the full folder structure.
+The following paths are relative to the repository root.
 
 | Path | Content |
 |---|---|
@@ -174,12 +174,15 @@ See the [mobile project guide](../mobile/AGENTS.md) for the full folder structur
 | [Screens](../mobile/src/screens/) | The drive, trip, and charge screens, which more than one tab shows |
 | [Components](../mobile/src/components/) | The shared components: text, panels, stats, rows, the segmented control, the chart, and the dashboard parts |
 | [Mobile API](../mobile/src/api/) | The request with the phone token, the shape check of each answer, and one query hook for each endpoint. A 401 signs the phone out. |
+| [Car selection](../mobile/src/car/) and [connection](../mobile/src/connection/) | Active car, server address, pairing and secure storage |
+| [Alerts](../mobile/src/alerts/) and [navigation](../mobile/src/navigation/) | Android channels, notification routing, headers and typed destinations |
+| [Theme](../mobile/src/theme/) and [hooks](../mobile/src/hooks/) | Palette, typography, reduced motion, refresh and gestures |
 | [Server types](../src/lib/app/contract.ts) | The types of every answer, shared by the server and the app |
 | [Story controls](../shared/recap-story.ts) and [image layout](../shared/recap-photos.ts) | Both players use the same chapters and car image positions. |
 
 ## Rules
 
-`mobile/AGENTS.md` holds the rules for the app code, and `research/mobile-ui.md` holds the research behind them. Coding agents read `mobile/AGENTS.md` when they work in `mobile/`.
+Start with the [mobile coding guide](../mobile/AGENTS.md). Look up [navigation, components and accessibility](mobile-ui.md) when changing screens. The [mobile UI research](../research/mobile-ui.md) records the supporting evidence.
 
 ## Checks
 

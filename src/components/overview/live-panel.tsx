@@ -91,14 +91,16 @@ export function LivePanel({
   now: Date;
   className?: string;
 }) {
+  const t = f.t;
+
   const tiles = liveTiles(feed.view, f);
-  const alerts = liveNotices(feed);
+  const alerts = liveNotices(feed, f.t);
 
   return (
     <section className={cn("rounded-xl bg-card p-5", className)}>
       <LiveStream carId={carId} />
       <header className="flex items-center justify-between gap-4">
-        <h2 className="text-sm text-muted-foreground">Live</h2>
+        <h2 className="text-sm text-muted-foreground">{t("Live")}</h2>
         <p className="flex items-center gap-2 text-xs text-subtle">
           <span
             className={cn(
@@ -106,7 +108,7 @@ export function LivePanel({
               feed.connected ? "bg-charge" : "bg-subtle",
             )}
           />
-          {feed.connected ? "Feed connected" : "Feed offline"}
+          {feed.connected ? t("Feed connected") : t("Feed offline")}
         </p>
       </header>
       {feed.hasValues && tiles.length > 0 ? (
@@ -117,7 +119,10 @@ export function LivePanel({
         </div>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">
-          No live values yet. TeslaMate sends them when {carName} is online.
+          {t(
+            "No live values yet. TeslaMate sends them when {0} is online.",
+            carName,
+          )}
         </p>
       )}
       {alerts.length > 0 && (

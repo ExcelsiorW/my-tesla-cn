@@ -5,12 +5,13 @@ labels:
 body:
   - type: markdown
     attributes:
-      value: Remove locations, addresses, VINs, and email addresses from logs and screenshots. Report a security problem privately. Read SECURITY.md.
+      value: 请先移除隐私信息，安全问题请私下报告。Remove locations, VINs, addresses, account details, pairing codes and tokens from screenshots and logs. See SECURITY.md for private reports.
   - type: input
     id: dashboard-version
     attributes:
-      label: Dashboard version
-      placeholder: 1.0.0 or the image tag
+      label: 版本和提交号 · Dashboard version and commit
+      description: 查看「设置 → 项目源码」。Copy the build commit from Settings → Source code or run `git rev-parse --short HEAD` in the checkout used to build the image. If unknown, include the branch.
+      placeholder: 2.5.0, main, 1a2b3c4
     validations:
       required: true
   - type: input
@@ -52,5 +53,5 @@ body:
     id: logs
     attributes:
       label: Server log
-      description: The output of `docker compose logs --tail 100 dashboard`.
+      description: Paste only the relevant redacted lines. Omit setup and calendar URLs, environment files, cookies and authorization headers.
       render: text

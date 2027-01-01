@@ -35,6 +35,39 @@ describe("readDatabaseConfig", () => {
     expect(config.user).toBe("dash-reader");
   });
 
+  test("keeps TLS and connection parameters for the driver", () => {
+    const url = readOnlyUrl + "?sslmode=verify-full&connect_timeout=10";
+    expect(readDatabaseConfig({ DATABASE_URL: url }).url).toBe(url);
+  });
+
+  test.each([
+    "user=postgres",
+    "%75ser=teslamate",
+    "session_authorization=postgres",
+    "role=another_role",
+    "options=-c%20statement_timeout%3D0",
+    "default_transaction_read_only=off",
+    "TRANSACTION_READ_ONLY=off",
+    "sslmode=verify-full&statement_timeout=0",
+    "jit=on",
+    "debug=true",
+  ])("refuses a protected connection parameter %s", (query) => {
+    expect(() =>
+      readDatabaseConfig({ DATABASE_URL: readOnlyUrl + "?" + query }),
+    ).toThrow("protected session options");
+  });
+
+  test.each([
+    "postgres://broken%:secret@database/teslamate",
+    "postgres://reader:secret%FF@database/teslamate",
+    "postgres://reader%00extra:secret@database/teslamate",
+    readOnlyUrl + "?application_name=dashboard%00extra",
+  ])("reports malformed credentials without logging the URL %#", (url) => {
+    expect(() => readDatabaseConfig({ DATABASE_URL: url })).toThrow(
+      "Set DATABASE_URL to a valid URL.",
+    );
+  });
+
   test.each([
     [{}, "Set DATABASE_URL"],
     [{ DATABASE_URL: "   " }, "Set DATABASE_URL"],
@@ -46,7 +79,7 @@ describe("readDatabaseConfig", () => {
     expect(() => readDatabaseConfig(environment)).toThrow(message);
   });
 
-  test.each(["teslamate", "postgres"])(
+  test.each(["teslamate", "postgres", "Postgres"])(
     "refuses the privileged user %s",
     (user) => {
       expect(() =>
@@ -57,7 +90,7 @@ describe("readDatabaseConfig", () => {
     },
   );
 
-  test.each(["0", "-5", "1.5", "soon"])(
+  test.each(["0", "-5", "1.5", "soon", "9007199254740992"])(
     "refuses the statement timeout %s",
     (value) => {
       expect(() =>

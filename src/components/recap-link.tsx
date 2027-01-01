@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "./language-provider";
 import { Play } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -14,6 +15,7 @@ export function RecapLink({
   zone: string;
   renderedAt: number;
 }) {
+  const t = useT();
   const [now, setNow] = useState(renderedAt);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -34,7 +36,7 @@ export function RecapLink({
       className="mx-auto mt-5 flex min-h-12 w-full max-w-sm items-center justify-center gap-2 rounded bg-primary px-5 py-3 text-sm font-medium text-primary-foreground transition-tesla hover:opacity-90"
     >
       <Play className="size-4" fill="currentColor" aria-hidden />
-      {offer.label}
+      {t("Play my {0} recap", offer.year)}
     </Link>
   );
 }

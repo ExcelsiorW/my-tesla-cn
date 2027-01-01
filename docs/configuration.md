@@ -1,6 +1,6 @@
 # Configuration
 
-The server reads environment variables at the first request. The browser never sees them. Each user also has Settings in the app, saved on the server.
+Keep server credentials in the deployment environment. Some configuration is public by design, including the site origin and the CARTO key sent to users who display maps. Each user also has Settings in the app.
 
 ## Environment variables
 
@@ -16,6 +16,7 @@ The server reads environment variables at the first request. The browser never s
 | `CF_ACCESS_TEAM_DOMAIN` | No | Empty | With `CF_ACCESS_AUD`, the app accepts only requests with a valid Cloudflare Access token. Read [Verify the Cloudflare Access token](authentication.md#verify-the-cloudflare-access-token). |
 | `CF_ACCESS_AUD` | No | Empty | The Application Audience tag of the Cloudflare Access application |
 | `SITE_URL` | No | `VERCEL_PROJECT_PRODUCTION_URL` on Vercel, else empty | The public address, such as `https://tesla.example.com`. Link previews, the canonical link, `robots.txt`, and the sitemap use it. Read [Link previews and icons](demo-site.md#link-previews-and-icons). |
+| `SOURCE_REVISION` | No | Empty | The full 40-character Git commit ID for this build. The web Settings page uses it for the source, upstream comparison and license. Supply it as a [Docker build argument](installation.md#container-image) or at runtime for a standalone server. Empty or malformed values show the branch instead. |
 | `PORT` | No | `3000` | The port of the standalone server |
 | `HOSTNAME` | No | `0.0.0.0` in the image | The address of the standalone server |
 | `CARTO_BASEMAPS_KEY` | No | Empty | A CARTO basemaps key, free at [carto.com/basemaps/apikey](https://www.carto.com/basemaps/apikey/). The web and the mobile app add it as `key=` to every request to `cartocdn.com`. CARTO now asks for a key on its raster maps and says the vector maps that My Tesla uses come next. Without a key the maps still load today. The key goes to each browser and phone, so it is public by nature: use one key for this dashboard only. |
@@ -27,7 +28,15 @@ The server reads environment variables at the first request. The browser never s
 | `DEMO_MODE` | No | Empty | `1` runs the public demo: a built-in demo database, the landing page, and Settings in a cookie. Read [Demo site](demo-site.md). Never set it together with real data. |
 | `ALLOWED_DEV_ORIGINS` | No | Empty | Development only. A comma-separated list of extra host names for `next dev`. |
 
-[`.env.example`](../.env.example) lists the same names with safe values.
+Use the [root environment example](../.env.example) for direct Node.js runs and the [Compose example](../deploy/.env.example) for a separate Docker project. Keep filled-in files private. The bundled Compose service inherits the image's revision.
+
+## Proxy and storage boundaries
+
+Set `SITE_URL` to the final HTTPS origin including any non-default port. A reverse proxy should preserve the public host, overwrite forwarding headers, limit request sizes and rates and suppress sensitive query strings in logs. JSON writes allow 4 KiB and server actions allow 64 KiB. Next.js can buffer requests for the proxy before a route runs. Its buffer limit here is 1 MiB. Enforce an ingress limit separately. See [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting) and [proxy buffering](https://nextjs.org/docs/app/api-reference/config/next-config-js/proxyClientMaxBodySize).
+
+The Compose example forwards the site URL, trusted address header, optional Cloudflare Access settings, database limits, MQTT namespace and server-side Expo access token. It drops Linux capabilities and enables [no-new-privileges](https://docs.docker.com/reference/cli/docker/container/run/#security-configuration). Keep the output of `docker compose config` private, since it can contain resolved credentials. Use `docker compose config --quiet` to validate a file without printing its values. Leave the trusted header unset unless your proxy owns it. Access requires both the team domain and audience. Do not expose a demo configuration with private data or use the demo mode as authentication.
+
+Run a single process against each data volume. The settings and push registration queues serialize changes within that process. Keep the SQLite files, journals, JSON files and backups private. See [Accounts and sign-in](authentication.md).
 
 ## Settings in the app
 
@@ -35,6 +44,7 @@ Open Settings from the tab bar. Each change saves at once, and a preview shows t
 
 | Group | Settings |
 |---|---|
+| Language | Web language follows the browser by default. Choose 简体中文 or English to save a language for this account. Unsupported languages fall back to English. In Chinese, web maps prefer Simplified Chinese labels, then other Chinese names, local names and English. English keeps the original CARTO labels. Saved addresses and geofence names stay unchanged. |
 | Units | Distance (km, mi), temperature (°C, °F), tire pressure (bar, psi, kPa), efficiency (Wh per distance, kWh per 100, distance per kWh), range (rated, ideal) |
 | Date and time | Time zone, 24-hour or 12-hour clock, date order, first day of the week |
 | Numbers | Number style (`1,234.5`, `1.234,5`, or `1 234,5`) |
@@ -43,6 +53,7 @@ Open Settings from the tab bar. Each change saves at once, and a preview shows t
 | Display | Theme (system, light, dark), motion (full, reduced), start screen, live refresh, default period, start car |
 | Tabs | Show or hide Drives, Charging, Battery, Stats, and Places |
 | Overview | Show or hide the car image, Live status, Today, Tires, Location, and Last drive and charge |
+| Source code | View the recorded source tree, [compare changes against the upstream base](decisions/0051-source-links.md) and read the license. These links do not change account settings. |
 
 The defaults come from the TeslaMate settings page: distance, temperature, tire pressure, preferred range, and theme. The default currency comes from the country where the cars charged most often. For a country without a listed currency, it stays "No symbol". [Decision 0030](decisions/0030-default-currency-from-the-charging-country.md) explains the rule. A saved value replaces a default. "Reset to defaults" removes your saved values.
 

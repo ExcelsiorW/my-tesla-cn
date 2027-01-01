@@ -6,7 +6,7 @@ There are two ways to use it:
 
 | Way | Command | When |
 |---|---|---|
-| Built-in | `DEMO_MODE=1 bun run dev` | The fastest start. No database. Read [Demo site](demo-site.md). |
+| Built-in | `DEMO_MODE=1 bun run dev --hostname 127.0.0.1` | The fastest start. No database. Read [Demo site](demo-site.md). |
 | PostgreSQL | The steps below | To test the real database driver against the TeslaMate schema |
 
 [Decision 0003](decisions/0003-demo-database.md) explains the PostgreSQL demo database. [Decision 0006](decisions/0006-built-in-demo-database.md) explains the built-in one.

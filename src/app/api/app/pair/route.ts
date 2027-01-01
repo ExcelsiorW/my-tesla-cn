@@ -10,15 +10,16 @@ export async function POST(request: Request) {
     return appJson({ error: "The demo needs no pairing." }, 404);
   }
   const address = clientAddress(await headers());
-  const now = Date.now();
+  const receivedAt = Date.now();
   if (
     address &&
-    (limits.address().blocked(address, now) ||
-      limits.attempt().waitMs(`pair|${address}`, now) > 0)
+    (limits.address().blocked(address, receivedAt) ||
+      limits.attempt().waitMs(`pair|${address}`, receivedAt) > 0)
   ) {
     return appJson({ error: "Too many tries. Wait a while." }, 429);
   }
   const claim = deviceClaim(await readJsonBody(request));
+  const now = Date.now();
   const claimed = claim
     ? authStore().claimPairingCode(
         claim.code,

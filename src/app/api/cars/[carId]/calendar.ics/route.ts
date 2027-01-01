@@ -1,12 +1,14 @@
 import { connection } from "next/server";
+import {
+  calendarRequest,
+  type CalendarAccess,
+} from "@/lib/auth/calendar-access";
 import { apiUnauthorized, calendarSession } from "@/lib/auth/session";
 import {
   calendarFeed,
   calendarName,
-  calendarScope,
   chargeEvent,
   driveEvent,
-  type CalendarScope,
 } from "@/lib/calendar";
 import { carPath } from "@/lib/car-slug";
 import { isDemoMode } from "@/lib/demo/mode";
@@ -16,8 +18,8 @@ import { asViewer, getFormatter } from "@/lib/viewer";
 
 const yearMs = 366 * 24 * 60 * 60 * 1000;
 
-async function feed(carId: string, scope: CalendarScope): Promise<Response> {
-  const car = /^\d{1,5}$/.test(carId) ? await findCar(Number(carId)) : null;
+async function feed({ carId, scope }: CalendarAccess): Promise<Response> {
+  const car = await findCar(carId);
   if (!car) return new Response(null, { status: 404 });
   const now = new Date();
   const range = { start: new Date(now.getTime() - yearMs), end: now };
@@ -66,18 +68,24 @@ export async function GET(
   const { carId } = await context.params;
   const search = new URL(request.url).searchParams;
   const token = search.get("token");
-  const scope = calendarScope(search.get("show"));
+  const access = calendarRequest(carId, search);
+  if (!access) {
+    return new Response(null, {
+      status: 404,
+      headers: { "Cache-Control": "no-store" },
+    });
+  }
   if (token !== null && !isDemoMode()) {
-    const signedIn = calendarSession(token, Date.now());
+    const signedIn = calendarSession(token, access, Date.now());
     if (!signedIn) {
       return new Response("This calendar link does not work any more.", {
         status: 401,
         headers: { "Cache-Control": "no-store" },
       });
     }
-    return asViewer(signedIn.user.email, () => feed(carId, scope));
+    return asViewer(signedIn.user.email, () => feed(access));
   }
   const denied = await apiUnauthorized();
   if (denied) return denied;
-  return feed(carId, scope);
+  return feed(access);
 }

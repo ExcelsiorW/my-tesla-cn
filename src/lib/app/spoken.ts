@@ -1,3 +1,20 @@
+import type { Language } from "../language";
+
+const chineseUnits: Record<string, string> = {
+  km: "公里",
+  mi: "英里",
+  min: "分钟",
+  h: "小时",
+  kW: "千瓦",
+  kWh: "千瓦时",
+  "Wh/km": "瓦时每公里",
+  "Wh/mi": "瓦时每英里",
+  "kWh/100 km": "千瓦时每百公里",
+  "kWh/100 mi": "千瓦时每百英里",
+  "km/kWh": "公里每千瓦时",
+  "mi/kWh": "英里每千瓦时",
+};
+
 const per = (one: string, many: string, rest: string): [string, string] => [
   `${one} per ${rest}`,
   `${many} per ${rest}`,
@@ -30,7 +47,18 @@ const numberWithUnit = new RegExp(
 
 export function spokenLabel(
   parts: (string | null | undefined | false)[],
+  language: Language = "en",
 ): string {
+  if (language === "zh-CN")
+    return parts
+      .filter(Boolean)
+      .join("，")
+      .replaceAll(" · ", "，")
+      .replace(/ [→–] /g, "至")
+      .replace(
+        numberWithUnit,
+        (_, digits: string, unit: string) => digits + chineseUnits[unit],
+      );
   return parts
     .filter(Boolean)
     .join(", ")

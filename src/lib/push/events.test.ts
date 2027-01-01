@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { LiveValues } from "../live/topics";
 import { liveView } from "../live/view";
 import {
+  checkAlerts,
   isCarEventId,
   settleMs,
   unlockedAlertMs,
@@ -26,6 +27,80 @@ function settledWatch(values: LiveValues, now = 0): CarWatch {
 function alertsFor(before: LiveValues, after: LiveValues) {
   return watchStep("Rika", settledWatch(before), liveView(after), 0).alerts;
 }
+
+describe("checkAlerts", () => {
+  const unlocked = { ...parked, locked: "false" };
+
+  test("ignores a cached unlocked car offline and in a pending check", () => {
+    const broker = new AbortController();
+    const feed = { connection: broker.signal, values: unlocked, stamps: {} };
+    const first = checkAlerts(1, undefined, feed, 0)!;
+    broker.abort();
+    expect(checkAlerts(1, first.watch, feed, unlockedAlertMs)).toBeNull();
+    expect(
+      checkAlerts(
+        1,
+        first.watch,
+        { ...feed, connection: null },
+        unlockedAlertMs,
+      ),
+    ).toBeNull();
+  });
+
+  test("a reconnect between ticks starts a new baseline and a full unlock timer", () => {
+    const feed = {
+      connection: new AbortController().signal,
+      values: unlocked,
+      stamps: {},
+    };
+    const first = checkAlerts(1, undefined, feed, 0)!;
+    const reconnected = {
+      connection: new AbortController().signal,
+      values: {
+        ...unlocked,
+        charging_state: "Charging",
+        tpms_soft_warning_fl: "true",
+      },
+      stamps: {},
+    };
+    const fresh = checkAlerts(1, first.watch, reconnected, unlockedAlertMs)!;
+    expect(fresh.alerts).toEqual([]);
+    expect(fresh.watch.unlockedSince).toBe(unlockedAlertMs);
+    expect(
+      checkAlerts(1, fresh.watch, reconnected, 2 * unlockedAlertMs - 1)?.alerts,
+    ).toEqual([]);
+    expect(
+      checkAlerts(1, fresh.watch, reconnected, 2 * unlockedAlertMs)?.alerts,
+    ).toEqual([
+      {
+        event: "left-unlocked",
+        body: "Car 1 has been unlocked for 10 minutes.",
+      },
+    ]);
+  });
+
+  test("waits for the new connection to receive the lock value", () => {
+    const feed = {
+      connection: new AbortController().signal,
+      values: {},
+      stamps: {},
+    };
+    expect(checkAlerts(1, undefined, feed, 0)).toBeNull();
+    const partial = { ...feed, values: { display_name: "Rika" } };
+    const first = checkAlerts(1, undefined, partial, 0)!;
+    expect(first.watch.unlockedSince).toBeNull();
+    expect(
+      checkAlerts(1, first.watch, partial, unlockedAlertMs)?.alerts,
+    ).toEqual([]);
+    const fresh = checkAlerts(
+      1,
+      first.watch,
+      { ...feed, values: unlocked },
+      unlockedAlertMs,
+    );
+    expect(fresh?.watch.unlockedSince).toBe(unlockedAlertMs);
+  });
+});
 
 describe("watchStep", () => {
   test("keeps the first view as the baseline", () => {

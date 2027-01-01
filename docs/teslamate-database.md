@@ -1,17 +1,17 @@
 # Connect to the TeslaMate database
 
-The dashboard reads the PostgreSQL database that TeslaMate writes. It never writes to it. It connects with its own read-only role, so a fault in the dashboard cannot change or delete car data.
+The dashboard reads the PostgreSQL database that TeslaMate writes. Give it a separate role with only the read privileges it needs. The database enforces grants independently of the application's session settings.
 
 ## 1. Create the read-only role
 
-TeslaMate creates its database with the user `teslamate`. That user is a superuser, so the dashboard refuses it. Create a separate role instead.
+The dashboard refuses the default administrator names `teslamate` and `postgres`. The example below assumes the owner is `teslamate`. If your deployment uses different names, adjust the owner, service and database names before running the commands. If the role already exists, review its grants first.
 
 1. Open a shell in the TeslaMate folder, next to `docker-compose.yml`.
-2. Run this command. Replace the password with a long random value first:
+2. Create the role, grant read access, then use the [psql password prompt](https://www.postgresql.org/docs/current/app-psql.html) to set a long random password. Keep the password out of shell history.
 
    ```bash
-   docker compose exec -T database psql -U teslamate -d teslamate <<'SQL'
-   CREATE ROLE teslamate_ro WITH LOGIN PASSWORD 'choose-a-long-random-password';
+   docker compose exec -T database psql -X -v ON_ERROR_STOP=1 -U teslamate -d teslamate <<'SQL'
+   CREATE ROLE teslamate_ro WITH LOGIN;
    GRANT CONNECT ON DATABASE teslamate TO teslamate_ro;
    GRANT USAGE ON SCHEMA public TO teslamate_ro;
    GRANT SELECT ON ALL TABLES IN SCHEMA public TO teslamate_ro;
@@ -21,25 +21,33 @@ TeslaMate creates its database with the user `teslamate`. That user is a superus
    SQL
    ```
 
-3. Check the role. This command must print the drive count, and the second statement must fail with "permission denied":
+   Continue only if role creation and all grants succeeded.
 
    ```bash
-   docker compose exec -T database psql -U teslamate_ro -d teslamate \
-     -c "select count(*) from drives" \
-     -c "create table probe (id int)"
+   docker compose exec database psql -X -U teslamate -d teslamate -c '\password teslamate_ro'
    ```
 
-What the SQL does:
+3. Verify the role without writing to the database. The commands should show `on`, a drive count (possibly zero), and `f` for both privilege checks.
+
+   ```bash
+   docker compose exec -T database psql -X -v ON_ERROR_STOP=1 -U teslamate_ro -d teslamate \
+     -c "SHOW transaction_read_only" \
+     -c "SELECT count(*) FROM public.drives" \
+     -c "SELECT has_table_privilege('public.drives', 'INSERT, UPDATE, DELETE, TRUNCATE') AS can_write_drives,
+                has_schema_privilege('public', 'CREATE') AS can_create_in_public"
+   ```
+
+These [privilege checks](https://www.postgresql.org/docs/current/functions-info.html) cover one table and the public schema. Review other grants and inherited roles as well. If either check is true, resolve the extra privileges before connecting. Databases upgraded from PostgreSQL 14 or earlier can grant [schema creation to everyone](https://www.postgresql.org/docs/current/ddl-schemas.html).
+
+### How the grants work
 
 | Statement | Effect |
 |---|---|
 | `GRANT SELECT ON ALL TABLES IN SCHEMA public` | Reads the car data tables that exist now |
 | `ALTER DEFAULT PRIVILEGES FOR ROLE teslamate` | Reads the tables that a later TeslaMate migration adds |
-| `ALTER ROLE ... default_transaction_read_only` | Makes each session read-only, also outside the dashboard |
+| `ALTER ROLE ... default_transaction_read_only` | Starts transactions in [read-only mode by default](https://www.postgresql.org/docs/current/runtime-config-client.html). A client can change this setting. |
 
-The role gets no access to the schema `private`. TeslaMate keeps the encrypted Tesla API tokens there.
-
-If your TeslaMate database uses other names, change `teslamate` in the SQL to your database name and owner.
+These statements grant no access to the schema `private`. TeslaMate keeps the encrypted Tesla API tokens there.
 
 ## 2. Reach the database
 
@@ -61,7 +69,9 @@ postgresql://teslamate_ro:<password>@<host>:5432/teslamate
 
 If the password has special characters, encode them for a URL. For example, write `@` as `%40`.
 
-The app checks the value at the first request:
+Keep the user in the URL authority and set the statement timeout with `STATEMENT_TIMEOUT_MS`. Connection parameters such as `sslmode=verify-full` and `connect_timeout` still work. The server rejects `user`, `role`, `session_authorization`, `options`, `transaction_read_only`, `default_transaction_read_only`, `statement_timeout`, `jit` and `debug` in the query. These settings can change the role or session policy or enable diagnostic output. Grant the role only the required SELECT privileges even with read-only sessions.
+
+The first request checks the connection string.
 
 | Problem | Message |
 |---|---|
@@ -78,7 +88,7 @@ curl -s http://127.0.0.1:3000/api/health
 | Answer | Meaning |
 |---|---|
 | `200` and `{"status":"ok","database":"ok"}` | The app reads the database. |
-| `503` and an error message | The app cannot read the database. Read [Troubleshooting](troubleshooting.md). |
+| `503` and a generic message | The app cannot read the database. Read [Troubleshooting](troubleshooting.md). |
 
 ## What the dashboard reads
 

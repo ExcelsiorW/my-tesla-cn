@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import { CalendarDays, ChevronRight } from "lucide-react";
 import { CircleAlert } from "lucide-react";
 import type { Metadata } from "next";
@@ -37,18 +38,21 @@ import {
   efficiencyBands,
   efficiencyScatter,
   pressureRows,
-  softwareTitle,
+  softwareUpdateLimit,
   updateDays,
 } from "@/lib/stats-figures";
 import { odometerRows } from "@/lib/trends";
 import { efficiencyDigits } from "@/lib/units";
 import { speedBands, speedEdges } from "@/lib/speed-bands";
 import { leakWarning } from "@/lib/tire-leak";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Stats" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Stats") };
+}
 
 const colors = {
   distance: "var(--chart-1)",
@@ -69,10 +73,12 @@ export default async function StatsPage({
   params,
   searchParams,
 }: PageProps<"/cars/[carId]/stats">) {
+  const t = await getT();
+
   const [car, query, f, preferences] = await Promise.all([
     requireCar(params),
     searchParams,
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
   ]);
   const now = new Date();
@@ -133,7 +139,7 @@ export default async function StatsPage({
   const scatter = efficiencyScatter(efficiency, f);
   const periodLabel =
     periods.find((candidate) => candidate.id === period)?.label ?? "";
-  const bucketLabel = { day: "day", week: "week", month: "month" }[unit];
+  const bucketLabel = t(unit);
   const xFormat = unit === "month" ? "month" : "day";
 
   return (
@@ -141,10 +147,12 @@ export default async function StatsPage({
       <div className="flex flex-wrap items-end justify-between gap-4 pt-6 md:pt-10">
         <div>
           <p className="text-sm text-muted-foreground">
-            {period === "all" ? "All records" : `Last ${periodLabel}`}
+            {period === "all"
+              ? t("All records")
+              : t("Last {0}", t(periodLabel))}
           </p>
           <h1 className="mt-1 text-[32px] leading-[1.2] font-medium md:text-[40px]">
-            Stats
+            {t("Stats")}
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -154,7 +162,7 @@ export default async function StatsPage({
             className="inline-flex h-9 items-center gap-2 rounded bg-card px-3 text-sm font-medium transition-tesla hover:bg-accent"
           >
             <CalendarDays aria-hidden className="size-4" />
-            Year in review
+            {t("Year in review")}
           </Link>
           <PeriodLinks base={carPath(car, "/stats")} active={period} />
         </div>
@@ -164,9 +172,11 @@ export default async function StatsPage({
 
       <div className="mt-12 grid grid-cols-1 gap-4">
         <Panel
-          title={`Distance (${f.units.distance})`}
+          title={t("Distance ({0})", f.units.distance)}
           action={
-            <span className="text-xs text-subtle">Per {bucketLabel}</span>
+            <span className="text-xs text-subtle">
+              {t("Per {0}", bucketLabel)}
+            </span>
           }
         >
           {drives.drives ? (
@@ -178,7 +188,7 @@ export default async function StatsPage({
               series={[
                 {
                   key: "distance",
-                  label: "Distance",
+                  label: t("Distance"),
                   color: colors.distance,
                   unit: f.units.distance,
                   digits: 1,
@@ -189,11 +199,11 @@ export default async function StatsPage({
               height={240}
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
-        <Panel title={`Odometer (${f.units.distance})`}>
+        <Panel title={t("Odometer ({0})", f.units.distance)}>
           {odometerSeries.length > 1 ? (
             <SeriesChart
               data={odometerSeries}
@@ -203,7 +213,7 @@ export default async function StatsPage({
               series={[
                 {
                   key: "odometer",
-                  label: "Odometer",
+                  label: t("Odometer"),
                   color: colors.odometer,
                   unit: f.units.distance,
                   kind: "area",
@@ -215,14 +225,16 @@ export default async function StatsPage({
               height={220}
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
         <Panel
-          title="Energy (kWh)"
+          title={t("Energy (kWh)")}
           action={
-            <span className="text-xs text-subtle">Per {bucketLabel}</span>
+            <span className="text-xs text-subtle">
+              {t("Per {0}", bucketLabel)}
+            </span>
           }
         >
           {drives.drives || charges.sessions ? (
@@ -234,7 +246,7 @@ export default async function StatsPage({
               series={[
                 {
                   key: "used",
-                  label: "Used",
+                  label: t("Used"),
                   color: colors.used,
                   unit: "kWh",
                   digits: 1,
@@ -242,7 +254,7 @@ export default async function StatsPage({
                 },
                 {
                   key: "charged",
-                  label: "Charged",
+                  label: t("Charged"),
                   color: colors.charged,
                   unit: "kWh",
                   digits: 1,
@@ -253,7 +265,7 @@ export default async function StatsPage({
               height={240}
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
@@ -261,15 +273,19 @@ export default async function StatsPage({
           <Panel
             title={
               preferences.currency === "none"
-                ? "Charging cost"
-                : `Charging cost (${preferences.currency})`
+                ? t("Charging cost")
+                : t("Charging cost ({0})", preferences.currency)
             }
             action={
               <span className="text-xs text-subtle">
                 {[
-                  `Per ${bucketLabel}`,
+                  t("Per {0}", bucketLabel),
                   charges.estimatedCosts
-                    ? `${charges.estimatedCosts} of ${charges.sessions} charges from your price`
+                    ? t(
+                        "{0} of {1} charges from your price",
+                        charges.estimatedCosts,
+                        charges.sessions,
+                      )
                     : null,
                 ]
                   .filter(Boolean)
@@ -285,7 +301,7 @@ export default async function StatsPage({
               series={[
                 {
                   key: "cost",
-                  label: "Cost",
+                  label: t("Cost"),
                   color: colors.cost,
                   digits: 2,
                   kind: "bar",
@@ -298,10 +314,10 @@ export default async function StatsPage({
         )}
 
         <Panel
-          title={`Temperature (${f.units.temperature})`}
+          title={t("Temperature ({0})", f.units.temperature)}
           action={
             <span className="text-xs text-subtle">
-              Average while driving, per {bucketLabel}
+              {t("Average while driving, per {0}", bucketLabel)}
             </span>
           }
         >
@@ -314,14 +330,14 @@ export default async function StatsPage({
               series={[
                 {
                   key: "outside",
-                  label: "Outside",
+                  label: t("Outside"),
                   color: colors.outside,
                   unit: f.units.temperature,
                   digits: 1,
                 },
                 {
                   key: "cabin",
-                  label: "Cabin",
+                  label: t("Cabin"),
                   color: colors.cabin,
                   unit: f.units.temperature,
                   digits: 1,
@@ -331,13 +347,13 @@ export default async function StatsPage({
               height={220}
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel
-            title={`Efficiency (${f.units.efficiency}) and temperature`}
+            title={t("Efficiency ({0}) and temperature", f.units.efficiency)}
             className="lg:col-span-2"
           >
             {scatter.length > 2 ? (
@@ -353,14 +369,16 @@ export default async function StatsPage({
                 color={colors.efficiency}
               />
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
           <Panel
-            title="By temperature"
+            title={t("By temperature")}
             action={
               bands.length ? (
-                <span className="text-xs text-subtle">Share of distance</span>
+                <span className="text-xs text-subtle">
+                  {t("Share of distance")}
+                </span>
               ) : undefined
             }
           >
@@ -370,7 +388,7 @@ export default async function StatsPage({
                   <li key={band.from}>
                     <div className="flex items-baseline justify-between gap-4 text-sm">
                       <span className="tabular">
-                        {band.from} to {band.to} {f.units.temperature}
+                        {band.from} {t("to")} {band.to} {f.units.temperature}
                       </span>
                       <span className="text-muted-foreground tabular">
                         {f.distance(band.distanceKm)} ·{" "}
@@ -391,15 +409,15 @@ export default async function StatsPage({
                 ))}
               </ul>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
           <Panel
-            title="By speed"
+            title={t("By speed")}
             action={
               speeds.length ? (
                 <span className="text-xs text-subtle">
-                  Share of driving time
+                  {t("Share of driving time")}
                 </span>
               ) : undefined
             }
@@ -412,7 +430,12 @@ export default async function StatsPage({
                       <span className="tabular">
                         {band.to === null
                           ? `${band.from}+ ${f.units.speed}`
-                          : `${band.from} to ${band.to} ${f.units.speed}`}
+                          : t(
+                              "{0} to {1} {2}",
+                              band.from,
+                              band.to,
+                              f.units.speed,
+                            )}
                       </span>
                       <span className="text-muted-foreground tabular">
                         {Math.round(band.share * 100)}% ·{" "}
@@ -433,17 +456,17 @@ export default async function StatsPage({
                 ))}
               </ul>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel
-            title="When the car drives"
+            title={t("When the car drives")}
             action={
               drives.drives ? (
-                <span className="text-xs text-subtle">Drive starts</span>
+                <span className="text-xs text-subtle">{t("Drive starts")}</span>
               ) : undefined
             }
           >
@@ -454,10 +477,10 @@ export default async function StatsPage({
                 hourLabel={(hour) => f.hour(hour)}
               />
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
-          <Panel title="Longest drives">
+          <Panel title={t("Longest drives")}>
             {longest.length ? (
               <ol className="-mx-2">
                 {longest.map((drive, index) => (
@@ -488,13 +511,13 @@ export default async function StatsPage({
                 ))}
               </ol>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Panel title={`Tire pressure (${f.units.pressure})`}>
+          <Panel title={t("Tire pressure ({0})", f.units.pressure)}>
             {pressureSeries.length > 1 ? (
               <SeriesChart
                 data={pressureSeries}
@@ -504,28 +527,28 @@ export default async function StatsPage({
                 series={[
                   {
                     key: "frontLeft",
-                    label: "Front left",
+                    label: t("Front left"),
                     color: colors.frontLeft,
                     unit: f.units.pressure,
                     digits: pressureTooltipDigits,
                   },
                   {
                     key: "frontRight",
-                    label: "Front right",
+                    label: t("Front right"),
                     color: colors.frontRight,
                     unit: f.units.pressure,
                     digits: pressureTooltipDigits,
                   },
                   {
                     key: "rearLeft",
-                    label: "Rear left",
+                    label: t("Rear left"),
                     color: colors.rearLeft,
                     unit: f.units.pressure,
                     digits: pressureTooltipDigits,
                   },
                   {
                     key: "rearRight",
-                    label: "Rear right",
+                    label: t("Rear right"),
                     color: colors.rearRight,
                     unit: f.units.pressure,
                     digits: pressureTooltipDigits,
@@ -534,7 +557,7 @@ export default async function StatsPage({
                 yDomain={niceDomain(pressureValues)}
               />
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
             {leaks.map((leak) => (
               <p
@@ -545,11 +568,11 @@ export default async function StatsPage({
                   aria-hidden
                   className="mt-0.5 size-4 shrink-0 text-warning"
                 />
-                {leakWarning(leak, (bar) => f.pressure(bar))}
+                {leakWarning(leak, (bar) => f.pressure(bar), t)}
               </p>
             ))}
           </Panel>
-          <Panel title={softwareTitle}>
+          <Panel title={t("Software, last {0} updates", softwareUpdateLimit)}>
             {updates.length ? (
               <ol className="relative space-y-5 before:absolute before:top-2 before:bottom-2 before:left-[3px] before:w-px before:bg-border">
                 {updateDays(updates, now).map(({ update, days }, index) => {
@@ -570,14 +593,21 @@ export default async function StatsPage({
                           {update.version}
                         </span>
                         <span className="text-xs text-subtle">
-                          {index === 0 ? "Current · " : ""}
-                          {days} {days === 1 ? "day" : "days"}
+                          {index === 0 ? t("Current · ") : ""}
+                          {days} {t(days === 1 ? "day" : "days")}
                         </span>
                       </p>
                       <p className="mt-0.5 text-sm text-muted-foreground tabular">
                         {f.day(update.startAt, now)}
                         {update.endAt
-                          ? ` · ${f.duration((update.endAt.getTime() - update.startAt.getTime()) / 60_000)} to install`
+                          ? t(
+                              " · {0} to install",
+                              f.duration(
+                                (update.endAt.getTime() -
+                                  update.startAt.getTime()) /
+                                  60_000,
+                              ),
+                            )
                           : ""}
                       </p>
                     </li>
@@ -585,7 +615,7 @@ export default async function StatsPage({
                 })}
               </ol>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
         </div>

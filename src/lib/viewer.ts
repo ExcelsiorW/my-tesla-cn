@@ -15,6 +15,7 @@ import {
 } from "./demo/preferences-cookie";
 import { currentSession } from "./auth/session";
 import {
+  defaultPreferences,
   parsePreferences,
   resolveTimeZone,
   teslamateDefaults,
@@ -71,11 +72,12 @@ async function cachedUserPreferences(viewer: string): Promise<unknown> {
 
 export const baseline = cache(async (): Promise<Preferences> => {
   await connection();
+  if (!isDemoMode() && !(await currentViewer())) return defaultPreferences;
   const settings = await cachedTeslamateSettings().catch(() => null);
   return teslamateDefaults(settings);
 });
 
-async function storedPreferences(): Promise<unknown> {
+export const storedPreferences = cache(async (): Promise<unknown> => {
   if (isDemoMode()) {
     const jar = await cookies();
     return readPreferencesCookie(jar.get(preferencesCookieName)?.value);
@@ -87,14 +89,14 @@ async function storedPreferences(): Promise<unknown> {
     if (stored !== null) return stored;
   }
   return null;
-}
+});
 
 export const getPreferences = cache(async (): Promise<Preferences> => {
   const stored = await storedPreferences();
   return parsePreferences(stored, await baseline());
 });
 
-const getTimeZone = cache(async (): Promise<string> => {
+export const getTimeZone = cache(async (): Promise<string> => {
   return resolveTimeZone(await getPreferences(), readTimeZone(process.env));
 });
 

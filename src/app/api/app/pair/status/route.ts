@@ -3,8 +3,12 @@ import type { PairStatus } from "@/lib/app/contract";
 import { appJson } from "@/lib/app/request";
 import { bearerToken } from "@/lib/auth/paths";
 import { authStore } from "@/lib/auth/session";
+import { isDemoMode } from "@/lib/demo/mode";
 
 export async function GET() {
+  if (isDemoMode()) {
+    return appJson({ error: "The demo needs no pairing." }, 404);
+  }
   const token = bearerToken((await headers()).get("authorization"));
   const found = authStore().deviceStatus(token, Date.now());
   if (!found) {

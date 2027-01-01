@@ -6,6 +6,7 @@ import {
   type DateStyle,
   type LocalParts,
 } from "./date-format";
+import { translations, type Language } from "./language";
 import type { Preferences } from "./preferences";
 import {
   efficiencyDigits,
@@ -27,9 +28,18 @@ const numberLocales: Record<Preferences["numberStyle"], string> = {
   "space-comma": "fr-FR",
 };
 
-export function durationText(minutes: number | null | undefined): string {
+export function durationText(
+  minutes: number | null | undefined,
+  language: Language = "en",
+): string {
   if (!isNumber(minutes) || minutes < 0) return missing;
   const rounded = Math.round(minutes);
+  if (language === "zh-CN") {
+    if (rounded < 60) return `${rounded} 分钟`;
+    if (rounded >= 6000) return `${Math.round(rounded / 60)} 小时`;
+    const rest = rounded % 60;
+    return `${Math.floor(rounded / 60)}小时${rest ? `${rest}分` : ""}`;
+  }
   if (rounded < 60) return `${rounded} min`;
   if (rounded >= 6000) return `${Math.round(rounded / 60)} h`;
   const hours = Math.floor(rounded / 60);
@@ -58,13 +68,20 @@ export type FormatSettings = Pick<
   | "numberStyle"
   | "currency"
   | "motion"
+  | "addressDetail"
 >;
 
 export type Formatter = ReturnType<typeof createFormatter>;
 
-export function createFormatter(settings: FormatSettings, timeZone: string) {
+export function createFormatter(
+  settings: FormatSettings,
+  timeZone: string,
+  language: Language = "en",
+) {
+  const t = translations(language);
   const units = unitLabels(settings);
   const style: DateStyle = {
+    language,
     timeZone,
     clock: settings.clock,
     dateOrder: settings.dateOrder,
@@ -104,21 +121,24 @@ export function createFormatter(settings: FormatSettings, timeZone: string) {
   function day(date: Date, now: Date): string {
     const parts = localParts(date, timeZone);
     const today = localParts(now, timeZone);
-    if (sameDay(parts, today)) return "Today";
+    if (sameDay(parts, today)) return t("Today");
     const yesterday = Date.UTC(today.year, today.month - 1, today.day - 1);
     if (sameDay(parts, localParts(new Date(yesterday), "UTC"))) {
-      return "Yesterday";
+      return t("Yesterday");
     }
     return dayText(parts, style);
   }
 
-  const duration = durationText;
+  const duration = (minutes: number | null | undefined) =>
+    durationText(minutes, language);
 
   function energy(kwh: number | null | undefined): string {
     return isNumber(kwh) ? withUnit(kwh, adaptive(kwh / 10), "kWh") : missing;
   }
 
   return {
+    language,
+    t,
     settings,
     timeZone,
     units,
@@ -202,8 +222,8 @@ export function createFormatter(settings: FormatSettings, timeZone: string) {
     span(minutes: number | null | undefined): string {
       if (!isNumber(minutes) || minutes < 0) return missing;
       const days = minutes / 1440;
-      if (days >= 10) return `${Math.round(days)} days`;
-      if (days >= 2) return `${number(days, 1)} days`;
+      if (days >= 10) return t("{0} days", Math.round(days));
+      if (days >= 2) return t("{0} days", number(days, 1));
       return duration(minutes);
     },
     clock(date: Date): string {
@@ -223,15 +243,15 @@ export function createFormatter(settings: FormatSettings, timeZone: string) {
       return dayText(localParts(date, timeZone), style, false);
     },
     relative(date: Date | null, now: Date): string {
-      if (!date) return "Never";
+      if (!date) return t("Never");
       const seconds = Math.round((now.getTime() - date.getTime()) / 1000);
-      if (seconds < 60) return "Just now";
+      if (seconds < 60) return t("Just now");
       const minutes = Math.floor(seconds / 60);
-      if (minutes < 60) return `${minutes} min ago`;
+      if (minutes < 60) return t("{0} min ago", minutes);
       const hours = Math.floor(minutes / 60);
-      if (hours < 24) return `${hours} h ago`;
+      if (hours < 24) return t("{0} h ago", hours);
       const days = Math.floor(hours / 24);
-      return days === 1 ? "Yesterday" : `${days} d ago`;
+      return days === 1 ? t("Yesterday") : t("{0} d ago", days);
     },
     groupByDay<T>(
       items: T[],

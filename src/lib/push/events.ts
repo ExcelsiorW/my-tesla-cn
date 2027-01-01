@@ -1,4 +1,5 @@
-import type { LiveView } from "../live/view";
+import type { LiveValues } from "../live/topics";
+import { liveView, type LiveStamps, type LiveView } from "../live/view";
 
 export const carEvents = [
   {
@@ -43,6 +44,32 @@ export type CarWatch = {
   unlockedSince: number | null;
   unlockedSent: boolean;
 };
+
+export type ConnectedWatch = CarWatch & { connection: AbortSignal };
+
+export function checkAlerts(
+  carId: number,
+  previous: ConnectedWatch | undefined,
+  feed: {
+    connection: AbortSignal | null;
+    values: LiveValues;
+    stamps: LiveStamps;
+  } | null,
+  now: number,
+): { watch: ConnectedWatch; alerts: CarAlert[] } | null {
+  const connection = feed?.connection;
+  if (!feed || !connection || connection.aborted) return null;
+  const current = previous?.connection === connection ? previous : null;
+  if (!current && !Object.keys(feed.values).length) return null;
+  const car = feed.values.display_name?.trim() || `Car ${carId}`;
+  const { watch, alerts } = watchStep(
+    car,
+    current,
+    liveView(feed.values, feed.stamps, now),
+    now,
+  );
+  return { watch: { ...watch, connection }, alerts };
+}
 
 export const settleMs = 5_000;
 export const unlockedAlertMs = 10 * 60_000;

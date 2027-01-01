@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { useActionState } from "react";
 import { signIn, type FormResult } from "@/lib/auth/actions";
 import { FormMessage, SubmitButton, TextField } from "./fields";
@@ -7,12 +9,14 @@ import { FormMessage, SubmitButton, TextField } from "./fields";
 const initial: FormResult = { error: null };
 
 export function LoginForm({ next }: { next: string }) {
+  const t = useT();
+
   const [state, action] = useActionState(signIn, initial);
   return (
     <form action={action} className="space-y-5">
       <input type="hidden" name="next" value={next} />
       <TextField
-        label="Email"
+        label={t("Email")}
         name="email"
         type="email"
         autoComplete="username"
@@ -21,14 +25,14 @@ export function LoginForm({ next }: { next: string }) {
         autoFocus
       />
       <TextField
-        label="Password"
+        label={t("Password")}
         name="password"
         type="password"
         autoComplete="current-password"
         required
       />
       <FormMessage error={state.error} />
-      <SubmitButton>Sign in</SubmitButton>
+      <SubmitButton>{t("Sign in")}</SubmitButton>
     </form>
   );
 }

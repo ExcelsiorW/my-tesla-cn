@@ -1,11 +1,15 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { Check, Copy } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const copiedMs = 2_000;
 
 export function CopyField({ label, value }: { label: string; value: string }) {
+  const t = useT();
+
   const [copied, setCopied] = useState(false);
   const code = useRef<HTMLElement>(null);
 
@@ -35,7 +39,7 @@ export function CopyField({ label, value }: { label: string; value: string }) {
       <button
         type="button"
         onClick={copy}
-        aria-label={copied ? "Copied" : `Copy the ${label}`}
+        aria-label={copied ? t("Copied") : t("Copy the {0}", label)}
         className="flex size-8 shrink-0 items-center justify-center rounded text-muted-foreground transition-tesla hover:bg-accent hover:text-foreground"
       >
         {copied ? (
@@ -45,7 +49,7 @@ export function CopyField({ label, value }: { label: string; value: string }) {
         )}
       </button>
       <span role="status" className="sr-only">
-        {copied ? "Copied" : ""}
+        {copied ? t("Copied") : ""}
       </span>
     </div>
   );

@@ -2,7 +2,11 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type postgres from "postgres";
 import { demoSchema } from "./demo/schema";
-import { drivenPointsQuery, type DrivenPointRow } from "./driven-roads-sql";
+import {
+  drivenPointsQuery,
+  tripPointsQuery,
+  type DrivenPointRow,
+} from "./driven-roads-sql";
 import { createSql } from "./sql-template";
 
 let db: PGlite;
@@ -129,5 +133,37 @@ describe("drivenPointsQuery", () => {
     expect(await points(3, 100)).toEqual([
       { driveId: 4, lng: -111.98765, lat: 33.12346 },
     ]);
+  });
+});
+
+describe("tripPointsQuery", () => {
+  test("keeps both ends, orders ties by position ID and excludes other cars", async () => {
+    const rows = await tripPointsQuery(sql, {
+      carId: 1,
+      driveIds: [1, 2, 3],
+      pointsPerDrive: 4,
+    });
+    expect(idsOf(rows)).toEqual([1, 4, 7, 10, 11, 13, 15, 17]);
+  });
+
+  test("keeps a single position and samples a dense drive within the report budget", async () => {
+    await db.exec(`
+      insert into positions (id, car_id, drive_id, date, latitude, longitude)
+      select 1000 + n, 9, case when n = 0 then 10 else 11 end, '2026-10-01 08:00', 33 + n / 1000.0, -111
+      from generate_series(299, 0, -1) n
+    `);
+    const points = (driveIds: number[]) =>
+      tripPointsQuery(sql, { carId: 9, driveIds, pointsPerDrive: 150 });
+    const ids = idsOf(await points([10, 11]));
+    expect(ids).toEqual([
+      0,
+      ...Array.from({ length: 150 }, (_, i) => i * 2 + 1),
+    ]);
+    const annual = idsOf(
+      await points(Array.from({ length: 1000 }, (_, i) => i + 1)),
+    );
+    expect(annual).toHaveLength(51);
+    expect(annual.slice(0, 2)).toEqual([0, 1]);
+    expect(annual.at(-1)).toBe(299);
   });
 });

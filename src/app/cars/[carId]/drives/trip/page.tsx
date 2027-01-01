@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import { BatteryCharging, Route } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -29,11 +30,14 @@ import {
 } from "@/lib/trip";
 import { tripsInRange } from "@/lib/trip-data";
 import { cn } from "@/lib/utils";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Report" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Report") };
+}
 
 function single(value: string | string[] | undefined): string | null {
   return typeof value === "string" ? value : null;
@@ -46,9 +50,11 @@ export default async function ReportPage({
   params,
   searchParams,
 }: PageProps<"/cars/[carId]/drives/trip">) {
+  const t = await getT();
+
   const [car, f, preferences, query] = await Promise.all([
     requireCar(params),
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
     searchParams,
   ]);
@@ -69,14 +75,18 @@ export default async function ReportPage({
     range === "invalid"
       ? { trips: [], drives: [], charges: [] }
       : await tripsInRange(car, range);
-  const ascending = [...drives].reverse();
-  const routes = await tripRoutes(
-    car.id,
-    ascending.map((drive) => drive.id),
-  );
+  const showMaps = preferences.maps === "show";
+  const ascending = showMaps ? [...drives].reverse() : [];
+  const routes = showMaps
+    ? await tripRoutes(
+        car.id,
+        ascending.map((drive) => drive.id),
+      )
+    : null;
   const totals = tripTotals(drives, charges);
   const items = tripItems(trips, charges);
-  const markers: TripMarker[] = charges.flatMap((charge) =>
+  const mapCharges = showMaps ? charges : [];
+  const markers: TripMarker[] = mapCharges.flatMap((charge) =>
     charge.latitude !== null && charge.longitude !== null
       ? [
           {
@@ -95,13 +105,15 @@ export default async function ReportPage({
   return (
     <PageTransition>
       <div className="pt-6 md:pt-10">
-        <BackLink href={`${base}/drives`} label="Drives" />
+        <BackLink href={`${base}/drives`} label={t("Drives")} />
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <h1 className="text-[40px] leading-[1.2] font-medium">Report</h1>
+            <h1 className="text-[40px] leading-[1.2] font-medium">
+              {t("Report")}
+            </h1>
             {shown && (
               <p className="mt-2 text-sm text-muted-foreground tabular">
-                {f.date(shown.start)} to{" "}
+                {f.date(shown.start)} {t("to")}{" "}
                 {f.date(new Date(shown.end.getTime() - 1))}
               </p>
             )}
@@ -110,11 +122,11 @@ export default async function ReportPage({
             <div className="flex gap-2">
               <DownloadLink
                 href={`/api/cars/${car.id}/drives.csv${rangeQuery}`}
-                label="Drives CSV"
+                label={t("Drives CSV")}
               />
               <DownloadLink
                 href={`/api/cars/${car.id}/charges.csv${rangeQuery}`}
-                label="Charges CSV"
+                label={t("Charges CSV")}
               />
             </div>
           )}
@@ -122,7 +134,7 @@ export default async function ReportPage({
       </div>
 
       <div className="mt-8 flex flex-wrap items-center gap-3">
-        <nav aria-label="Ranges" className="flex flex-wrap gap-1">
+        <nav aria-label={t("Ranges")} className="flex flex-wrap gap-1">
           {presets.map((preset) => {
             const active =
               shown?.from === preset.from && shown?.to === preset.to;
@@ -138,7 +150,7 @@ export default async function ReportPage({
                     : "text-muted-foreground hover:text-foreground",
                 )}
               >
-                {preset.label}
+                {t(preset.label)}
               </Link>
             );
           })}
@@ -148,7 +160,7 @@ export default async function ReportPage({
           className="flex flex-wrap items-center gap-2"
         >
           <label className="sr-only" htmlFor="trip-from">
-            From
+            {t("From")}
           </label>
           <input
             id="trip-from"
@@ -157,9 +169,9 @@ export default async function ReportPage({
             defaultValue={shown?.from}
             className={fieldClass}
           />
-          <span className="text-sm text-subtle">to</span>
+          <span className="text-sm text-subtle">{t("to")}</span>
           <label className="sr-only" htmlFor="trip-to">
-            To
+            {t("To")}
           </label>
           <input
             id="trip-to"
@@ -172,41 +184,45 @@ export default async function ReportPage({
             type="submit"
             className="h-10 rounded bg-primary px-4 text-sm font-medium text-primary-foreground transition-tesla hover:bg-primary/90"
           >
-            Show
+            {t("Show")}
           </button>
         </form>
       </div>
 
       {range === "invalid" ? (
         <p className="mt-10 text-sm text-subtle">
-          Choose a range of up to 366 days, with the start on or before the end.
+          {t(
+            "Choose a range of up to 366 days, with the start on or before the end.",
+          )}
         </p>
       ) : items.length === 0 ? (
         <p className="mt-10 text-sm text-subtle">
-          No drive and no charge in this range.
+          {t("No drive and no charge in this range.")}
         </p>
       ) : (
         <>
           <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
             <Metric
               size="lg"
-              label="Distance"
+              label={t("Distance")}
               value={f.number(f.distanceValue(totals.distanceKm) ?? 0, 0)}
               unit={f.units.distance}
             />
             <Metric
               size="lg"
-              label="Driving"
+              fitDuration
+              label={t("Driving")}
               value={f.duration(totals.drivingMin)}
             />
             <Metric
               size="lg"
-              label="Charging"
+              fitDuration
+              label={t("Charging")}
               value={f.duration(totals.chargingMin)}
             />
             <Metric
               size="lg"
-              label="Consumption"
+              label={t("Consumption")}
               value={
                 totals.consumptionWhPerKm === null
                   ? "—"
@@ -221,25 +237,30 @@ export default async function ReportPage({
               )}
             />
             <Metric
-              label="Energy used"
+              label={t("Energy used")}
               value={f.number(totals.energyUsedKwh, 1)}
               unit="kWh"
             />
             <Metric
-              label="Energy added"
+              label={t("Energy added")}
               value={f.number(totals.energyAddedKwh, 1)}
               unit="kWh"
             />
-            <Metric label="Charging cost" value={f.cost(totals.cost)} />
+            <Metric label={t("Charging cost")} value={f.cost(totals.cost)} />
             <Metric
-              label="Records"
-              value={`${trips.length} ${trips.length === 1 ? "trip" : "trips"}`}
-              detail={`${totals.drives} drives · ${totals.charges} ${totals.charges === 1 ? "charge" : "charges"}`}
+              label={t("Records")}
+              value={`${trips.length} ${t(trips.length === 1 ? "trip" : "trips")}`}
+              detail={t(
+                "{0} drives · {1} {2}",
+                totals.drives,
+                totals.charges,
+                t(totals.charges === 1 ? "charge" : "charges"),
+              )}
             />
           </dl>
 
           <div className="mt-10 h-[22rem] overflow-hidden rounded-xl bg-card md:h-[28rem]">
-            {preferences.maps === "show" ? (
+            {routes ? (
               <TripMap
                 routes={ascending.flatMap((drive) => {
                   const route = routes.get(drive.id);
@@ -291,6 +312,8 @@ function ItemRow({
   base: string;
   f: Formatter;
 }) {
+  const t = f.t;
+
   if (item.kind === "charge") {
     const { charge } = item;
     return (
@@ -308,10 +331,10 @@ function ItemRow({
   const summary = tripSummary(trip);
   const destination = tripDestination(trip);
   const details = [
-    destination.roundTrip ? "Round trip" : null,
+    destination.roundTrip ? t("Round trip") : null,
     f.distance(summary.distanceKm),
     f.duration(summary.totalMin),
-    stopsText(summary),
+    stopsText(summary, f.t),
   ].filter((text) => text !== null);
   return (
     <TripRow

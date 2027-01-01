@@ -13,6 +13,17 @@ type Environment = Record<string, string | undefined>;
 
 const privilegedUsers = new Set(["teslamate", "postgres"]);
 const postgresProtocols = new Set(["postgres:", "postgresql:"]);
+const reservedParameters = new Set([
+  "user",
+  "role",
+  "session_authorization",
+  "options",
+  "transaction_read_only",
+  "default_transaction_read_only",
+  "statement_timeout",
+  "jit",
+  "debug",
+]);
 
 export const defaultStatementTimeoutMs = 15_000;
 export const defaultPoolMax = 5;
@@ -30,11 +41,18 @@ export function readDatabaseConfig(environment: Environment): DatabaseConfig {
       "Use the postgres or postgresql scheme in DATABASE_URL.",
     );
   }
+  for (const key of parsed.searchParams.keys()) {
+    if (reservedParameters.has(key.toLowerCase())) {
+      throw new DatabaseConfigError(
+        "Remove user, role, debug and protected session options from the DATABASE_URL query.",
+      );
+    }
+  }
   const user = decodeURIComponent(parsed.username);
   if (!user) {
     throw new DatabaseConfigError("Put the database user in DATABASE_URL.");
   }
-  if (privilegedUsers.has(user)) {
+  if (privilegedUsers.has(user.toLowerCase())) {
     throw new DatabaseConfigError(
       `Use the read-only role in DATABASE_URL, not the privileged user "${user}".`,
     );
@@ -57,6 +75,7 @@ export function readDatabaseConfig(environment: Environment): DatabaseConfig {
 
 function parseUrl(url: string): URL {
   try {
+    if (decodeURIComponent(url).includes("\0")) throw new Error();
     return new URL(url);
   } catch {
     throw new DatabaseConfigError("Set DATABASE_URL to a valid URL.");
@@ -73,7 +92,7 @@ function readPositiveInteger(
     return fallback;
   }
   const number = Number(value);
-  if (!Number.isInteger(number) || number <= 0) {
+  if (!Number.isSafeInteger(number) || number <= 0) {
     throw new DatabaseConfigError(`Set ${name} to a positive whole number.`);
   }
   return number;

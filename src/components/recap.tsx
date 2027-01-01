@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import {
   ChevronLeft,
   ChevronRight,
@@ -33,11 +35,13 @@ function subscribeToMotion(change: () => void) {
 }
 
 function Summary({ page }: { page: RecapPage }) {
+  const t = useT();
+
   return (
     <div className="flex-1 overflow-y-auto overscroll-contain px-5 pt-6 pb-10">
       <h2 className="text-3xl font-medium tracking-tight">{page.collection}</h2>
       <p className="mt-2 mb-6 text-sm text-muted-foreground">
-        Select a badge to see its rule and your result.
+        {t("Select a badge to see its rule and your result.")}
       </p>
       <Collection badges={page.badges} />
       <div className="mt-10 grid grid-cols-2 gap-5">
@@ -50,7 +54,7 @@ function Summary({ page }: { page: RecapPage }) {
       </div>
       {page.months.length > 0 && (
         <section className="mt-10">
-          <h2 className="text-2xl font-medium">Month by month</h2>
+          <h2 className="text-2xl font-medium">{t("Month by month")}</h2>
           <ol className="mt-4 divide-y divide-border">
             {page.months.map((row) => (
               <li
@@ -63,7 +67,7 @@ function Summary({ page }: { page: RecapPage }) {
                   {row.drives}
                 </span>
                 <span className="text-right text-muted-foreground">
-                  {row.energy} added
+                  {row.energy} {t("added")}
                 </span>
               </li>
             ))}
@@ -76,6 +80,8 @@ function Summary({ page }: { page: RecapPage }) {
 }
 
 export function Recap({ page, home }: { page: RecapPage; home: string }) {
+  const t = useT();
+
   const dialog = useRef<HTMLDialogElement>(null);
   const slide = useRef<HTMLDivElement>(null);
   const gesture = useRef<{
@@ -124,7 +130,7 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
   }, [index]);
   return (
     <dialog
-      aria-label={`${page.year} recap`}
+      aria-label={t("{0} recap", page.year)}
       ref={dialog}
       className={styles.dialog}
       onCancel={(e) => {
@@ -180,7 +186,7 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
             <button
               type="button"
               className={styles.control}
-              aria-label="Back to story"
+              aria-label={t("Back to story")}
               onClick={() => act("return")}
             >
               <ChevronLeft />
@@ -197,7 +203,7 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
               {!reduced && (
                 <button
                   type="button"
-                  aria-label={paused ? "Play" : "Pause"}
+                  aria-label={paused ? t("Play") : t("Pause")}
                   className={styles.control}
                   onClick={() => act("toggle")}
                 >
@@ -212,7 +218,7 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
           )}
           <button
             className={styles.control}
-            aria-label="Close recap"
+            aria-label={t("Close recap")}
             onClick={exit}
           >
             <X size={22} />
@@ -220,7 +226,7 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
         </div>
         {closed || !chapter ? (
           <p className="m-auto p-6 text-center text-xl">
-            {closed ? "Your recap opens in December." : page.empty}
+            {closed ? t("Your recap opens in December.") : page.empty}
           </p>
         ) : summary ? (
           <Summary page={page} />
@@ -357,7 +363,7 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
                       <div>
                         <p className="font-medium">{badge.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          Earned {badge.earned}
+                          {t("Earned")} {badge.earned}
                         </p>
                       </div>
                     </div>
@@ -373,7 +379,7 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
               <button
                 type="button"
                 className={styles.control}
-                aria-label="Previous"
+                aria-label={t("Previous")}
                 disabled={index === 0}
                 onClick={() => act("previous")}
               >
@@ -388,19 +394,19 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
               {summary ? (
                 <>
                   <RotateCcw size={17} />
-                  Replay
+                  {t("Replay")}
                 </>
               ) : (
                 <>
                   <LayoutGrid size={16} />
-                  View summary
+                  {t("View summary")}
                 </>
               )}
             </button>
             {!summary && (
               <button
                 type="button"
-                aria-label={last ? "Replay" : "Next"}
+                aria-label={last ? t("Replay") : t("Next")}
                 className={styles.control}
                 onClick={() => act(last ? "replay" : "next")}
               >
@@ -414,6 +420,8 @@ export function Recap({ page, home }: { page: RecapPage; home: string }) {
   );
 }
 function Collection({ badges }: { badges: RecapBadge[] }) {
+  const t = useT();
+
   const [selected, setSelected] = useState<string | null>(null);
   const current = badges.find((b) => b.id === selected);
   return (
@@ -450,7 +458,7 @@ function Collection({ badges }: { badges: RecapBadge[] }) {
                 {b.name}
               </span>
               <span className="mt-1 text-xs text-muted-foreground">
-                {b.earned ?? "Not earned"}
+                {b.earned ?? t("Not earned")}
               </span>
             </button>
             {show && (

@@ -248,8 +248,8 @@ describe("frequentRoutesQuery", () => {
   test("groups the drives of one car by start and end place, most driven first", async () => {
     const rows = await routes(1);
     expect(rows.map((row) => [row.key, row.drives])).toEqual([
-      ["g1>c7447:-20820", 4],
-      ["c7447:-20820>g1", 3],
+      ["route-1", 4],
+      ["route-7", 3],
     ]);
   });
 

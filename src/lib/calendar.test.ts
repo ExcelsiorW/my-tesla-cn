@@ -72,6 +72,11 @@ describe("foldLine", () => {
 });
 
 describe("calendarFeed", () => {
+  test("keeps every style of line break inside a single text property", () => {
+    const feed = calendarFeed("One\rTwo\r\nThree\nFour", [], now);
+    expect(feed).toContain("X-WR-CALNAME:One\\nTwo\\nThree\\nFour\r\n");
+  });
+
   test("writes one event for each drive and charge, escaped, with CRLF", () => {
     const feed = calendarFeed(
       "Juniper, drives",

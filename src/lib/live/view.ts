@@ -85,6 +85,48 @@ const tireTopics: [keyof LiveTires, string, string][] = [
   ["rearRight", "rr", "rear right"],
 ];
 
+export const liveViewTopics: ReadonlySet<string> = new Set([
+  "state",
+  "since",
+  "healthy",
+  "locked",
+  "sentry_mode",
+  "is_user_present",
+  "doors_open",
+  "windows_open",
+  "sun_roof_installed",
+  "sun_roof_percent_open",
+  ...openingTopics.map(([topic]) => topic),
+  "plugged_in",
+  "charging_state",
+  "charge_limit_soc",
+  "charger_power",
+  "time_to_full_charge",
+  "charge_port_door_open",
+  "charge_current_request",
+  "charge_current_request_max",
+  "scheduled_charging_start_time",
+  "shift_state",
+  "speed",
+  "power",
+  "active_route",
+  "is_climate_on",
+  "is_preconditioning",
+  "climate_keeper_mode",
+  "inside_temp",
+  "version",
+  "update_available",
+  "update_version",
+  "software_update",
+  "download_perc",
+  "install_perc",
+  ...tireTopics.flatMap(([, suffix]) => [
+    `tpms_pressure_${suffix}`,
+    `tpms_soft_warning_${suffix}`,
+  ]),
+  "service_mode",
+]);
+
 function flag(value: string | undefined): boolean | null {
   if (value === "true") return true;
   if (value === "false") return false;
@@ -144,19 +186,31 @@ function openParts(values: LiveValues): string[] {
   return parts;
 }
 
-function route(values: LiveValues): LiveRoute | null {
-  const source = record(values.active_route);
+function routeFields(payload: string | undefined) {
+  const source = record(payload);
   if (!source || source.error) return null;
   const destination =
     typeof source.destination === "string" ? source.destination.trim() : "";
   if (!destination) return null;
-  const miles = field(source, "miles_to_arrival");
   return {
     destination,
+    miles_to_arrival: field(source, "miles_to_arrival"),
+    minutes_to_arrival: field(source, "minutes_to_arrival"),
+    energy_at_arrival: field(source, "energy_at_arrival"),
+    traffic_minutes_delay: field(source, "traffic_minutes_delay"),
+  };
+}
+
+function route(values: LiveValues): LiveRoute | null {
+  const source = routeFields(values.active_route);
+  if (!source) return null;
+  const miles = source.miles_to_arrival;
+  return {
+    destination: source.destination,
     distanceKm: miles === null ? null : miles * kmPerMile,
-    minutesToArrival: field(source, "minutes_to_arrival"),
-    batteryAtArrival: field(source, "energy_at_arrival"),
-    trafficDelayMin: field(source, "traffic_minutes_delay"),
+    minutesToArrival: source.minutes_to_arrival,
+    batteryAtArrival: source.energy_at_arrival,
+    trafficDelayMin: source.traffic_minutes_delay,
   };
 }
 
@@ -169,12 +223,18 @@ function tires(values: LiveValues): LiveTires | null {
   return Object.fromEntries(entries) as LiveTires;
 }
 
-function updateVersion(values: LiveValues): string | null {
-  const direct = text(values.update_version);
-  if (direct) return direct;
-  const update = record(values.software_update);
-  const latest = update?.latest_version;
+function latestVersion(payload: string | undefined): string | null {
+  const latest = record(payload)?.latest_version;
   return typeof latest === "string" && latest.trim() ? latest.trim() : null;
+}
+
+export function livePayload(key: string, payload: string): string {
+  if (!payload) return payload;
+  if (key === "active_route") return JSON.stringify(routeFields(payload) ?? {});
+  if (key === "software_update") {
+    return JSON.stringify({ latest_version: latestVersion(payload) });
+  }
+  return payload;
 }
 
 function fullAt(
@@ -238,7 +298,8 @@ export function liveView(
     software: {
       version: text(values.version),
       updateAvailable: flag(values.update_available),
-      updateVersion: updateVersion(values),
+      updateVersion:
+        text(values.update_version) ?? latestVersion(values.software_update),
       downloadPercent: amount(values.download_perc),
       installPercent: amount(values.install_perc),
     },

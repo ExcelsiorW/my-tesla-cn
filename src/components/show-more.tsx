@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
@@ -12,6 +14,8 @@ export function ShowMore({
   more: ReactNode;
   children: ReactNode;
 }) {
+  const t = useT();
+
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -26,12 +30,12 @@ export function ShowMore({
         {open ? (
           <>
             <ChevronUp aria-hidden className="size-4" />
-            Show fewer
+            {t("Show fewer")}
           </>
         ) : (
           <>
             <ChevronDown aria-hidden className="size-4" />
-            Show {count} more
+            {t("Show {0} more", count)}
           </>
         )}
       </button>

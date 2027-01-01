@@ -5,8 +5,10 @@ import { notFound, redirect } from "next/navigation";
 import { refresh } from "next/cache";
 import { encode } from "uqr";
 import { pairingLink, qrPath, requestOrigin } from "../app/pairing";
+import { isDemoMode } from "../demo/mode";
 import { findCar } from "../queries";
 import { SiteUrlError, siteUrl } from "../site";
+import { calendarAccess } from "./calendar-access";
 import { waitText } from "./limits";
 import {
   hashPassword,
@@ -15,10 +17,9 @@ import {
   verifyNobody,
   verifyPassword,
 } from "./password";
-import { safeNext } from "./paths";
+import { accountEmail, safeNext } from "./paths";
 import {
   authStore,
-  calendarPlatform,
   clearSessionCookie,
   clientAddress,
   currentSession,
@@ -26,15 +27,12 @@ import {
   limits,
   setSessionCookie,
 } from "./session";
-import { calendarScope } from "../calendar";
 
 export type FormResult = {
   error: string | null;
   done?: string;
   values?: Record<string, string>;
 };
-
-const emailPattern = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
 
 function text(form: FormData, name: string): string {
   const value = form.get(name);
@@ -121,7 +119,10 @@ export async function signIn(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
-  const email = text(form, "email").trim().toLowerCase();
+  if (isDemoMode()) notFound();
+  const wrong = "The email or the password is wrong.";
+  const email = accountEmail(text(form, "email"));
+  if (!email) return { error: wrong };
   const password = text(form, "password");
   const values = { email };
   const attempt = { account: `login:${email}`, address: await address() };
@@ -137,22 +138,21 @@ export async function signIn(
     if (error instanceof PasswordBusyError) return { ...busy, values };
     throw error;
   }
-  if (!found || !valid) {
+  const started =
+    found && valid
+      ? authStore().startWebSession(
+          found.user.id,
+          found.passwordHash,
+          attempt.address,
+          Date.now(),
+        )
+      : null;
+  if (!started) {
     failed(attempt);
-    return { error: "The email or the password is wrong.", values };
+    return { error: wrong, values };
   }
   succeeded(attempt);
-  authStore().prune(Date.now());
-  const { token } = authStore().createSession(
-    {
-      userId: found.user.id,
-      kind: "web",
-      status: "active",
-      ip: attempt.address,
-    },
-    Date.now(),
-  );
-  await setSessionCookie(token);
+  await setSessionCookie(started.token);
   redirect(safeNext(text(form, "next")));
 }
 
@@ -160,7 +160,7 @@ export async function setUp(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
-  if (authStore().userCount() > 0) notFound();
+  if (isDemoMode() || authStore().userCount() > 0) notFound();
   const from = await address();
   if (from && limits.address().blocked(from, Date.now())) {
     return { error: tooManyToday };
@@ -173,10 +173,10 @@ export async function setUp(
     };
   }
   const name = text(form, "name").trim();
-  const email = text(form, "email").trim().toLowerCase();
-  const values = { name, email };
+  const email = accountEmail(text(form, "email"));
+  const values = { name, email: email ?? "" };
   if (!name || name.length > 80) return { error: "Type your name.", values };
-  if (!emailPattern.test(email)) {
+  if (!email) {
     return { error: "Type a valid email.", values };
   }
   const password = await newPasswordHash(form);
@@ -186,7 +186,7 @@ export async function setUp(
     Date.now(),
   );
   if (!user) return { error: "An admin account exists already. Sign in." };
-  console.info(`My Tesla: the admin account for ${email} is ready.`);
+  console.info(`My Tesla: admin account ${user.id} is ready.`);
   const { token } = authStore().createSession(
     { userId: user.id, kind: "web", status: "active", ip: from },
     Date.now(),
@@ -211,6 +211,7 @@ export async function joinWithInvite(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
+  if (isDemoMode()) notFound();
   const from = await address();
   if (from && limits.address().blocked(from, Date.now())) {
     return { error: tooManyToday };
@@ -231,7 +232,7 @@ export async function joinWithInvite(
     Date.now(),
   );
   if (!user) return { error: deadInvite, values };
-  console.info(`My Tesla: ${user.email} joined with an invite.`);
+  console.info(`My Tesla: account ${user.id} joined with an invite.`);
   const { token: session } = authStore().createSession(
     { userId: user.id, kind: "web", status: "active", ip: from },
     Date.now(),
@@ -244,6 +245,7 @@ export async function resetPassword(
   _previous: FormResult,
   form: FormData,
 ): Promise<FormResult> {
+  if (isDemoMode()) notFound();
   const from = await address();
   if (from && limits.address().blocked(from, Date.now())) {
     return { error: tooManyToday };
@@ -257,7 +259,7 @@ export async function resetPassword(
   if ("error" in password) return { error: password.error };
   const user = authStore().resetPassword(token, password.hash, Date.now());
   if (!user) return { error: deadReset };
-  console.info(`My Tesla: the password of ${user.email} is reset.`);
+  console.info(`My Tesla: password reset for account ${user.id}.`);
   succeeded({ account: `login:${user.email.toLowerCase()}`, address: from });
   return {
     error: null,
@@ -270,9 +272,9 @@ export async function createInvite(
   form: FormData,
 ): Promise<FormResult> {
   const { user } = await requireAdmin();
-  const email = text(form, "email").trim().toLowerCase();
-  const values = { email };
-  if (!emailPattern.test(email)) {
+  const email = accountEmail(text(form, "email"));
+  const values = { email: email ?? "" };
+  if (!email) {
     return { error: "Type a valid email.", values };
   }
   const origin = await linkOrigin();
@@ -303,7 +305,7 @@ export async function removeMember(userId: string): Promise<void> {
   if (typeof userId !== "string" || userId === user.id) return;
   const target = authStore().userById(userId);
   if (target && authStore().removeUser(userId) === "removed") {
-    console.info(`My Tesla: ${user.email} removed ${target.email}.`);
+    console.info(`My Tesla: admin ${user.id} removed account ${target.id}.`);
   }
   refresh();
 }
@@ -333,7 +335,7 @@ export async function changePassword(
     if (error instanceof PasswordBusyError) return busy;
     throw error;
   }
-  if (!valid) {
+  if (!stored || !valid) {
     failed(attempt);
     return { error: "The current password is wrong." };
   }
@@ -350,9 +352,12 @@ export async function changePassword(
     if (error instanceof PasswordBusyError) return busy;
     throw error;
   }
+  if (
+    !authStore().changePassword(user.id, session.id, stored, hash, Date.now())
+  ) {
+    return { error: "The current password is wrong." };
+  }
   succeeded(attempt);
-  authStore().setPassword(user.id, hash, Date.now());
-  authStore().deleteOtherSessions(user.id, session.id);
   refresh();
   return {
     error: null,
@@ -405,29 +410,24 @@ export async function createCalendarLink(
   carId: unknown,
   show: unknown,
 ): Promise<CalendarLink> {
-  const { user } = await requireWeb();
-  const car =
-    typeof carId === "number" && Number.isInteger(carId)
-      ? await findCar(carId)
-      : null;
+  const { session } = await requireWeb();
+  const access = calendarAccess(carId, show);
+  if (!access) notFound();
+  const car = await findCar(access.carId);
   if (!car) return { ok: false, message: "The server does not know this car." };
   const origin = await linkOrigin();
   if (!origin) {
     return { ok: false, message: "Set SITE_URL to the public address." };
   }
-  const { token } = authStore().createSession(
-    {
-      userId: user.id,
-      kind: "device",
-      status: "active",
-      device: { name: car.name, platform: calendarPlatform, ip: null },
-      ip: null,
-    },
+  const link = authStore().createCalendarSession(
+    session,
+    car.name,
+    access,
     Date.now(),
   );
-  const scope = calendarScope(show);
-  const url = `${origin}/api/cars/${car.id}/calendar.ics?token=${token}${
-    scope === "all" ? "" : `&show=${scope}`
+  if (!link) redirect("/login");
+  const url = `${origin}/api/cars/${car.id}/calendar.ics?token=${link.token}${
+    access.scope === "all" ? "" : `&show=${access.scope}`
   }`;
   return { ok: true, url, subscribe: url.replace(/^https?:/, "webcal:") };
 }

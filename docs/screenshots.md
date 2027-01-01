@@ -1,10 +1,30 @@
 # My Tesla screenshots
 
-[Web dashboard](#web-dashboard) · [Mobile app](#mobile-app) · [Mobile browser](#mobile-browser) · [December recap](#december-recap)
+[双语看板 · Bilingual dashboard](#bilingual-dashboard) · [Web dashboard](#web-dashboard) · [Mobile app](#mobile-app) · [Mobile browser](#mobile-browser) · [December recap](#december-recap)
 
-These screens show Juniper, the demo Model Y. The [demo](demo-site.md#run-it-locally) uses synthetic records around Phoenix, Arizona. Select an image to open it at full size.
+[中文首页](../README.md) · [English README](../README.en.md) · [切换语言](../README.zh-CN.md#切换语言)
+
+## Bilingual dashboard
+
+本仓库的截图使用灰色 Model 3 渲染图和示例车名 Slate。行程、里程和充电记录均为模拟数据。点击图片名称可查看原图。
+
+These captures use a grey Model 3 with a sample name, Slate, and simulated records. The phone views show the web dashboard. The [standard demo](demo-site.md#run-it-locally) still opens Juniper, a Model Y.
+
+| 页面 · View | 简体中文 | English |
+|---|---|---|
+| 车辆概览 · Overview | [浅色](images/screenshots/overview-zh-CN-light.png) · [深色](images/screenshots/overview-zh-CN-dark.png) | [Light](images/screenshots/overview-en-light.png) · [Dark](images/screenshots/overview-en-dark.png) |
+| 手机网页 · Mobile browser | [浅色](images/screenshots/mobile-zh-CN-light.png) · [深色](images/screenshots/mobile-zh-CN-dark.png) | [Light](images/screenshots/mobile-en-light.png) · [Dark](images/screenshots/mobile-en-dark.png) |
+| 电池健康度 · Battery health | [浅色](images/screenshots/battery-zh-CN-light.png) · [深色](images/screenshots/battery-zh-CN-dark.png) | [Light](images/screenshots/battery-en-light.png) · [Dark](images/screenshots/battery-en-dark.png) |
+| 充电分析 · Charging insights | [浅色](images/screenshots/charging-zh-CN-light.png) · [深色](images/screenshots/charging-zh-CN-dark.png) | [Light](images/screenshots/charging-en-light.png) · [Dark](images/screenshots/charging-en-dark.png) |
+
+<p align="center">
+  <a href="images/screenshots/battery-zh-CN-dark.png"><img src="images/screenshots/battery-zh-CN-dark.png" width="49%" alt="电池健康度、当前容量和历史容量曲线"></a>
+  <a href="images/screenshots/charging-zh-CN-dark.png"><img src="images/screenshots/charging-zh-CN-dark.png" width="49%" alt="交流和直流充电统计及快充功率曲线"></a>
+</p>
 
 ## Web dashboard
+
+The rest of this gallery preserves screenshots from the [upstream project](https://github.com/woosal1337/my-tesla). Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) · Basemaps © [CARTO](https://carto.com/attributions)
 
 [Web 2.5.0](https://github.com/woosal1337/my-tesla/releases/tag/v2.5.0) runs on your server. The Overview shows the current charge and the time left. The [activity island](live-status.md#activity-island) keeps that estimate in view as you change pages.
 
@@ -234,4 +254,4 @@ These captures show the web dashboard at 390 pixels wide. The browser gives **Ba
   <a href="images/screenshots/phone-charging.png"><img src="images/screenshots/phone-charging.png" width="40%" alt="Charging history in the mobile browser with links to Insights and CSV"></a>
 </p>
 
-[Back to My Tesla](../README.md) · [Install the server](installation.md) · [Pair a phone](mobile.md#sign-in-to-a-real-server)
+[Back to My Tesla](../README.en.md) · [Install the server](installation.md) · [Pair a phone](mobile.md#sign-in-to-a-real-server)

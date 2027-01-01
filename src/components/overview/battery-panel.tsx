@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { PlugZap } from "lucide-react";
 import { AnimatedNumber } from "@/components/animated-number";
 import { Assessed } from "@/components/assessed";
@@ -40,6 +42,8 @@ export function BatteryPanel({
   renderedAt,
   levelAssessment = null,
 }: BatteryPanelProps) {
+  const t = useT();
+
   const width = Math.min(100, Math.max(0, level ?? 0));
   const levelNumber = (
     <AnimatedNumber
@@ -76,7 +80,7 @@ export function BatteryPanel({
       </div>
       <div
         role="meter"
-        aria-label="Battery level"
+        aria-label={t("Battery level")}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={level ?? undefined}

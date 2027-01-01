@@ -17,7 +17,7 @@ An absent required check fails the runner. A skipped check is not a pass.
 | Unused code | `bun run check:unused` (knip 6.39.0) |
 | Tests | `bun test`, which also runs the pure tests in `mobile/` |
 
-The build is a product check. CI runs `bun run build` after the gates.
+The build is a product check. CI runs `bun run build` after the gates. Markdown is outside the format gate. Check prose, links, anchors and images in both READMEs and run the documented commands separately.
 
 The root ESLint, TypeScript, and knip configurations leave out `mobile/`, which has its own. The format and source comment gates cover `mobile/`. Read [Mobile app](mobile.md#checks).
 
@@ -56,7 +56,7 @@ Exceptions:
 5. `AGENTS.md` keeps the Next.js agent block with its HTML markers. `next dev` writes that block.
 6. `src/app/icon.svg` is an asset. It holds a CSS media query for the dark theme and no comment.
 7. `src/components/ui/` holds files from the shadcn CLI. The source gate checks them. The unused-code gate skips only their unused exports, through `ignoreIssues` in `knip.json`.
-8. `src/components/ui/map.tsx` is the mapcn registry file, 2,696 lines of third-party code with its own comments. The source gate skips this one file so that `shadcn add @mapcn/map --overwrite` stays a clean update. The only local change is the MapLibre worker URL. It points at `/maplibre/<version>/maplibre-gl-worker.mjs`, which the app serves from `node_modules`, not at unpkg. ESLint also skips it, because the React Compiler rules flag 13 ref reads in the upstream code.
+8. `src/components/ui/map.tsx` is the mapcn registry file with its own third-party comments. The source gate skips this one file so that `shadcn add @mapcn/map --overwrite` stays a clean update. After a registry update, retain the optional zoom button labels and the local MapLibre worker URL. The app serves `/maplibre/<version>/maplibre-gl-worker.mjs` from `node_modules`. ESLint also skips it, because the React Compiler rules flag 13 ref reads in the upstream code.
 9. `src/lib/app/contract.ts` holds the types of the app API. The mobile app imports them through the `@contract` path, so the unused-code gate skips only its unused exported types, through `ignoreIssues` in `knip.json`.
 
 ## Product validation
@@ -65,7 +65,7 @@ Checked on 2026-09-30 through an SSH tunnel to a TeslaMate database:
 
 1. `GET /api/health` returned 200 with `{"status":"ok","database":"ok"}` as `teslamate_ro`.
 2. The session showed `default_transaction_read_only = on` and `statement_timeout = 15s`. A `CREATE TABLE` failed with "cannot execute CREATE TABLE in a read-only transaction".
-3. With the `teslamate` user, the route returned 503 and the refusal message.
+3. With the `teslamate` user, the route returned 503 and the refusal message. The current route keeps the configuration hint in the server log and returns a generic 503.
 4. `bun run build` passed. `/` is static, and `/api/health` is dynamic.
 
 Record a real failure case for the source policy and an installed hook before accepting the foundation.
@@ -85,13 +85,13 @@ The layout check opens every page of the demo in WebKit, the Safari engine, and 
 2. Start the demo:
 
    ```bash
-   DEMO_MODE=1 bun run dev
+   DEMO_MODE=1 bun run dev --hostname 127.0.0.1
    ```
 
 3. Run the check in a second terminal:
 
    ```bash
-   bun run check:layout
+   BASE_URL=http://127.0.0.1:3000 bun run check:layout
    ```
 
 Set `BASE_URL` for another address. Add `webkit` or `chromium` to check one engine. On a busy machine, check one engine at a time, because the system can stop a browser when memory runs low. The check then stops after 90 s without progress. The check needs about 12 minutes, so it is not part of CI. Run it after a change to a page layout, a font size, or a value format.
@@ -100,9 +100,9 @@ Set `BASE_URL` for another address. Add `webkit` or `chromium` to check one engi
 
 `.github/workflows/checks.yml` installs Node.js 24 and Bun 1.4.3, runs `bun install --frozen-lockfile` at the root and in `mobile/`, runs the gates, and runs `bun run build`. It needs only `contents: read`. The actions use full commit hashes.
 
-`.github/workflows/image.yml` builds the container image for `linux/amd64` and `linux/arm64` on each `v*` tag, and pushes it to GitHub Container Registry. A manual run on a branch pushes the tags `sha-<commit>` and `<branch>-test`, and it does not move `latest`. It needs `packages: write`. Its Docker actions also use full commit hashes: setup-qemu-action 4.4.0, setup-buildx-action 4.4.1, login-action 4.6.0, metadata-action 6.2.0, and build-push-action 7.4.0.
+`.github/workflows/image.yml` builds the container image for `linux/amd64` and `linux/arm64` on each `v*` tag. It passes the event commit as `SOURCE_REVISION` and pushes the image to GitHub Container Registry. A manual run on a branch pushes the tags `sha-<commit>` and `<branch>-test`, and it does not move `latest`. It needs `packages: write`. Its Docker actions also use full commit hashes: setup-qemu-action 4.4.0, setup-buildx-action 4.4.1, login-action 4.6.0, metadata-action 6.2.0, and build-push-action 7.4.0.
 
-The [Cloudflare workflow](../.github/workflows/deploy-cloudflare.yml) builds the static landing page on a push to `main`. After you change the screenshots, check both the [static page and the demo server](demo-site.md).
+The [Cloudflare workflow](../.github/workflows/deploy-cloudflare.yml) builds and deploys the static landing page only when run manually with `CLOUDFLARE_SITE_URL` configured. After you change the screenshots, check both the [static page and the demo server](demo-site.md).
 
 Give CI only its required permissions.
 Pin third-party actions to full commit hashes and record their selected releases in the stack research.

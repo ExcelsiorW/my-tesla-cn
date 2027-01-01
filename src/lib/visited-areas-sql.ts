@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { sinceOf, untilOf } from "./time-bounds";
 
 export type VisitedAreaRow = {
   country: string | null;
@@ -6,6 +7,22 @@ export type VisitedAreaRow = {
   city: string | null;
   places: number;
 };
+
+export function visitedPlaceCountQuery(
+  sql: postgres.Sql,
+  options: { carId: number; from: Date | null },
+) {
+  return sql<{ places: number }[]>`
+    select (
+      count(distinct end_geofence_id)
+      + count(distinct end_address_id) filter (where end_geofence_id is null)
+    )::int as places
+    from drives
+    where car_id = ${options.carId}
+      and end_date >= (${sinceOf(options.from)}::timestamptz at time zone 'UTC')
+      and end_date < (${untilOf(null)}::timestamptz at time zone 'UTC')
+  `;
+}
 
 export function visitedAreasQuery(
   sql: postgres.Sql,

@@ -1,6 +1,5 @@
-import { batteryCapacity } from "../insights";
 import type { Formatter } from "../format";
-import { recapFigures, type Award } from "../recap-figures";
+import { recapCapacity, recapFigures, type Award } from "../recap-figures";
 import type { RecapInput } from "../recap-sql";
 import { monthName } from "../year-review";
 import type {
@@ -15,82 +14,106 @@ import { spokenLabel } from "./spoken";
 type Figures = ReturnType<typeof recapFigures>;
 
 function collection(x: Figures, f: Formatter, range: string) {
+  const t = f.t;
+
   const distance = (km: number) =>
     f.units.distance === "km"
       ? f.distance(km)
       : f.number(f.distanceValue(km) ?? 0, 2) + " mi";
   const rules: [Award, string, string, (n: number) => string][] = [
-    ["road", "Open Road", `Travel ${distance(1000)} in total.`, f.distance],
-    ["summit", "Long Haul", `Cover ${distance(200)} in one drive.`, f.distance],
-    ["days", "Regular", "Drive on 30 different days.", f.number],
+    [
+      "road",
+      t("Open Road"),
+      t("Travel {0} in total.", distance(1000)),
+      f.distance,
+    ],
+    [
+      "summit",
+      t("Long Haul"),
+      t("Cover {0} in one drive.", distance(200)),
+      f.distance,
+    ],
+    ["days", t("Regular"), t("Drive on 30 different days."), f.number],
     [
       "loop",
-      "Familiar Roads",
-      `Complete the same route 20 times in one direction. Each drive must cover at least ${distance(1)}.`,
+      t("Familiar Roads"),
+      t(
+        "Complete the same route 20 times in one direction. Each drive must cover at least {0}.",
+        distance(1),
+      ),
       f.number,
     ],
-    ["weekend", "Weekender", "Drive on eight Saturdays or Sundays.", f.number],
+    [
+      "weekend",
+      t("Weekender"),
+      t("Drive on eight Saturdays or Sundays."),
+      f.number,
+    ],
     [
       "dawn",
-      "Early Bird",
-      `Start five drives from ${f.hour(5)} to before ${f.hour(9)}.`,
+      t("Early Bird"),
+      t("Start five drives from {0} to before {1}.", f.hour(5), f.hour(9)),
       f.number,
     ],
     [
       "owl",
-      "Night Owl",
-      `Start a Tesla fast charge from ${f.hour(23)} to before ${f.hour(7)}.`,
+      t("Night Owl"),
+      t(
+        "Start a Tesla fast charge from {0} to before {1}.",
+        f.hour(23),
+        f.hour(7),
+      ),
       f.number,
     ],
     [
       "compass",
-      "Explorer",
-      "Finish drives at five known destinations.",
+      t("Explorer"),
+      t("Finish drives at five known destinations."),
       f.number,
     ],
     [
       "city",
-      "City Lights",
-      "Finish drives in four different cities.",
+      t("City Lights"),
+      t("Finish drives in four different cities."),
       f.number,
     ],
     [
       "climb",
-      "High Country",
-      `Climb ${f.elevation(5000)} in total.`,
+      t("High Country"),
+      t("Climb {0} in total.", f.elevation(5000)),
       f.elevation,
     ],
     [
       "regen",
-      "Second Wind",
-      "Recover 1 kWh through regenerative braking.",
+      t("Second Wind"),
+      t("Recover 1 kWh through regenerative braking."),
       f.energyFine,
     ],
     [
       "charger",
-      "Charge Stop",
-      "Complete a fast charge with a confirmed Tesla charger.",
+      t("Charge Stop"),
+      t("Complete a fast charge with a confirmed Tesla charger."),
       f.number,
     ],
-    ["pulse", "Power Bank", "Add 100 kWh to the battery.", f.energyFine],
-    ["plug", "Plugged In", "Complete ten AC charges.", f.number],
+    ["pulse", t("Power Bank"), t("Add 100 kWh to the battery."), f.energyFine],
+    ["plug", t("Plugged In"), t("Complete ten AC charges."), f.number],
     [
       "network",
-      "On the Grid",
-      "Visit three distinct Tesla fast charging sites.",
+      t("On the Grid"),
+      t("Visit three distinct Tesla fast charging sites."),
       f.number,
     ],
     [
       "range",
-      "Range Finder",
-      `Add ${distance(1000)} of ${range} range across charges.`,
+      t("Range Finder"),
+      t("Add {0} of {1} range across charges.", distance(1000), t(range)),
       f.distance,
     ],
-    ["update", "New Code", "Complete two software updates.", f.number],
+    ["update", t("New Code"), t("Complete two software updates."), f.number],
     [
       "year",
-      "Full Circle",
-      "Record a drive in each of the twelve months.",
+      t("Full Circle"),
+      t("Record a drive in each of the twelve months."),
       f.number,
     ],
   ];
@@ -105,12 +128,15 @@ function collection(x: Figures, f: Formatter, range: string) {
         rule,
         earned,
         value,
-        label: spokenLabel([
-          name,
-          earned ? `Earned ${earned}` : "Not earned",
-          value,
-          rule,
-        ]),
+        label: spokenLabel(
+          [
+            name,
+            earned ? t("Earned {0}", earned) : t("Not earned"),
+            value,
+            rule,
+          ],
+          f.language,
+        ),
       };
     })
     .sort((a, b) => Number(!!b.earned) - Number(!!a.earned));
@@ -125,6 +151,8 @@ export function recapPage(
   range: "rated" | "ideal",
   vehicle: RecapVehicle | null = null,
 ): RecapPage {
+  const t = f.t;
+
   const { drives, charges, updates } = input;
   const x = recapFigures(input, f.timeZone);
   const { year, endsAt } = offer;
@@ -145,22 +173,24 @@ export function recapPage(
       value,
       detail,
       facts,
-      label: spokenLabel([
-        title,
-        value,
-        detail,
-        ...facts.flatMap((r) => [r.name, r.value]),
-      ]),
+      label: spokenLabel(
+        [title, value, detail, ...facts.flatMap((r) => [r.name, r.value])],
+        f.language,
+      ),
     });
   };
   const n = f.number,
     dist = f.distance,
     energy = f.energy;
   const count = (v: number, unit: string, plural = unit + "s") =>
-    `${n(v)} ${v === 1 ? unit : plural}`;
+    `${n(v)} ${t(v === 1 ? unit : plural)}`;
   const months = x.months.flatMap((m, index) => {
     if (!m.count && !m.charges) return [];
-    const name = monthName(new Date(Date.UTC(year, index, 15)), f.timeZone);
+    const name = monthName(
+      new Date(Date.UTC(year, index, 15)),
+      f.timeZone,
+      f.language,
+    );
     const distance = dist(m.km),
       energy = f.energy(m.added),
       drives = count(m.count, "drive");
@@ -170,7 +200,10 @@ export function recapPage(
         distance,
         energy,
         drives,
-        label: spokenLabel([name, distance, drives, energy + " added"]),
+        label: spokenLabel(
+          [name, distance, drives, energy + t(" added")],
+          f.language,
+        ),
       },
     ];
   });
@@ -180,90 +213,115 @@ export function recapPage(
     const name = monthName(
       new Date(Date.UTC(year, x.months.indexOf(best), 15)),
       f.timeZone,
+      f.language,
     );
     chapter(
       "travel",
-      "On the road",
+      t("On the road"),
       dist(x.km),
-      `${count(drives.length, "drive")} across ${count(x.activeDays, "day")} with ${carName}.`,
+      t(
+        "{0} across {1} with {2}.",
+        count(drives.length, "drive"),
+        count(x.activeDays, "day"),
+        carName,
+      ),
       [
-        ["Time on the road", f.duration(x.minutes)],
-        ["Median drive", dist(x.typical)],
+        [t("Time on the road"), f.duration(x.minutes)],
+        [t("Median drive"), dist(x.typical)],
       ],
     );
     if (x.peak && x.longest)
       chapter(
         "distance",
-        "Your biggest day",
+        t("Your biggest day"),
         dist(x.peak.km),
-        `${f.date(x.peak.at)} led the year. ${name} was the busiest month with ${dist(best.km)}.`,
+        t(
+          "{0} led the year. {1} was the busiest month with {2}.",
+          f.date(x.peak.at),
+          name,
+          dist(best.km),
+        ),
         [
-          ["Longest drive", dist(x.longest.km)],
-          ["On", f.date(x.longest.at)],
+          [t("Longest drive"), dist(x.longest.km)],
+          [t("On"), f.date(x.longest.at)],
         ],
       );
     chapter(
       "hour",
-      "Your busiest hour",
+      t("Your busiest hour"),
       f.hour(x.hour),
-      `${count(x.starts, "drive")} started in this hour. Times follow ${clock}.`,
+      t(
+        "{0} started in this hour. Times follow {1}.",
+        count(x.starts, "drive"),
+        clock,
+      ),
       [
-        ["Morning starts", n(x.early)],
-        ["Weekend days", n(x.scores.get("weekend")?.value ?? 0)],
+        [t("Morning starts"), n(x.early)],
+        [t("Weekend days"), n(x.scores.get("weekend")?.value ?? 0)],
       ],
     );
     if (x.places || x.cities)
       chapter(
         "destinations",
-        "Places you reached",
+        t("Places you reached"),
         x.places
           ? count(x.places, "destination")
           : count(x.cities, "city", "cities"),
-        "Each known stop counts once. A return journey counts as a separate route.",
+        t(
+          "Each known stop counts once. A return journey counts as a separate route.",
+        ),
         [
-          ["Cities", n(x.cities)],
-          ["Most trips on one route", n(x.scores.get("loop")?.value ?? 0)],
+          [t("Cities"), n(x.cities)],
+          [t("Most trips on one route"), n(x.scores.get("loop")?.value ?? 0)],
         ],
       );
     if (x.up !== null)
       chapter(
         "ascent",
-        "Into the hills",
+        t("Into the hills"),
         f.elevation(x.up),
-        "Total climb across recorded drives. The temperatures are drive averages.",
+        t(
+          "Total climb across recorded drives. The temperatures are drive averages.",
+        ),
         [
-          ["Coldest drive", f.temperature(x.cold)],
-          ["Warmest drive", f.temperature(x.warm)],
-          ["Total descent", f.elevation(x.down)],
+          [t("Coldest drive"), f.temperature(x.cold)],
+          [t("Warmest drive"), f.temperature(x.warm)],
+          [t("Total descent"), f.elevation(x.down)],
         ],
       );
     if (x.coverage || x.measured)
       chapter(
         "recovery",
-        x.coverage ? "Back to the battery" : "Energy on the road",
+        x.coverage ? t("Back to the battery") : t("Energy on the road"),
         x.coverage ? f.energyFine(x.recovered) : energy(x.used),
         x.coverage
-          ? `Estimated recovery from power samples on ${count(x.coverage, "drive")}. Gaps over five minutes do not count.`
-          : "Estimated from the change in range on drives with readings.",
+          ? t(
+              "Estimated recovery from power samples on {0}. Gaps over five minutes do not count.",
+              count(x.coverage, "drive"),
+            )
+          : t("Estimated from the change in range on drives with readings."),
         [
           [
-            "Average use",
+            t("Average use"),
             x.measured ? f.efficiency((x.used * 1000) / x.measured) : "—",
           ],
-          ["Distance with readings", x.measured ? dist(x.measured) : "—"],
+          [t("Distance with readings"), x.measured ? dist(x.measured) : "—"],
         ],
       );
   }
   if (charges.length) {
     const unknown = charges.length - x.ac - x.dc;
     const mix = unknown
-      ? `${count(unknown, "charge")} with unknown type.`
-      : `AC charging supplied ${n((x.acKwh / x.added) * 100, 1)}% of the energy.`;
+      ? t("{0} with unknown type.", count(unknown, "charge"))
+      : t(
+          "AC charging supplied {0}% of the energy.",
+          n((x.acKwh / x.added) * 100, 1),
+        );
     chapter(
       "plugged",
-      "Energy added",
+      t("Energy added"),
       energy(x.added),
-      `${count(charges.length, "charge")} this year. ${mix}`,
+      t("{0} this year. {1}", count(charges.length, "charge"), mix),
       [
         [`AC · ${count(x.ac, "charge")}`, energy(x.acKwh)],
         [`DC · ${count(x.dc, "charge")}`, energy(x.dcKwh)],
@@ -272,84 +330,102 @@ export function recapPage(
     if (x.tesla)
       chapter(
         "network",
-        "Tesla fast charging",
+        t("Tesla fast charging"),
         energy(x.teslaKwh),
-        `${count(x.tesla, "charge")} with a confirmed Tesla charger. Night runs from ${f.hour(23)} to before ${f.hour(7)}.`,
+        t(
+          "{0} with a confirmed Tesla charger. Night runs from {1} to before {2}.",
+          count(x.tesla, "charge"),
+          f.hour(23),
+          f.hour(7),
+        ),
         [
-          ["Night starts", n(x.night)],
-          ["Known sites", n(x.scores.get("network")?.value ?? 0)],
+          [t("Night starts"), n(x.night)],
+          [t("Known sites"), n(x.scores.get("network")?.value ?? 0)],
         ],
       );
     if (x.biggest)
       chapter(
         "charge",
-        "Your biggest charge",
+        t("Your biggest charge"),
         energy(x.biggest.added),
-        `${f.date(x.biggest.at)} · ${f.duration(x.chargeMinutes)} of charge time across the year.`,
+        t(
+          "{0} · {1} of charge time across the year.",
+          f.date(x.biggest.at),
+          f.duration(x.chargeMinutes),
+        ),
         [
           [
-            range === "ideal" ? "Ideal range added" : "Rated range added",
+            range === "ideal" ? t("Ideal range added") : t("Rated range added"),
             dist(x.gain),
           ],
-          ["Median end level", x.endLevel === null ? "—" : n(x.endLevel) + "%"],
+          [
+            t("Median end level"),
+            x.endLevel === null ? "—" : n(x.endLevel) + "%",
+          ],
         ],
       );
-    const capacity = batteryCapacity(input.capacity ?? []);
+    const capacity = recapCapacity(input.capacity);
     if (capacity)
       chapter(
         "capacity",
-        "Battery capacity",
+        t("Battery capacity"),
         f.energyFine(capacity.nowKwh),
-        "An estimate from up to five recent charges. Each comparison uses this year’s readings.",
+        t(
+          "An estimate from up to five recent charges. Each comparison uses this year’s readings.",
+        ),
         [
-          ["Best estimate", f.energyFine(capacity.bestKwh)],
+          [t("Best estimate"), f.energyFine(capacity.bestKwh)],
           [
-            "Share of best",
-            capacity.healthPercent === null
+            t("Share of best"),
+            capacity.shareOfBest === null
               ? "—"
-              : n(capacity.healthPercent, 1) + "%",
+              : n(capacity.shareOfBest, 1) + "%",
           ],
         ],
       );
     if (x.priced)
       chapter(
         "cost",
-        "Known charge costs",
+        t("Known charge costs"),
         f.cost(x.cost),
-        `Prices cover ${n(x.priced)} of ${count(charges.length, "charge")}. The total excludes missing prices.`,
+        t(
+          "Prices cover {0} of {1}. The total excludes missing prices.",
+          n(x.priced),
+          count(charges.length, "charge"),
+        ),
         [
-          ["Estimated prices", n(x.estimated)],
-          ["Missing prices", n(charges.length - x.priced)],
+          [t("Estimated prices"), n(x.estimated)],
+          [t("Missing prices"), n(charges.length - x.priced)],
         ],
       );
   }
   if (updates.length)
     chapter(
       "software",
-      "New on board",
+      t("New on board"),
       count(updates.length, "update"),
-      "Software updates that finished this year.",
+      t("Software updates that finished this year."),
       [
-        ["Latest version", updates.at(-1)!.version],
-        ["Installed", f.date(updates.at(-1)!.at)],
+        [t("Latest version"), updates.at(-1)!.version],
+        [t("Installed"), f.date(updates.at(-1)!.at)],
       ],
     );
   const badges = chapters.length ? collection(x, f, range) : [];
   const earned = badges.filter((b) => b.earned).length;
-  const summary = `${n(earned)} of ${n(badges.length)} badges`;
+  const summary = t("{0} of {1} badges", n(earned), n(badges.length));
   if (chapters.length)
     chapter(
       "collection",
-      "Your collection",
+      t("Your collection"),
       summary,
-      `Explore the milestones ${carName} reached this year.`,
+      t("Explore the milestones {0} reached this year.", carName),
       [],
     );
   return {
     vehicle,
     title: `${carName} · ${year}`,
     animate: f.settings.motion !== "reduced",
-    subtitle: `Through ${f.date(now)} · ${clock}`,
+    subtitle: t("Through {0} · {1}", f.date(now), clock),
     year,
     endsAt,
     chapters,
@@ -358,6 +434,10 @@ export function recapPage(
     collection: summary,
     empty: chapters.length
       ? null
-      : `No completed drives, charges or software updates for ${carName} in ${year} yet.`,
+      : t(
+          "No completed drives, charges or software updates for {0} in {1} yet.",
+          carName,
+          year,
+        ),
   };
 }

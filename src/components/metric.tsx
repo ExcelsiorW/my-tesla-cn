@@ -1,3 +1,4 @@
+import { translations } from "@/lib/language";
 import type { ReactNode } from "react";
 import { Assessed } from "@/components/assessed";
 import type { Assessment } from "@/lib/assessment";
@@ -10,6 +11,7 @@ export function Metric({
   unit,
   detail,
   size = "md",
+  fitDuration = false,
   assessment = null,
 }: {
   label: string;
@@ -17,15 +19,19 @@ export function Metric({
   unit?: string;
   detail?: ReactNode;
   size?: "md" | "lg";
+  fitDuration?: boolean;
   assessment?: Assessment | null;
 }) {
-  const pending = value === "—" || value === ongoingText;
+  const ongoing =
+    value === ongoingText || value === translations("zh-CN")(ongoingText);
+  const pending = value === "—" || ongoing;
   return (
     <div className="min-w-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd
         className={cn(
           "mt-1 flex items-baseline gap-1.5 font-medium tabular",
+          fitDuration && "@container",
           size === "lg"
             ? "text-[clamp(24px,7.4vw,40px)] leading-none md:text-[clamp(24px,3.7vw,40px)]"
             : "text-2xl",
@@ -34,7 +40,8 @@ export function Metric({
         <span
           className={cn(
             "whitespace-nowrap",
-            value === ongoingText && "text-[0.75em] text-muted-foreground",
+            fitDuration && "text-[clamp(1.125rem,16cqi,1em)]",
+            ongoing && "text-[0.75em] text-muted-foreground",
           )}
         >
           {assessment && !pending ? (

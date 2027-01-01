@@ -1,118 +1,75 @@
-<p align="center">
-  <a href="https://mytesla.chele.bi"><img src="docs/images/logo.svg" alt="My Tesla project site" width="76" height="76"></a>
-</p>
-
 <h1 align="center">My Tesla</h1>
 
-<p align="center">Your TeslaMate data on the web, iOS and Android. Hosted on your own server.</p>
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
+
+<p align="center">自托管的中英文车辆看板，帮你回顾行程、核算充电费用、跟踪电池健康度。</p>
 
 <p align="center">
-  <a href="https://github.com/woosal1337/my-tesla/releases/tag/v2.5.0">v2.5.0</a> ·
-  <a href="docs/screenshots.md">Screenshots</a> ·
-  <a href="#quick-start">Quick start</a> ·
-  <a href="docs/mobile.md">Mobile</a> ·
-  <a href="#documentation">Docs</a>
+  <a href="#quick-start">本机体验</a> ·
+  <a href="README.zh-CN.md#连接自己的-teslamate">部署指南</a> ·
+  <a href="docs/screenshots.md#bilingual-dashboard">更多截图</a> ·
+  <a href="#documentation">文档</a>
 </p>
 
 <p align="center">
-  <a href="docs/screenshots.md#web-dashboard"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/web-overview-dark.webp">
-    <img src="docs/images/screenshots/web-overview-light.webp" width="69%" alt="Web Overview with Juniper charging at 80%, the December recap and car details">
+  <a href="docs/screenshots.md#bilingual-dashboard"><picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/images/screenshots/mobile-zh-CN-dark.png">
+    <source media="(max-width: 600px)" srcset="docs/images/screenshots/mobile-zh-CN-light.png">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/overview-zh-CN-dark.png">
+    <img src="docs/images/screenshots/overview-zh-CN-light.png" width="100%" alt="灰色 Model 3 的车辆概览，显示当前电量、预计续航和充电进度">
   </picture></a>
-  <a href="docs/screenshots.md#mobile-app"><picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/screenshots/ios/overview-dark.webp">
-    <img src="docs/images/screenshots/ios/overview-light.webp" width="28%" alt="iPhone Overview with the same Model Y, its charge limit and shortcuts to Timeline, Report and Year">
-  </picture></a>
 </p>
 
-[TeslaMate](https://github.com/teslamate-org/teslamate) records your drives and charges. With My Tesla you can trace a trip, check charging costs or see how your battery changes over time. The server uses a **read-only** database account. Only the server connects to TeslaMate.
+<p align="center"><sub>车辆概览 · 车名和行车数据均为示例</sub></p>
 
-| Platform | Version | Get started |
-|---|---|---|
-| Web dashboard and API | [2.5.0](package.json) | [Install the server](docs/installation.md) · [Upgrade](docs/upgrading.md) |
-| iOS and Android | [1.0.0](mobile/app.config.ts) | [Build the app](docs/mobile.md#run-on-a-simulator-or-a-phone) · [Pair a phone](docs/mobile.md#sign-in-to-a-real-server) |
+## 看板功能
 
-The mobile app has its own version number. For the December recap, use the server and mobile source from the same [v2.5.0 release](https://github.com/woosal1337/my-tesla/releases/tag/v2.5.0).
+- **行程**　按天查看路线和停留地点，按日期范围生成行程报告。单段轨迹可导出为 GPX，行程和充电记录可导出为 CSV。
+- **地图**　查看车辆位置、常去地点和行驶轨迹。简体中文界面会优先显示中文地名和路名，浅色和深色模式均支持。
+- **充电**　查看每次充电的电量和费用，对比交流充电与直流快充的成本，还能在曲线上看到快充功率随电量的变化。
+- **电池**　累计 3 次有效充电后，看板会[估算电池健康度](README.zh-CN.md#电池健康度)。如果未设置新车可用容量，看板会以记录初期的容量为基准。
 
-## Screenshots
+网页默认跟随浏览器语言。你可以在 **设置 → 语言 → 网页语言** 中切换简体中文和英文。iOS 和 Android 原生应用目前使用英文。
 
-### Your year in December
+<a name="quick-start"></a>
 
-From December 1 through 31, Overview offers a recap for the current year in your account time zone. In 2026 the button reads **Play my 2026 recap**. The story uses completed drives and charges for the selected car. Open **View summary** for monthly totals and all 18 badges. Select a badge to see its goal and the first day you met it.
+## 在本机体验
 
-<p align="center">
-  <img src="docs/images/screenshots/ios/recap.webp" alt="Juniper drove 2,982 km across 58 days" width="32%">
-  <img src="docs/images/screenshots/ios/recap-side.webp" alt="The side view of Juniper on the busiest day of the year" width="32%">
-  <img src="docs/images/screenshots/ios/badge-detail.webp" alt="The Open Road badge shows 2,982 km against a 1,000 km goal" width="32%">
-</p>
+安装 Git 和 Docker 后，运行以下命令即可体验两辆车 60 天的模拟记录。演示模式会跳过登录，请勿使用真实数据库、凭据或生产环境的数据卷。
 
-The [screen gallery](docs/screenshots.md) uses synthetic data around Phoenix, Arizona. It includes the [web dashboard](docs/screenshots.md#web-dashboard), [mobile browser](docs/screenshots.md#mobile-browser) and [iPhone app](docs/screenshots.md#mobile-app).
-
-### Trips and charging
-
-<p align="center">
-  <a href="docs/images/screenshots/drive-dark.png"><img src="docs/images/screenshots/drive-dark.png" alt="An 18 km route home from the office in Phoenix" width="49%"></a>
-  <a href="docs/images/screenshots/charge-insights-dark.png"><img src="docs/images/screenshots/charge-insights-dark.png" alt="Charging totals and two DC charge curves" width="49%"></a>
-</p>
-
-## Features
-
-| Find out | Web | Mobile app |
-|---|---|---|
-| Is the car locked? How long until it reaches the charge limit? | Overview → Live | Overview → Status |
-| Where did I stop on a trip? | Drives → select a trip | Drives → select a trip |
-| When did I drive, park or charge on a given day? | Overview → Timeline | Overview → Timeline |
-| How much did I spend on charging? | Charging → Insights | Charging → Charging insights |
-| How has battery capacity changed? | Battery | Insights → Battery |
-| Which routes do I drive most often? | Places | Insights → Places |
-| How does a past year compare? | Stats → Year in review | Overview → Year |
-| How can I export my data? | Drives and Charging for CSV files. Open a drive for GPX. | Drives → Report for CSV files. Open a drive for GPX. |
-
-[Live status](docs/live-status.md) and [phone alerts](docs/mobile.md#push-alerts) use the optional TeslaMate MQTT feed. My Tesla only reads the feed. Each account has its own units, time zone and map settings. The phone keeps its own theme.
-
-## Quick start
-
-### Try the demo
-
-Run the demo on your computer with 60 days of synthetic records for two cars. You need Docker. The demo needs no Tesla account or database setup.
-
-```bash
-docker run --rm -p 127.0.0.1:3000:3000 -e DEMO_MODE=1 ghcr.io/woosal1337/my-tesla:2.5.0
+```sh
+git clone https://github.com/ExcelsiorW/my-tesla-cn.git
+cd my-tesla-cn
+docker build --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t my-tesla:zh-cn .
+docker run --rm -p 127.0.0.1:3000:3000 -e DEMO_MODE=1 my-tesla:zh-cn
 ```
 
-Open [Juniper in the local demo](http://localhost:3000/cars/2). The demo has no sign-in. Keep it separate from your own database. You can also [run it from source](docs/demo-site.md#run-it-locally).
+打开[车辆概览](http://127.0.0.1:3000/cars/2)，点击车名即可切换车辆。按 `Ctrl+C` 停止演示。也可以[用 Bun 启动](README.zh-CN.md#在本机预览)。
 
-### Connect your TeslaMate server
+## 连接自己的 TeslaMate
 
-1. [Create a read-only role](docs/teslamate-database.md) for the TeslaMate database.
-2. [Add the dashboard to Docker Compose](docs/installation.md#method-1-add-it-to-the-teslamate-compose-file). Keep the `/data` volume for accounts and settings.
-3. Serve the dashboard over HTTPS. Use the setup link in the server log to [create the first account](docs/authentication.md).
-4. To connect a phone, open **Settings → Mobile app → Pair a phone** on the web. Scan the code in the app and select **Allow** on the web.
+如果你已部署旧版，升级前请先[备份数据并撤销旧版日历链接](docs/security-review.zh-CN.md#上线前先做这几件事)。
 
-## Documentation
+1. 为 [TeslaMate](https://github.com/teslamate-org/teslamate) 的 PostgreSQL 数据库创建[专用只读账号](docs/teslamate-database.md)。浏览器和手机应用都通过看板服务器读取数据。
+2. 按[中文部署指南](README.zh-CN.md#连接自己的-teslamate)配置 Docker 网络、HTTPS 和持久化的 `/data` 数据卷。移除 `DEMO_MODE` 以关闭演示模式。
+3. 用启动日志中的私密链接[创建管理员账号](docs/authentication.md#the-first-start)。邀请其他人前请注意，**所有账号都能查看全部车辆**。
 
-| Topic | Guide |
-|---|---|
-| Set up a server | [Installation](docs/installation.md) · [Database role](docs/teslamate-database.md) · [Upgrades](docs/upgrading.md) |
-| Manage access | [Accounts and sign-in](docs/authentication.md) · [Privacy and map settings](docs/privacy.md) |
-| Configure the dashboard | [Settings](docs/configuration.md) · [Live status](docs/live-status.md) · [Value colors](docs/value-colors.md) |
-| Use a phone | [Mobile setup](docs/mobile.md) · [Pairing](docs/mobile.md#sign-in-to-a-real-server) · [Push alerts](docs/mobile.md#push-alerts) |
-| Use data in other apps | [API and exports](docs/api.md) · [Calendar feed](docs/api.md#calendar-feed) |
-| Run the demo | [Demo site](docs/demo-site.md) · [Demo data](docs/demo-data.md) |
-| Fix a problem | [Troubleshooting](docs/troubleshooting.md) · [Security](SECURITY.md) |
-| Develop and contribute | [Development](docs/development.md) · [Quality checks](docs/quality.md) · [Contributing](CONTRIBUTING.md) |
-| Understand the code | [Architecture](docs/architecture.md) · [Decisions](docs/decisions/) · [Changelog](CHANGELOG.md) |
+<a name="documentation"></a>
 
-## Requirements
+## 文档
 
-A live installation needs TeslaMate and its PostgreSQL database. The container supports Linux on AMD64 and ARM64. To build from source, use Node.js 24 and Bun 1.4.3. See the [mobile tool versions](docs/mobile.md#tools) for Xcode and Android.
+- **使用与维护**　[中文指南](README.zh-CN.md) · [配置](docs/configuration.md) · [实时车况](docs/live-status.md) · [手机配对](docs/mobile.md#sign-in-to-a-real-server) · [故障排查](docs/troubleshooting.md)
+- **账号与隐私**　[账号管理](docs/authentication.md) · [数据隐私](docs/privacy.md) · [报告安全问题](SECURITY.md) · [公开前检查](docs/publishing.zh-CN.md)
+- **开发与集成**　[API 与导出](docs/api.md) · [行车看板接入示例](docs/examples/mobile-dash/README.md) · [架构](docs/architecture.md) · [开发环境](docs/development.md) · [质量检查](docs/quality.md) · [参与贡献](CONTRIBUTING.md)
 
-My Tesla reads the TeslaMate schema directly. Check the [tested versions](docs/upgrading.md#tested-versions) when you upgrade TeslaMate.
+## 项目来源与许可
 
-## License and credits
+[本仓库](https://github.com/ExcelsiorW/my-tesla-cn)基于 [woosal1337/my-tesla 的 `5fcdbcd`](https://github.com/woosal1337/my-tesla/commit/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66)，增加了简体中文界面和中文地图标注，调整了电池健康度算法和访问权限。请从本仓库构建镜像，上游发布的镜像不包含这些改动。
 
-My Tesla uses the [GNU Affero General Public License v3.0 or later](LICENSE). Some queries follow the TeslaMate Grafana dashboards under the same license.
+可在 **设置 → 项目源码** 核对构建版本，也可以查看[更新记录](CHANGELOG.md#unreleased)或[与上游的差异](https://github.com/ExcelsiorW/my-tesla-cn/compare/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66...main)。
 
-[TeslaMate](https://github.com/teslamate-org/teslamate) records the data. The interface uses [shadcn/ui](https://ui.shadcn.com), [mapcn](https://mapcn.dev), [Recharts](https://recharts.org), [MapLibre](https://maplibre.org/) and [NumberFlow](https://number-flow.barvian.me). [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [CARTO](https://carto.com/attributions) provide map data and tiles.
+感谢 My Tesla 原作者和所有贡献者。本项目采用 [GNU AGPL v3 或更高版本](LICENSE)，不提供担保。Tesla 及相关商标归 Tesla, Inc. 所有。本项目由社区独立维护，与 Tesla, Inc. 和 TeslaMate 官方均无隶属关系，也未获得双方的认可或支持。
 
-My Tesla is an independent community project. Tesla, Inc. and the TeslaMate project do not sponsor or support it. Tesla and related marks belong to Tesla, Inc.
+> This project is an unofficial community tool and is not affiliated with, endorsed by, or supported by the official TeslaMate project.
+
+[第三方声明](THIRD_PARTY_NOTICES.md) · [TeslaMate NOTICE](NOTICE.TeslaMate.txt) · [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright) · [CARTO](https://carto.com/attributions)

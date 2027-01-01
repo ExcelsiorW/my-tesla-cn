@@ -19,11 +19,13 @@ export function islandActivity(
   view: LiveView,
   f: Formatter,
 ): IslandActivity | null {
+  const t = f.t;
+
   if (view.driving) {
     return {
       key: "driving",
       icon: "gauge",
-      title: gearTitles[view.driving.gear] ?? "Driving",
+      title: t(gearTitles[view.driving.gear] ?? "Driving"),
       value:
         view.driving.speedKmh === null ? null : f.speed(view.driving.speedKmh),
       tone: "active",
@@ -36,7 +38,7 @@ export function islandActivity(
     return {
       key: "charging",
       icon: "plug-zap",
-      title: "Charging",
+      title: t("Charging"),
       value: charge.powerKw === null ? null : `${f.number(charge.powerKw)} kW`,
       tone: "charge",
       progress: null,
@@ -49,7 +51,7 @@ export function islandActivity(
   return {
     key: "software",
     icon: "download",
-    title: updateTitles[phase.kind],
+    title: t(updateTitles[phase.kind]),
     value:
       percent === null
         ? view.software.updateVersion

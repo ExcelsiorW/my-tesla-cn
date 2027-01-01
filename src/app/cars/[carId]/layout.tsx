@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import Link from "next/link";
 import { ActivityIsland } from "@/components/activity-island";
 import { BasemapKeyProvider } from "@/components/basemap-key";
@@ -21,19 +22,21 @@ import { getLive } from "@/lib/live/live";
 import { tabKeys } from "@/lib/preferences";
 import { listCars } from "@/lib/queries";
 import { variantLine, type TabId } from "@/lib/vehicle";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export default async function CarLayout({
   children,
   params,
 }: LayoutProps<"/cars/[carId]">) {
-  const [car, cars, preferences, signedIn, f] = await Promise.all([
+  const t = await getT();
+
+  const [car, preferences, signedIn, f] = await Promise.all([
     requireCar(params),
-    listCars(),
     getPreferences(),
     currentSession(),
-    getFormatter(),
+    getWebFormatter(),
   ]);
+  const cars = await listCars();
   const live = preferences.overview.live ? await getLive(car.id) : null;
   const renderedAt = new Date().getTime();
   const activity = live?.connected ? islandActivity(live.view, f) : null;
@@ -50,7 +53,9 @@ export default async function CarLayout({
   }));
 
   return (
-    <BasemapKeyProvider value={basemapKey(process.env)}>
+    <BasemapKeyProvider
+      value={preferences.maps === "show" ? basemapKey(process.env) : null}
+    >
       <MotionPreference reduced={preferences.motion === "reduced"}>
         <NavigationPendingProvider>
           <CanonicalCarPath slug={car.slug} />
@@ -74,7 +79,7 @@ export default async function CarLayout({
                 {signedIn && (
                   <Link
                     href="/account"
-                    aria-label={`Account of ${signedIn.user.name}`}
+                    aria-label={t("Account of {0}", signedIn.user.name)}
                     className="grid size-9 place-items-center rounded-full bg-card text-sm font-medium transition-tesla hover:bg-accent"
                   >
                     {signedIn.user.name.trim().charAt(0).toUpperCase() || "?"}

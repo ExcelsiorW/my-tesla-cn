@@ -1,3 +1,4 @@
+import { english, type Translate } from "../language";
 import type { LiveIcon, LiveTone } from "../app/contract";
 import type { Formatter } from "../format";
 import { updatePhase, type LiveView } from "./view";
@@ -27,53 +28,56 @@ function percent(value: number | null): string | null {
   return value === null ? null : `${Math.round(value)}%`;
 }
 
-function lockTile(view: LiveView): LiveTile | null {
+function lockTile(view: LiveView, t: Translate = english): LiveTile | null {
   if (view.locked === null) return null;
   return tile({
     key: "lock",
     icon: view.locked ? "lock" : "lock-open",
-    title: view.locked ? "Locked" : "Unlocked",
+    title: view.locked ? t("Locked") : t("Unlocked"),
     detail: joined([
-      view.sentryMode === true && "Sentry Mode on",
-      view.sentryMode === false && "Sentry Mode off",
-      view.userPresent === true && "Someone inside",
+      view.sentryMode === true && t("Sentry Mode on"),
+      view.sentryMode === false && t("Sentry Mode off"),
+      view.userPresent === true && t("Someone inside"),
     ]),
     tone: view.locked || view.userPresent ? "normal" : "warning",
   });
 }
 
-function openingsTile(view: LiveView): LiveTile | null {
+function openingsTile(view: LiveView, t: Translate = english): LiveTile | null {
   if (!view.openingsKnown) return null;
-  const open = view.openParts;
+  const open = view.openParts.map((part) => t(part));
   if (open.length === 0) {
     return tile({
       key: "openings",
       icon: "door-closed",
-      title: "All closed",
-      detail: "Doors, windows, and trunks",
+      title: t("All closed"),
+      detail: t("Doors, windows, and trunks"),
     });
   }
   return tile({
     key: "openings",
     icon: "door-open",
-    title: open.length === 1 ? `${open[0]} open` : `${open.length} open`,
+    title:
+      open.length === 1 ? t("{0} open", open[0]) : t("{0} open", open.length),
     detail: open.length === 1 ? null : open.join(", "),
     tone: "warning",
   });
 }
 
 function chargingTile(view: LiveView, f: Formatter): LiveTile | null {
+  const t = f.t;
+
   const charge = view.charging;
   if (charge.pluggedIn === null && charge.state === null) return null;
   const limit =
     charge.limitPercent === null
       ? null
-      : `Limit ${percent(charge.limitPercent)}`;
+      : t("Limit {0}", percent(charge.limitPercent) ?? "");
   if (charge.state === "Charging" || charge.state === "Starting") {
     return tile({
       key: "charging",
       icon: "plug-zap",
-      title: "Charging",
+      title: t("Charging"),
       detail: joined([
         charge.powerKw !== null && `${f.number(charge.powerKw)} kW`,
         limit,
@@ -86,7 +90,7 @@ function chargingTile(view: LiveView, f: Formatter): LiveTile | null {
     return tile({
       key: "charging",
       icon: "plug",
-      title: "Charge complete",
+      title: t("Charge complete"),
       detail: limit,
       tone: "charge",
     });
@@ -94,16 +98,17 @@ function chargingTile(view: LiveView, f: Formatter): LiveTile | null {
   if (charge.pluggedIn) {
     const title =
       charge.state === "Stopped"
-        ? "Charging stopped"
+        ? t("Charging stopped")
         : charge.state === "NoPower"
-          ? "No power"
-          : "Plugged in";
+          ? t("No power")
+          : t("Plugged in");
     return tile({
       key: "charging",
       icon: "plug",
       title,
       detail: joined([
-        charge.scheduledStart && `Starts at ${f.clock(charge.scheduledStart)}`,
+        charge.scheduledStart &&
+          t("Starts at {0}", f.clock(charge.scheduledStart)),
         limit,
       ]),
       tone: charge.state === "NoPower" ? "warning" : "normal",
@@ -112,8 +117,8 @@ function chargingTile(view: LiveView, f: Formatter): LiveTile | null {
   return tile({
     key: "charging",
     icon: "unplug",
-    title: "Not plugged in",
-    detail: joined([limit, charge.portOpen === true && "Port open"]),
+    title: t("Not plugged in"),
+    detail: joined([limit, charge.portOpen === true && t("Port open")]),
   });
 }
 
@@ -124,6 +129,8 @@ const keeperModes: Record<string, string> = {
 };
 
 function climateTile(view: LiveView, f: Formatter): LiveTile | null {
+  const t = f.t;
+
   const climate = view.climate;
   if (climate.on === null && climate.preconditioning === null) return null;
   const keeper = climate.keeperMode
@@ -133,12 +140,16 @@ function climateTile(view: LiveView, f: Formatter): LiveTile | null {
     key: "climate",
     icon: "fan",
     title: climate.preconditioning
-      ? "Preconditioning"
-      : (keeper ?? (climate.on ? "Climate on" : "Climate off")),
+      ? t("Preconditioning")
+      : keeper
+        ? t(keeper)
+        : climate.on
+          ? t("Climate on")
+          : t("Climate off"),
     detail:
       climate.insideTemp === null
         ? null
-        : `Cabin ${f.temperature(climate.insideTemp)}`,
+        : t("Cabin {0}", f.temperature(climate.insideTemp)),
     tone: climate.on || climate.preconditioning ? "active" : "normal",
   });
 }
@@ -149,7 +160,7 @@ export const updateTitles = {
   installing: "Installing update",
 };
 
-function softwareTile(view: LiveView): LiveTile | null {
+function softwareTile(view: LiveView, t: Translate = english): LiveTile | null {
   const software = view.software;
   if (software.version === null) return null;
   const phase = updatePhase(software);
@@ -157,14 +168,14 @@ function softwareTile(view: LiveView): LiveTile | null {
     return tile({
       key: "software",
       icon: "badge-check",
-      title: "Up to date",
+      title: t("Up to date"),
       detail: software.version,
     });
   }
   return tile({
     key: "software",
     icon: "download",
-    title: updateTitles[phase.kind],
+    title: t(updateTitles[phase.kind]),
     detail: joined([
       software.updateVersion,
       phase.kind !== "ready" && percent(phase.percent),
@@ -180,11 +191,13 @@ export const gearTitles: Record<string, string> = {
 };
 
 function drivingTile(view: LiveView, f: Formatter): LiveTile | null {
+  const t = f.t;
+
   if (!view.driving) return null;
   return tile({
     key: "driving",
     icon: "gauge",
-    title: gearTitles[view.driving.gear] ?? "Driving",
+    title: t(gearTitles[view.driving.gear] ?? "Driving"),
     detail: joined([
       view.driving.speedKmh !== null && f.speed(view.driving.speedKmh),
       view.driving.powerKw !== null && `${f.number(view.driving.powerKw)} kW`,
@@ -194,19 +207,24 @@ function drivingTile(view: LiveView, f: Formatter): LiveTile | null {
 }
 
 function routeTile(view: LiveView, f: Formatter): LiveTile | null {
+  const t = f.t;
+
   const route = view.route;
   if (!route) return null;
   return tile({
     key: "route",
     icon: "navigation",
-    title: `To ${route.destination}`,
+    title:
+      f.settings.addressDetail === "full"
+        ? t("To {0}", route.destination)
+        : t("Navigation"),
     detail: joined([
       route.minutesToArrival !== null && f.duration(route.minutesToArrival),
       route.distanceKm !== null && f.distance(route.distanceKm),
       route.batteryAtArrival !== null &&
-        `${percent(route.batteryAtArrival)} on arrival`,
+        t("{0} on arrival", percent(route.batteryAtArrival) ?? ""),
       (route.trafficDelayMin ?? 0) >= 1 &&
-        `+${f.duration(route.trafficDelayMin)} traffic`,
+        t("+{0} traffic", f.duration(route.trafficDelayMin)),
     ]),
     tone: "active",
   });
@@ -216,24 +234,30 @@ export function liveTiles(view: LiveView, f: Formatter): LiveTile[] {
   return [
     drivingTile(view, f),
     routeTile(view, f),
-    lockTile(view),
-    openingsTile(view),
+    lockTile(view, f.t),
+    openingsTile(view, f.t),
     chargingTile(view, f),
     climateTile(view, f),
-    softwareTile(view),
+    softwareTile(view, f.t),
   ].filter((entry): entry is LiveTile => entry !== null);
 }
 
-export function liveNotices(feed: {
-  connected: boolean;
-  view: LiveView;
-}): string[] {
+export function liveNotices(
+  feed: {
+    connected: boolean;
+    view: LiveView;
+  },
+  t: Translate = english,
+): string[] {
   const view = feed.view;
   return [
-    !feed.connected && "The live feed is offline. The values can be old.",
+    !feed.connected && t("The live feed is offline. The values can be old."),
     view.tireWarnings.length > 0 &&
-      `Check the tire pressure: ${view.tireWarnings.join(", ")}.`,
-    view.serviceMode === true && "Service Mode is on.",
-    view.healthy === false && "The TeslaMate logger reports a problem.",
+      t(
+        "Check the tire pressure: {0}.",
+        view.tireWarnings.map((tire) => t(tire)).join(", "),
+      ),
+    view.serviceMode === true && t("Service Mode is on."),
+    view.healthy === false && t("The TeslaMate logger reports a problem."),
   ].filter((notice): notice is string => Boolean(notice));
 }

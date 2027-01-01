@@ -16,7 +16,7 @@ function page(preferences: Preferences): Response {
       Intl.supportedValuesOf("timeZone"),
       readTimeZone(process.env),
     ),
-    basemapKey: basemapKey(process.env),
+    basemapKey: preferences.maps === "show" ? basemapKey(process.env) : null,
   });
 }
 

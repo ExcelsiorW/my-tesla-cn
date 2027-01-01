@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import { RecapLink } from "@/components/recap-link";
 import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
@@ -37,7 +38,7 @@ import {
   ongoingText,
   variantLine,
 } from "@/lib/vehicle";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
@@ -57,25 +58,25 @@ const toneDot = {
 export default async function OverviewPage({
   params,
 }: PageProps<"/cars/[carId]">) {
+  const t = await getT();
+
   const [car, f, preferences] = await Promise.all([
     requireCar(params),
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
   ]);
   const now = new Date();
+  const show = preferences.overview;
   const today = dayWindow(localDayKey(now, f.timeZone), f.timeZone);
   const [snapshot, [lastDrive], [lastCharge], todayRecords, live, leaks] =
     await Promise.all([
       carSnapshot(car.id),
-      recentDrives(car, 1),
-      recentCharges(car.id, 1),
-      dayRecords(car.id, today.start, today.end),
+      show.recent ? recentDrives(car, 1) : [],
+      show.recent ? recentCharges(car.id, 1) : [],
+      show.today ? dayRecords(car.id, today.start, today.end) : null,
       getLive(car.id),
-      preferences.overview.tires
-        ? recentTireLeaks(car.id, f.timeZone)
-        : Promise.resolve([]),
+      show.tires ? recentTireLeaks(car.id, f.timeZone) : [],
     ]);
-  const show = preferences.overview;
   const liveNow = live?.connected ? live.view : null;
   const chargingNow =
     liveNow?.charging.state === "Charging" ? liveNow.charging : null;
@@ -83,7 +84,9 @@ export default async function OverviewPage({
   const history = show.live ? lockHistory(car.id, now.getTime()) : null;
   const showMaps = preferences.maps === "show";
   const mapTheme = mapThemeOf(preferences);
-  const todaySegments = buildTimeline({ ...todayRecords, ...today, now });
+  const todaySegments = todayRecords
+    ? buildTimeline({ ...todayRecords, ...today, now })
+    : [];
   const activity =
     liveActivity(liveNow?.state ?? null) ?? carActivity(snapshot);
   const { label, tone } = activityLabel(activity);
@@ -116,9 +119,9 @@ export default async function OverviewPage({
                   tone !== "quiet" && "animate-pulse",
                 )}
               />
-              <span className="shrink-0 font-medium">{label}</span>
+              <span className="shrink-0 font-medium">{t(label)}</span>
               <span className="truncate text-muted-foreground">
-                · <span className="hidden sm:inline">Updated </span>
+                · <span className="hidden sm:inline">{t("Updated")} </span>
                 {f.relative(lastSeen, now).toLowerCase()}
               </span>
             </p>
@@ -141,9 +144,14 @@ export default async function OverviewPage({
         renderedAt={now.getTime()}
       />
       {!hasData ? (
-        <EmptyState title={`No data from ${car.name} yet`} className="mt-10">
-          TeslaMate fills this page after {car.name} wakes up and sends its
-          first position.
+        <EmptyState
+          title={t("No data from {0} yet", car.name)}
+          className="mt-10"
+        >
+          {t(
+            "TeslaMate fills this page after {0} wakes up and sends its first position.",
+            car.name,
+          )}
         </EmptyState>
       ) : (
         <>
@@ -156,23 +164,27 @@ export default async function OverviewPage({
               locale={f.locale}
               animated={preferences.motion !== "reduced"}
               tone={battery}
-              caption={batteryCaption({
-                level: snapshot.batteryLevel,
-                usableLevel: snapshot.usableBatteryLevel,
-                charging,
-                limitPercent: chargingNow?.limitPercent,
-              })}
+              caption={batteryCaption(
+                {
+                  level: snapshot.batteryLevel,
+                  usableLevel: snapshot.usableBatteryLevel,
+                  charging,
+                  limitPercent: chargingNow?.limitPercent,
+                },
+                t,
+              )}
               fullAt={chargingNow?.fullAt?.getTime() ?? null}
               renderedAt={now.getTime()}
               levelAssessment={assessBatteryLevel(
                 snapshot.batteryLevel,
                 charging,
+                t,
               )}
             />
           </section>
 
           <dl className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
-            <Stat label="Odometer">
+            <Stat label={t("Odometer")}>
               <AnimatedNumber
                 value={odometer === null ? null : Math.round(odometer)}
                 suffix={` ${f.units.distance}`}
@@ -180,20 +192,22 @@ export default async function OverviewPage({
                 animated={preferences.motion !== "reduced"}
               />
             </Stat>
-            <Stat label="Outside">{f.temperature(snapshot.outsideTemp)}</Stat>
+            <Stat label={t("Outside")}>
+              {f.temperature(snapshot.outsideTemp)}
+            </Stat>
             <Stat
-              label="Cabin"
+              label={t("Cabin")}
               detail={
                 snapshot.climateOn === null
                   ? undefined
                   : snapshot.climateOn
-                    ? "Climate on"
-                    : "Climate off"
+                    ? t("Climate on")
+                    : t("Climate off")
               }
             >
               {f.temperature(snapshot.insideTemp)}
             </Stat>
-            <Stat label="Software">{snapshot.softwareVersion ?? "—"}</Stat>
+            <Stat label={t("Software")}>{snapshot.softwareVersion ?? "—"}</Stat>
           </dl>
 
           {showLive && (
@@ -224,13 +238,13 @@ export default async function OverviewPage({
               )}
             >
               <header className="flex items-center justify-between gap-4">
-                <h2 className="text-sm text-muted-foreground">Today</h2>
+                <h2 className="text-sm text-muted-foreground">{t("Today")}</h2>
                 <Link
                   href={carPath(car, "/timeline")}
                   transitionTypes={["tab-forward"]}
                   className="inline-flex items-center gap-1 text-sm text-muted-foreground transition-tesla hover:text-foreground"
                 >
-                  Timeline
+                  {t("Timeline")}
                   <ChevronRight className="size-4" />
                 </Link>
               </header>
@@ -266,7 +280,7 @@ export default async function OverviewPage({
                     assessTire(tire, bar, leaks, f, snapshot.outsideTemp)
                   }
                   warnings={leaks.map((leak) =>
-                    leakWarning(leak, (bar) => f.pressure(bar)),
+                    leakWarning(leak, (bar) => f.pressure(bar), t),
                   )}
                 />
               )}
@@ -289,12 +303,16 @@ export default async function OverviewPage({
                     <div className="flex items-end justify-between gap-4 p-5">
                       <div className="min-w-0">
                         <h2 className="text-sm text-muted-foreground">
-                          Location
+                          {t("Location")}
                         </h2>
                         <p className="mt-1 truncate text-sm text-subtle tabular">
                           {lastSeen
-                            ? `Last seen ${f.dayInline(lastSeen, now)} at ${f.clock(lastSeen)}`
-                            : "Never seen"}
+                            ? t(
+                                "Last seen {0} at {1}",
+                                f.dayInline(lastSeen, now),
+                                f.clock(lastSeen),
+                              )
+                            : t("Never seen")}
                         </p>
                       </div>
                       {showMaps && (
@@ -304,17 +322,17 @@ export default async function OverviewPage({
                           rel="noreferrer"
                           className="inline-flex h-10 shrink-0 items-center justify-center rounded bg-background px-5 text-sm font-medium text-secondary-foreground transition-tesla hover:bg-accent"
                         >
-                          Open in Maps
+                          {t("Open in Maps")}
                         </a>
                       )}
                     </div>
                   ) : (
                     <div className="p-5">
                       <h2 className="text-sm text-muted-foreground">
-                        Location
+                        {t("Location")}
                       </h2>
                       <p className="mt-3 text-sm text-subtle">
-                        No position yet.
+                        {t("No position yet.")}
                       </p>
                     </div>
                   )}
@@ -326,9 +344,9 @@ export default async function OverviewPage({
           {show.recent && (
             <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
               <RecentCard
-                title="Last drive"
+                title={t("Last drive")}
                 href={carPath(car, "/drives")}
-                linkLabel="All drives"
+                linkLabel={t("All drives")}
               >
                 {lastDrive ? (
                   <>
@@ -343,13 +361,13 @@ export default async function OverviewPage({
                     </p>
                   </>
                 ) : (
-                  <p className="text-sm text-subtle">No record yet.</p>
+                  <p className="text-sm text-subtle">{t("No record yet.")}</p>
                 )}
               </RecentCard>
               <RecentCard
-                title="Last charge"
+                title={t("Last charge")}
                 href={carPath(car, "/charging")}
-                linkLabel="All charges"
+                linkLabel={t("All charges")}
               >
                 {lastCharge ? (
                   <>
@@ -359,12 +377,16 @@ export default async function OverviewPage({
                     <p className="mt-1 text-sm text-muted-foreground tabular">
                       {lastCharge.endAt
                         ? `+${f.energy(lastCharge.energyAddedKwh)} · ${lastCharge.startLevel ?? "—"}% → ${lastCharge.endLevel ?? "—"}%`
-                        : `${ongoingText} since ${f.clock(lastCharge.startAt)}`}{" "}
+                        : t(
+                            "{0} since {1}",
+                            t(ongoingText),
+                            f.clock(lastCharge.startAt),
+                          )}{" "}
                       · {f.day(lastCharge.startAt, now)}
                     </p>
                   </>
                 ) : (
-                  <p className="text-sm text-subtle">No record yet.</p>
+                  <p className="text-sm text-subtle">{t("No record yet.")}</p>
                 )}
               </RecentCard>
             </div>

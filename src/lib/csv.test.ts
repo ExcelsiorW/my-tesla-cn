@@ -20,6 +20,11 @@ describe("csvCell", () => {
     expect(csvCell("=SUM(A1)")).toBe("'=SUM(A1)");
     expect(csvCell("+1")).toBe("'+1");
     expect(csvCell("@cmd")).toBe("'@cmd");
+    expect(csvCell("  =1+1")).toBe("'  =1+1");
+    expect(csvCell("\n=1+1")).toBe('"\'\n=1+1"');
+    expect(csvCell("\uFEFF＝1+1")).toBe("'\uFEFF＝1+1");
+    expect(csvCell("＠A")).toBe("'＠A");
+    expect(csvCell("  车库 A")).toBe("  车库 A");
   });
 });
 

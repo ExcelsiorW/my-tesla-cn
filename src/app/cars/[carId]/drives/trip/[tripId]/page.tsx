@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import { BatteryCharging, CirclePause, Route } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -23,11 +24,14 @@ import {
   type TripStep,
 } from "@/lib/trip";
 import { findTrip } from "@/lib/trip-data";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Trip" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Trip") };
+}
 
 function parseTripId(value: string): number | null {
   return /^\d{1,9}$/.test(value) ? Number(value) : null;
@@ -72,19 +76,24 @@ function StepRow({
 export default async function TripPage({
   params,
 }: PageProps<"/cars/[carId]/drives/trip/[tripId]">) {
+  const t = await getT();
+
   const [car, { tripId }, f, preferences] = await Promise.all([
     requireCar(params),
     params,
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
   ]);
   const id = parseTripId(tripId);
   const trip = id === null ? null : await findTrip(car, id);
   if (!trip) notFound();
-  const routes = await tripRoutes(
-    car.id,
-    trip.drives.map((drive) => drive.id),
-  );
+  const routes =
+    preferences.maps === "show"
+      ? await tripRoutes(
+          car.id,
+          trip.drives.map((drive) => drive.id),
+        )
+      : null;
   const now = new Date();
   const base = carPath(car);
   const summary = tripSummary(trip);
@@ -93,18 +102,18 @@ export default async function TripPage({
   return (
     <PageTransition>
       <div className="pt-6 md:pt-10">
-        <BackLink href={`${base}/drives`} label="Drives" />
+        <BackLink href={`${base}/drives`} label={t("Drives")} />
         <h1 className="mt-4 text-[32px] leading-[1.2] font-medium md:text-[40px]">
           {destination.place}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground tabular">
-          {tripOrigin(trip)} · {f.day(trip.startAt, now)}{" "}
-          {f.clock(trip.startAt)} to {f.clock(trip.endAt)}
+          {tripOrigin(trip, f.t)} · {f.day(trip.startAt, now)}{" "}
+          {f.clock(trip.startAt)} {t("to")} {f.clock(trip.endAt)}
         </p>
       </div>
 
       <div className="mt-8 h-[22rem] overflow-hidden rounded-xl bg-card md:h-[28rem]">
-        {preferences.maps === "show" ? (
+        {routes ? (
           <TripMap
             routes={trip.drives.flatMap((drive) => {
               const route = routes.get(drive.id);
@@ -120,22 +129,25 @@ export default async function TripPage({
 
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Stat
-          label="Distance"
-          detail={`${summary.legs} ${summary.legs === 1 ? "drive" : "drives"}`}
+          label={t("Distance")}
+          detail={`${summary.legs} ${t(summary.legs === 1 ? "drive" : "drives")}`}
         >
           {f.distance(summary.distanceKm)}
         </Stat>
         <Stat
-          label="Duration"
-          detail={`${f.duration(summary.drivingMin)} driving`}
+          label={t("Duration")}
+          detail={t("{0} driving", f.duration(summary.drivingMin))}
         >
           {f.duration(summary.totalMin)}
         </Stat>
-        <Stat label="Stopped" detail={stopsText(summary) ?? undefined}>
+        <Stat
+          label={t("Stopped")}
+          detail={stopsText(summary, f.t) ?? undefined}
+        >
           {f.duration(summary.stoppedMin)}
         </Stat>
         <Stat
-          label="Consumption"
+          label={t("Consumption")}
           assessment={assessConsumption(
             summary.consumptionWhPerKm,
             ratedWhPerKm(car),
@@ -145,28 +157,28 @@ export default async function TripPage({
         >
           {f.efficiency(summary.consumptionWhPerKm)}
         </Stat>
-        <Stat label="Battery">
+        <Stat label={t("Battery")}>
           {summary.startLevel ?? "—"}% → {summary.endLevel ?? "—"}%
         </Stat>
         <Stat
-          label="Energy used"
+          label={t("Energy used")}
           detail={
             summary.charges > 0
-              ? `+${f.energy(summary.energyAddedKwh)} added`
+              ? t("+{0} added", f.energy(summary.energyAddedKwh))
               : undefined
           }
         >
           {f.energy(summary.energyUsedKwh)}
         </Stat>
         {summary.cost !== null && (
-          <Stat label="Charging cost">{f.cost(summary.cost)}</Stat>
+          <Stat label={t("Charging cost")}>{f.cost(summary.cost)}</Stat>
         )}
         <Stat
-          label="Average speed"
+          label={t("Average speed")}
           detail={
             summary.speedMaxKmh === null
               ? undefined
-              : `Top ${f.speed(summary.speedMaxKmh)}`
+              : t("Top {0}", f.speed(summary.speedMaxKmh))
           }
         >
           {f.speed(summary.movingSpeedKmh)}

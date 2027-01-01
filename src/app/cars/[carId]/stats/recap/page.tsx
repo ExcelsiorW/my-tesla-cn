@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import { BackLink } from "@/components/back-link";
 import { PageTransition } from "@/components/page-transition";
@@ -5,20 +6,24 @@ import { Recap } from "@/components/recap";
 import { requireCar } from "@/lib/car-route";
 import { carPath } from "@/lib/car-slug";
 import { loadRecap } from "@/lib/recap-data";
-import { getFormatter } from "@/lib/viewer";
 
 export const instant = false;
-export const metadata: Metadata = { title: "Year recap" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Year recap") };
+}
 
 export default async function RecapScreen({
   params,
 }: PageProps<"/cars/[carId]/stats/recap">) {
-  const [car, f] = await Promise.all([requireCar(params), getFormatter()]);
+  const t = await getT();
+
+  const [car, f] = await Promise.all([requireCar(params), getWebFormatter()]);
   const page = await loadRecap(car, f, new Date());
   return (
     <PageTransition>
       <div className="mx-auto max-w-5xl pt-5 md:pt-10">
-        <BackLink href={carPath(car, "")} label="Overview" />
+        <BackLink href={carPath(car, "")} label={t("Overview")} />
         {page ? (
           <Recap
             home={carPath(car)}
@@ -27,7 +32,7 @@ export default async function RecapScreen({
           />
         ) : (
           <h1 className="mt-8 text-2xl font-medium">
-            Your recap opens in December.
+            {t("Your recap opens in December.")}
           </h1>
         )}
       </div>

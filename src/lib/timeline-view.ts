@@ -1,3 +1,4 @@
+import { english, type Translate } from "./language";
 import type { Formatter } from "./format";
 import {
   buildTimeline,
@@ -50,11 +51,13 @@ export function lastActiveDay(
   f: Formatter,
   now: Date,
 ) {
+  const t = f.t;
+
   if (!lastActivity) return null;
   return {
     day: localDayKey(lastActivity, f.timeZone),
-    title: "No drive and no charge on this day",
-    detail: `Open the last day with one: ${f.day(lastActivity, now)}`,
+    title: t("No drive and no charge on this day"),
+    detail: t("Open the last day with one: {0}", f.day(lastActivity, now)),
   };
 }
 
@@ -70,16 +73,23 @@ export type TimelineRow = {
 };
 
 function describe(item: TimelineItem, f: Formatter): TimelineRow {
+  const t = f.t;
+
   const durationOf = (ms: number) => f.duration(ms / minuteMs);
   const open = item.kind === "charge" && item.charge.end === null;
-  const time = `${f.clock(item.start)} – ${open ? "Now" : f.clock(item.end)}`;
+  const time = `${f.clock(item.start)} – ${open ? t("Now") : f.clock(item.end)}`;
   const length = item.end.getTime() - item.start.getTime();
   if (item.kind === "drive") {
     return {
       item,
       time,
-      title: `Drive to ${item.drive.to}`,
-      detail: `${f.distance(item.drive.distanceKm)} · ${durationOf(length)} · from ${item.drive.from}`,
+      title: t("Drive to {0}", item.drive.to),
+      detail: t(
+        "{0} · {1} · from {2}",
+        f.distance(item.drive.distanceKm),
+        durationOf(length),
+        item.drive.from,
+      ),
       target: { kind: "drive", id: item.drive.id },
     };
   }
@@ -87,19 +97,19 @@ function describe(item: TimelineItem, f: Formatter): TimelineRow {
     return {
       item,
       time,
-      title: `${open ? "Charging" : "Charged"} at ${item.charge.place}`,
-      detail: `${open ? ongoingText : `+${f.energy(item.charge.energyAddedKwh)}`} · ${durationOf(length)} · ${item.charge.fast ? "DC" : "AC"}`,
+      title: t(open ? "Charging at {0}" : "Charged at {0}", item.charge.place),
+      detail: `${open ? t(ongoingText) : `+${f.energy(item.charge.energyAddedKwh)}`} · ${durationOf(length)} · ${item.charge.fast ? "DC" : "AC"}`,
       target: { kind: "charge", id: item.charge.id },
     };
   }
   return {
     item,
     time,
-    title: item.place ? `Parked at ${item.place}` : "Parked",
+    title: item.place ? t("Parked at {0}", item.place) : t("Parked"),
     detail: [
-      item.asleepMs ? `asleep ${durationOf(item.asleepMs)}` : null,
-      item.awakeMs ? `awake ${durationOf(item.awakeMs)}` : null,
-      item.offlineMs ? `offline ${durationOf(item.offlineMs)}` : null,
+      item.asleepMs ? t("asleep {0}", durationOf(item.asleepMs)) : null,
+      item.awakeMs ? t("awake {0}", durationOf(item.awakeMs)) : null,
+      item.offlineMs ? t("offline {0}", durationOf(item.offlineMs)) : null,
     ]
       .filter(Boolean)
       .join(" · "),
@@ -113,6 +123,7 @@ export function restShare(
   asleepMs: number,
   offlineMs: number,
   coveredMs: number,
+  t: Translate = english,
 ): RestShare {
   const share = (kind: "asleep" | "offline", ms: number) => ({
     label: dayKindLabels[kind],
@@ -123,11 +134,15 @@ export function restShare(
   const [shown, other] =
     offlineMs > asleepMs ? [offline, asleep] : [asleep, offline];
   return {
-    label: shown.label,
+    label: t(shown.label),
     percent: shown.percent,
     detail: other.percent
-      ? `of the recorded time · ${other.label.toLowerCase()} ${other.percent}%`
-      : "of the recorded time",
+      ? t(
+          "of the recorded time · {0} {1}%",
+          t(other.label).toLowerCase(),
+          other.percent,
+        )
+      : t("of the recorded time"),
   };
 }
 
@@ -141,6 +156,8 @@ export function timelineView(
   now: Date,
   f: Formatter,
 ) {
+  const t = f.t;
+
   const segments = buildTimeline({ ...records, ...window, now });
   const rows = timelineItems(segments)
     .filter((item) => item.end.getTime() - item.start.getTime() >= minuteMs)
@@ -169,6 +186,6 @@ export function timelineView(
       0,
     ),
     drivingMin: sum("drive") / minuteMs,
-    rest: restShare(sum("asleep"), sum("offline"), covered),
+    rest: restShare(sum("asleep"), sum("offline"), covered, t),
   };
 }

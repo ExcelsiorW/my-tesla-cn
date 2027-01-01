@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import { ChevronLeft, ChevronRight, CircleAlert, PlugZap } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -21,11 +22,14 @@ import { getLive } from "@/lib/live/live";
 import { mapThemeOf } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 import { ongoingText } from "@/lib/vehicle";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Charge" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Charge") };
+}
 
 const colors = {
   battery: "var(--chart-1)",
@@ -99,10 +103,12 @@ function StepLink({
 export default async function ChargePage({
   params,
 }: PageProps<"/cars/[carId]/charging/[chargeId]">) {
+  const t = await getT();
+
   const [car, { chargeId }, f, preferences] = await Promise.all([
     requireCar(params),
     params,
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
   ]);
   const id = parseId(chargeId);
@@ -134,7 +140,7 @@ export default async function ChargePage({
     .filter((value): value is number => value !== null);
   const voltageDomain = niceDomain(voltages);
   const ongoing = session.endAt === null;
-  const missing = ongoing ? ongoingText : "—";
+  const missing = ongoing ? t(ongoingText) : "—";
   const added = session.energyAddedKwh;
   const {
     averagePower,
@@ -155,7 +161,7 @@ export default async function ChargePage({
       href={carPath(car, "/settings#cost")}
       className="underline underline-offset-2 transition-tesla hover:text-foreground"
     >
-      Settings
+      {t("Settings")}
     </Link>
   );
 
@@ -163,16 +169,16 @@ export default async function ChargePage({
     <PageTransition>
       <div className="pt-6 md:pt-10">
         <div className="flex items-center justify-between gap-4">
-          <BackLink href={base} label="Charging" />
+          <BackLink href={base} label={t("Charging")} />
           <div className="flex gap-2">
             <StepLink
               href={session.previousId ? `${base}/${session.previousId}` : null}
-              label="Older"
+              label={t("Older")}
               direction="back"
             />
             <StepLink
               href={session.nextId ? `${base}/${session.nextId}` : null}
-              label="Newer"
+              label={t("Newer")}
               direction="forward"
             />
           </div>
@@ -186,7 +192,9 @@ export default async function ChargePage({
         </h1>
         <p className="mt-2 text-sm text-muted-foreground tabular">
           {f.day(session.startAt, now)} {f.clock(session.startAt)}
-          {session.endAt ? ` to ${f.clock(session.endAt)}` : " · charging now"}
+          {session.endAt
+            ? t(" to {0}", f.clock(session.endAt))
+            : t(" · charging now")}
         </p>
         {liveCharge?.fullAt && (
           <p className="mt-4 flex items-center gap-2 text-2xl font-medium text-charge">
@@ -204,8 +212,9 @@ export default async function ChargePage({
               aria-hidden
               className="mt-0.5 size-4 shrink-0 text-warning"
             />
-            TeslaMate did not close this charge. This happens when TeslaMate
-            restarts during a charge. The values come from the charge records.
+            {t(
+              "TeslaMate did not close this charge. This happens when TeslaMate restarts during a charge. The values come from the charge records.",
+            )}
           </p>
         )}
       </div>
@@ -213,13 +222,13 @@ export default async function ChargePage({
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Metric
           size="lg"
-          label="Energy added"
+          label={t("Energy added")}
           value={added === null ? missing : `+${f.number(added, 1)}`}
           unit="kWh"
         />
         <Metric
           size="lg"
-          label="Range added"
+          label={t("Range added")}
           value={
             rangeAdded === null
               ? missing
@@ -229,7 +238,7 @@ export default async function ChargePage({
         />
         <Metric
           size="lg"
-          label="Peak power"
+          label={t("Peak power")}
           value={
             session.maxPowerKw === null ? "—" : Math.round(session.maxPowerKw)
           }
@@ -237,7 +246,7 @@ export default async function ChargePage({
         />
         <Metric
           size="lg"
-          label="Duration"
+          label={t("Duration")}
           value={
             session.durationMin === null
               ? missing
@@ -254,129 +263,143 @@ export default async function ChargePage({
 
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Metric
-          label="Average power"
+          label={t("Average power")}
           value={averagePower === null ? missing : f.number(averagePower, 1)}
           unit="kW"
         />
         <Metric
-          label="Charging efficiency"
+          label={t("Charging efficiency")}
           value={efficiency === null ? missing : Math.round(efficiency)}
           unit="%"
-          assessment={assessChargingEfficiency(efficiency, session.fast)}
+          assessment={assessChargingEfficiency(efficiency, session.fast, f.t)}
           detail={
             session.energyUsedKwh
-              ? `${f.number(session.energyUsedKwh, 1)} kWh from the charger`
+              ? t(
+                  "{0} kWh from the charger",
+                  f.number(session.energyUsedKwh, 1),
+                )
               : undefined
           }
         />
         <Metric
-          label="Cost"
+          label={t("Cost")}
           value={session.cost === null ? missing : f.cost(session.cost)}
           detail={
             session.cost !== null ? (
               costSource
             ) : ongoing ? undefined : (
-              <>Set a price in {settingsLink}</>
+              <>
+                {t("Set a price in")} {settingsLink}
+              </>
             )
           }
         />
         <Metric
-          label="Voltage"
+          label={t("Voltage")}
           value={
             session.avgVoltage === null ? "—" : Math.round(session.avgVoltage)
           }
           unit="V"
-          assessment={assessVoltage(session.avgVoltage, session.fast)}
+          assessment={assessVoltage(session.avgVoltage, session.fast, f.t)}
           detail={
             session.maxCurrent === null
               ? undefined
-              : `up to ${Math.round(session.maxCurrent)} A`
+              : t("up to {0} A", Math.round(session.maxCurrent))
           }
         />
-        {cable && <Metric label="Cable" value={cable} />}
+        {cable && <Metric label={t("Cable")} value={cable} />}
         {batteryHeater && (
-          <Metric label="Battery heater" value={batteryHeater} />
+          <Metric label={t("Battery heater")} value={batteryHeater} />
         )}
       </dl>
 
       <div className="mt-12 grid grid-cols-1 gap-4">
         {breakdown && (
-          <Panel title="Cost breakdown">
+          <Panel title={t("Cost breakdown")}>
             <dl className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-3">
               <Metric
-                label="Energy billed"
+                label={t("Energy billed")}
                 value={
                   session.billedKwh === null
                     ? "—"
                     : f.number(session.billedKwh, 1)
                 }
                 unit="kWh"
-                detail="From the charger"
+                detail={t("From the charger")}
               />
               <Metric
-                label="Price per kWh"
+                label={t("Price per kWh")}
                 value={f.cost(breakdown.perKwhBilled)}
                 detail={perKwhSource}
               />
               <Metric
-                label="Per kWh in the battery"
+                label={t("Per kWh in the battery")}
                 value={f.cost(breakdown.perKwhAdded)}
                 detail={
                   added === null
                     ? undefined
-                    : `${f.number(added, 1)} kWh stored`
+                    : t("{0} kWh stored", f.number(added, 1))
                 }
               />
               <Metric
-                label="Charging losses"
+                label={t("Charging losses")}
                 value={f.cost(breakdown.lossCost)}
                 detail={
                   breakdown.lossKwh === null
                     ? undefined
-                    : `${f.number(breakdown.lossKwh, 1)} kWh not stored`
+                    : t("{0} kWh not stored", f.number(breakdown.lossKwh, 1))
                 }
               />
               <Metric
-                label={`Per 100 ${f.units.distance} of range`}
+                label={t("Per 100 {0} of range", f.units.distance)}
                 value={f.cost(breakdown.per100Range)}
                 detail={
                   rangeAdded === null
                     ? undefined
-                    : `${f.number(Math.round(rangeAdded))} ${f.units.distance} added`
+                    : t(
+                        "{0} {1} added",
+                        f.number(Math.round(rangeAdded)),
+                        f.units.distance,
+                      )
                 }
               />
               <Metric
-                label="Per 1% of battery"
+                label={t("Per 1% of battery")}
                 value={f.cost(breakdown.perLevel)}
                 detail={
-                  levelsAdded === null ? undefined : `${levelsAdded}% added`
+                  levelsAdded === null
+                    ? undefined
+                    : t("{0}% added", levelsAdded)
                 }
               />
             </dl>
             {(tariff || estimatedFrom) && (
               <p className="mt-6 text-xs text-subtle">
-                {tariff && `The price at this place: ${tariff}. `}
+                {tariff && t("The price at this place: {0}. ", tariff)}
                 {estimatedFrom === "settings" && (
-                  <>Change the price in {settingsLink}.</>
+                  <>
+                    {t("Change the price in")} {settingsLink}
+                    {t(".")}
+                  </>
                 )}
                 {estimatedFrom === "geofence" &&
-                  "Change it in the geofence in TeslaMate."}
+                  t("Change it in the geofence in TeslaMate.")}
               </p>
             )}
           </Panel>
         )}
-        <Panel title="Power by battery level (kW)">
+        <Panel title={t("Power by battery level (kW)")}>
           {levelPower.length > 1 ? (
             <SeriesChart
               data={levelPower}
               xKey="level"
               xFormat="percent"
-              xLabel="Battery"
+              xLabel={t("Battery")}
               chartStyle={f.chartStyle}
               series={[
                 {
                   key: "power",
-                  label: "Power",
+                  label: t("Power"),
                   color: colors.power,
                   unit: "kW",
                   digits: 1,
@@ -387,12 +410,12 @@ export default async function ChargePage({
               height={280}
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Panel title="Battery and power">
+          <Panel title={t("Battery and power")}>
             {timeSeries.length > 1 ? (
               <SeriesChart
                 data={timeSeries}
@@ -402,14 +425,14 @@ export default async function ChargePage({
                 series={[
                   {
                     key: "battery",
-                    label: "Battery",
+                    label: t("Battery"),
                     color: colors.battery,
                     unit: "%",
                     kind: "area",
                   },
                   {
                     key: "power",
-                    label: "Power",
+                    label: t("Power"),
                     color: colors.power,
                     unit: "kW",
                     digits: 1,
@@ -421,10 +444,10 @@ export default async function ChargePage({
                 yFormat="percent"
               />
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
-          <Panel title="Voltage and current">
+          <Panel title={t("Voltage and current")}>
             {timeSeries.length > 1 ? (
               <SeriesChart
                 data={timeSeries}
@@ -434,13 +457,13 @@ export default async function ChargePage({
                 series={[
                   {
                     key: "voltage",
-                    label: "Voltage",
+                    label: t("Voltage"),
                     color: colors.voltage,
                     unit: "V",
                   },
                   {
                     key: "current",
-                    label: "Current",
+                    label: t("Current"),
                     color: colors.current,
                     unit: "A",
                     digits: 1,
@@ -451,7 +474,7 @@ export default async function ChargePage({
                 rightDomain={[0, "auto"]}
               />
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
         </div>
@@ -461,7 +484,7 @@ export default async function ChargePage({
           preferences.maps === "show" && (
             <section className="overflow-hidden rounded-xl bg-card">
               <h2 className="px-5 pt-5 text-sm text-muted-foreground md:px-6 md:pt-6">
-                Location
+                {t("Location")}
               </h2>
               <div className="mt-4 h-72">
                 <LocationMap

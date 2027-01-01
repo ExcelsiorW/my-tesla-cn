@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Security report
-    url: https://github.com/woosal1337/my-tesla/security/advisories/new
-    about: Report a vulnerability privately.
+  - name: 安全问题 · Security reports
+    url: https://github.com/ExcelsiorW/my-tesla-cn/blob/main/SECURITY.md
+    about: 请勿公开敏感信息。Read how to report a vulnerability privately.

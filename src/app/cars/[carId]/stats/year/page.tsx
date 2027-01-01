@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -11,7 +12,7 @@ import { VisitedPlaces } from "@/components/visited-places";
 import { requireCar } from "@/lib/car-route";
 import { carPath } from "@/lib/car-slug";
 import { localDayKey } from "@/lib/insights";
-import { visitedPlaces } from "@/lib/places-data";
+import { yearPlaces } from "@/lib/places-data";
 import { placesFigures } from "@/lib/places-figures";
 import {
   biggestCharge,
@@ -23,14 +24,14 @@ import {
 } from "@/lib/stats-data";
 import { bucketRows } from "@/lib/stats-figures";
 import { cn } from "@/lib/utils";
-import { getFormatter } from "@/lib/viewer";
 import { busiest, monthName, pickYear, yearWindow } from "@/lib/year-review";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Year in review" };
-
-const shownPlaces = 5;
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Year in review") };
+}
 
 function RecordRow({
   label,
@@ -82,9 +83,11 @@ export default async function YearInReviewPage({
   params,
   searchParams,
 }: PageProps<"/cars/[carId]/stats/year">) {
+  const t = await getT();
+
   const [car, f, query] = await Promise.all([
     requireCar(params),
-    getFormatter(),
+    getWebFormatter(),
     searchParams,
   ]);
   const now = new Date();
@@ -102,21 +105,21 @@ export default async function YearInReviewPage({
 
   const header = (
     <div className="pt-6 md:pt-10">
-      <BackLink href={carPath(car, "/stats")} label="Stats" />
+      <BackLink href={carPath(car, "/stats")} label={t("Stats")} />
       <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[40px] leading-[1.2] font-medium">
-            Year in review
+            {t("Year in review")}
           </h1>
           {bounds && lastDay && (
             <p className="mt-2 text-sm text-muted-foreground tabular">
-              {f.date(bounds.from)} to {f.date(lastDay)}
+              {f.date(bounds.from)} {t("to")} {f.date(lastDay)}
             </p>
           )}
         </div>
         {year !== null && (
           <SegmentedLinks
-            label="Year"
+            label={t("Year")}
             active={String(year)}
             items={years.map((candidate) => ({
               id: String(candidate),
@@ -133,7 +136,9 @@ export default async function YearInReviewPage({
     return (
       <PageTransition>
         {header}
-        <p className="mt-10 text-sm text-subtle">No drive or charge yet.</p>
+        <p className="mt-10 text-sm text-subtle">
+          {t("No drive or charge yet.")}
+        </p>
       </PageTransition>
     );
   }
@@ -147,7 +152,7 @@ export default async function YearInReviewPage({
       statsBuckets(car.id, from, "day", f.timeZone, false, to),
       longestDrives(car.id, from, to),
       biggestCharge(car.id, from, to),
-      visitedPlaces(car.id, from, to),
+      yearPlaces(car.id, from, to),
     ]);
   const busiestMonth = busiest(months);
   const busiestDay = busiest(days);
@@ -162,8 +167,8 @@ export default async function YearInReviewPage({
 
       <div className="mt-12 grid grid-cols-1 gap-4">
         <Panel
-          title={`Distance (${f.units.distance})`}
-          action={<span className="text-xs text-subtle">Per month</span>}
+          title={t("Distance ({0})", f.units.distance)}
+          action={<span className="text-xs text-subtle">{t("Per month")}</span>}
         >
           {drives.drives ? (
             <SeriesChart
@@ -174,7 +179,7 @@ export default async function YearInReviewPage({
               series={[
                 {
                   key: "distance",
-                  label: "Distance",
+                  label: t("Distance"),
                   color: "var(--chart-1)",
                   unit: f.units.distance,
                   digits: 1,
@@ -185,34 +190,34 @@ export default async function YearInReviewPage({
               height={240}
             />
           ) : (
-            <PanelNote>No drive in this year.</PanelNote>
+            <PanelNote>{t("No drive in this year.")}</PanelNote>
           )}
         </Panel>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Panel title="Records">
+          <Panel title={t("Records")}>
             {busiestDay || busiestMonth || longestDrive || charge ? (
               <ol className="-mx-2">
                 {busiestMonth && (
                   <RecordRow
-                    label="Busiest month"
-                    title={monthName(busiestMonth.at, f.timeZone)}
-                    detail={`${f.duration(busiestMonth.minutes)} driving`}
+                    label={t("Busiest month")}
+                    title={monthName(busiestMonth.at, f.timeZone, f.language)}
+                    detail={t("{0} driving", f.duration(busiestMonth.minutes))}
                     value={f.distance(busiestMonth.distanceKm)}
                   />
                 )}
                 {busiestDay && (
                   <RecordRow
-                    label="Busiest day"
+                    label={t("Busiest day")}
                     title={f.day(busiestDay.at, now)}
-                    detail={`${f.duration(busiestDay.minutes)} driving`}
+                    detail={t("{0} driving", f.duration(busiestDay.minutes))}
                     value={f.distance(busiestDay.distanceKm)}
                     href={`${carPath(car, "/timeline")}?day=${localDayKey(busiestDay.at, f.timeZone)}`}
                   />
                 )}
                 {longestDrive && (
                   <RecordRow
-                    label="Longest drive"
+                    label={t("Longest drive")}
                     title={`${longestDrive.from} → ${longestDrive.to}`}
                     detail={`${f.date(longestDrive.startAt)} · ${f.duration(longestDrive.durationMin)}`}
                     value={f.distance(longestDrive.distanceKm)}
@@ -221,7 +226,7 @@ export default async function YearInReviewPage({
                 )}
                 {charge && (
                   <RecordRow
-                    label="Biggest charge"
+                    label={t("Biggest charge")}
                     title={charge.place}
                     detail={[
                       f.date(charge.startAt),
@@ -235,21 +240,21 @@ export default async function YearInReviewPage({
                 )}
               </ol>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
 
-          <Panel title="Top places">
+          <Panel title={t("Top places")}>
             {top.length ? (
               <VisitedPlaces
-                places={top.slice(0, shownPlaces)}
+                places={top}
                 mostVisits={mostVisits}
                 chargingKeys={chargingKeys}
                 f={f}
                 now={now}
               />
             ) : (
-              <PanelNote>No place in this year.</PanelNote>
+              <PanelNote>{t("No place in this year.")}</PanelNote>
             )}
           </Panel>
         </div>

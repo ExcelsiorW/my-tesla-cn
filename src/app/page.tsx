@@ -1,9 +1,11 @@
+import { getT } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { Landing } from "@/components/landing/landing";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { requireDashboard } from "@/lib/car-route";
 import { carPath } from "@/lib/car-slug";
 import { isDemoMode } from "@/lib/demo/mode";
 import { repositoryStars } from "@/lib/github";
@@ -32,6 +34,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 async function startCarPath(): Promise<string | null> {
+  await requireDashboard();
   const [{ defaultCar }, cars] = await Promise.all([
     getPreferences(),
     listCars(),
@@ -46,6 +49,8 @@ async function startCarPath(): Promise<string | null> {
 }
 
 export default async function Home() {
+  const t = await getT();
+
   await connection();
   if (isDemoMode()) {
     const structuredData = softwareApplication(siteUrl(process.env));
@@ -68,9 +73,10 @@ export default async function Home() {
   if (path !== null) redirect(path);
   return (
     <main className="mx-auto grid min-h-dvh max-w-md place-items-center px-5">
-      <EmptyState title="No cars yet">
-        Sign in to TeslaMate with your Tesla account. Your cars appear here
-        after TeslaMate finds them.
+      <EmptyState title={t("No cars yet")}>
+        {t(
+          "Sign in to TeslaMate with your Tesla account. Your cars appear here after TeslaMate finds them.",
+        )}
       </EmptyState>
     </main>
   );

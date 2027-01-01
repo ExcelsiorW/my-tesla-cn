@@ -199,32 +199,92 @@ export function median(values: number[]): number | null {
     : (sorted[middle - 1] + sorted[middle]) / 2;
 }
 
-export type CapacityPoint = { at: Date; kwh: number };
+export type CapacityPoint = {
+  at: Date;
+  kwh: number;
+  usableLevel: number;
+  limited: boolean;
+};
 
 export type BatteryCapacity = {
   nowKwh: number;
   bestKwh: number;
+  referenceKwh: number;
+  reference: "configured" | "initial" | "provisional";
+  sampleCount: number;
+  recentCount: number;
+  lastAt: Date;
+  recentLowKwh: number;
+  recentHighKwh: number;
   healthPercent: number | null;
   missingCharges: number;
 };
 
 export const healthCharges = 3;
+export const initialCharges = 10;
+const recentCharges = 5;
+
+function recentCapacity(points: CapacityPoint[]): number {
+  const weighted = points
+    .map(({ kwh, usableLevel, limited }, index) => ({
+      kwh,
+      weight: (index + 1) * usableLevel * (limited ? 0.5 : 1),
+    }))
+    .sort((a, b) => a.kwh - b.kwh);
+  const half = weighted.reduce((sum, row) => sum + row.weight, 0) / 2;
+  if (weighted.some((row) => row.weight >= half)) {
+    return median(weighted.map((row) => row.kwh))!;
+  }
+  let cumulative = 0;
+  for (const [index, row] of weighted.entries()) {
+    cumulative += row.weight;
+    if (cumulative === half) return (row.kwh + weighted[index + 1].kwh) / 2;
+    if (cumulative > half) return row.kwh;
+  }
+  return weighted.at(-1)!.kwh;
+}
 
 export function batteryCapacity(
   points: CapacityPoint[],
+  usableKwhNew: number | null = null,
 ): BatteryCapacity | null {
   const sorted = points
-    .filter((point) => point.kwh > 0)
+    .filter(
+      ({ kwh, at, usableLevel }) =>
+        Number.isFinite(kwh) &&
+        kwh > 0 &&
+        Number.isFinite(at.getTime()) &&
+        usableLevel > 0 &&
+        usableLevel <= 100,
+    )
     .sort((a, b) => a.at.getTime() - b.at.getTime());
   if (sorted.length === 0) return null;
-  const bestKwh = Math.max(...sorted.map((point) => point.kwh));
-  const nowKwh = median(sorted.slice(-5).map((point) => point.kwh)) ?? bestKwh;
+  const recent = sorted.slice(-recentCharges);
+  const nowKwh = recentCapacity(recent);
+  const configured =
+    usableKwhNew !== null && Number.isFinite(usableKwhNew) && usableKwhNew > 0;
+  const referenceKwh = configured
+    ? usableKwhNew
+    : median(sorted.slice(0, initialCharges).map((point) => point.kwh))!;
   const missingCharges = Math.max(0, healthCharges - sorted.length);
   return {
     nowKwh,
-    bestKwh,
+    bestKwh: sorted.reduce((best, point) => Math.max(best, point.kwh), 0),
+    referenceKwh,
+    reference: configured
+      ? "configured"
+      : sorted.length < initialCharges
+        ? "provisional"
+        : "initial",
+    sampleCount: sorted.length,
+    recentCount: recent.length,
+    lastAt: recent.at(-1)!.at,
+    recentLowKwh: Math.min(...recent.map((point) => point.kwh)),
+    recentHighKwh: Math.max(...recent.map((point) => point.kwh)),
     healthPercent:
-      missingCharges === 0 ? Math.min(100, (nowKwh / bestKwh) * 100) : null,
+      missingCharges === 0
+        ? Math.min(100, (nowKwh / referenceKwh) * 100)
+        : null,
     missingCharges,
   };
 }

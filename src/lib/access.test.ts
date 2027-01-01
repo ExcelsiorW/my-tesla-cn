@@ -16,21 +16,23 @@ const access = { teamDomain: "team.cloudflareaccess.com", audience: "aud-1" };
 let keys: JWTVerifyGetKey;
 let sign: (
   claims: Record<string, unknown>,
-  options?: { issuer?: string; audience?: string; expires?: string },
+  options?: { issuer?: string; audience?: string; expires?: string | null },
 ) => Promise<string>;
 
 beforeAll(async () => {
   const { publicKey, privateKey } = await generateKeyPair("RS256");
   const jwk = { ...(await exportJWK(publicKey)), kid: "key-1", alg: "RS256" };
   keys = createLocalJWKSet({ keys: [jwk] });
-  sign = (claims, options = {}) =>
-    new SignJWT(claims)
+  sign = (claims, options = {}) => {
+    const jwt = new SignJWT(claims)
       .setProtectedHeader({ alg: "RS256", kid: "key-1" })
       .setIssuer(options.issuer ?? "https://team.cloudflareaccess.com")
       .setAudience(options.audience ?? "aud-1")
-      .setIssuedAt()
-      .setExpirationTime(options.expires ?? "5m")
-      .sign(privateKey);
+      .setIssuedAt();
+    if (options.expires !== null)
+      jwt.setExpirationTime(options.expires ?? "5m");
+    return jwt.sign(privateKey);
+  };
 });
 
 describe("readAccessConfig", () => {
@@ -77,7 +79,7 @@ describe("verifyAccessToken", () => {
     expect(await verifyAccessToken(null, keys, access)).toEqual({ ok: false });
   });
 
-  test("refuses another audience, another issuer, and an old token", async () => {
+  test("requires the right audience, issuer and a future expiry", async () => {
     for (const token of [
       await sign({ email: "a@example.com" }, { audience: "other" }),
       await sign(
@@ -85,6 +87,7 @@ describe("verifyAccessToken", () => {
         { issuer: "https://evil.cloudflareaccess.com" },
       ),
       await sign({ email: "a@example.com" }, { expires: "-1m" }),
+      await sign({ email: "a@example.com" }, { expires: null }),
       "not.a.token",
     ]) {
       expect(await verifyAccessToken(token, keys, access)).toEqual({

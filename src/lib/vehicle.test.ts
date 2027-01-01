@@ -198,6 +198,33 @@ describe("placeLabel", () => {
       placeLabel(place, { placeNames: "geofence", addressDetail: "city" }),
     ).toBe("Home");
   });
+
+  test("keeps names and streets private when the city is missing", () => {
+    const place = { ...empty, name: "Office", road: "Central Avenue" };
+    const city = { placeNames: "address", addressDetail: "city" } as const;
+    expect(placeLabel(place, city)).toBe("Unknown place");
+    expect(placeLabel({ ...place, name: null }, city)).toBe("Unknown place");
+    expect(placeLabel({ ...place, geofence: "Home" }, city)).toBe(
+      "Unknown place",
+    );
+    expect(
+      placeLabel(
+        { ...place, geofence: "Home" },
+        { ...city, placeNames: "geofence" },
+      ),
+    ).toBe("Home");
+  });
+
+  test("uses only a city when the street is missing", () => {
+    const place = { ...empty, name: "Office", houseNumber: "11" };
+    const street = { placeNames: "address", addressDetail: "street" } as const;
+    expect(placeLabel(place, street)).toBe("Unknown place");
+    expect(placeLabel({ ...place, city: "Tempe" }, street)).toBe("Tempe");
+    expect(placeLabel({ ...place, road: "Oak Road" }, street)).toBe("Oak Road");
+    expect(placeLabel(place, { ...street, addressDetail: "full" })).toBe(
+      "Office",
+    );
+  });
 });
 
 describe("batteryCaption", () => {

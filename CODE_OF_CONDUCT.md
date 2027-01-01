@@ -18,6 +18,6 @@ These actions are not acceptable:
 
 ## Enforcement
 
-Report unacceptable behavior to the maintainers through a private security report on GitHub. Read [SECURITY.md](SECURITY.md) for the steps. The maintainers review each report and keep the reporter's identity private.
+Use [GitHub’s abuse reporting tools](https://docs.github.com/en/communities/maintaining-your-safety-on-github/reporting-abuse-or-spam) to report harassment, spam or exposure of private information. Avoid repeating personal information in public. For software vulnerabilities, follow [SECURITY.md](SECURITY.md).
 
 The maintainers can remove comments, commits, and issues that break this code, and can block a contributor for a time or for always.

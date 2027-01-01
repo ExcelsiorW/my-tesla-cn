@@ -1,3 +1,4 @@
+import { english, type Translate } from "./language";
 import type { Formatter } from "./format";
 import { leakTrend, type SlowLeak } from "./tire-leak";
 
@@ -43,39 +44,50 @@ export function assessConsumption(
   f: Formatter,
   distanceKm: number | null = null,
 ): Assessment | null {
+  const t = f.t;
+
   if (whPerKm === null || ratedWhPerKm === null || ratedWhPerKm <= 0) {
     return null;
   }
   if (distanceKm !== null && distanceKm < minimumDriveKm) return null;
   const ratio = whPerKm / ratedWhPerKm;
   const change = Math.round(Math.abs(ratio - 1) * 100);
-  const expected = `The rated value of this car is ${f.efficiency(ratedWhPerKm)}. On real roads, most cars use 15 to 35% more.`;
+  const expected = t(
+    "The rated value of this car is {0}. On real roads, most cars use 15 to 35% more.",
+    f.efficiency(ratedWhPerKm),
+  );
   if (ratio <= clearlyBelowRated) {
     return {
       tone: "good",
-      verdict: "Better than rated",
+      verdict: t("Better than rated"),
       expected,
-      meaning: `You used ${change}% less energy than the rated value.`,
+      meaning: t("You used {0}% less energy than the rated value.", change),
     };
   }
   if (ratio <= 1 + typicalExtraUse) {
     return {
       tone: "typical",
-      verdict: "Typical",
+      verdict: t("Typical"),
       expected,
       meaning:
         change === 0
-          ? "You used the rated amount of energy."
+          ? t("You used the rated amount of energy.")
           : ratio < 1
-            ? `You used ${change}% less energy than the rated value.`
-            : `You used ${change}% more energy than the rated value. This is normal on real roads.`,
+            ? t("You used {0}% less energy than the rated value.", change)
+            : t(
+                "You used {0}% more energy than the rated value. This is normal on real roads.",
+                change,
+              ),
     };
   }
   return {
     tone: "bad",
-    verdict: "High",
+    verdict: t("High"),
     expected,
-    meaning: `You used ${change}% more energy than the rated value. Cold weather, high speed, short trips, and heating raise the use.`,
+    meaning: t(
+      "You used {0}% more energy than the rated value. Cold weather, high speed, short trips, and heating raise the use.",
+      change,
+    ),
   };
 }
 
@@ -103,76 +115,116 @@ export function assessBatteryHealth(
   odometerKm: number | null,
   f: Formatter,
 ): Assessment | null {
+  const t = f.t;
+
   if (healthPercent === null || odometerKm === null) return null;
   const share = (value: number) => `${f.number(value, 1)}%`;
   const average = expectedHealth(odometerKm);
   const gap = healthPercent - average;
   const points = Math.round(Math.abs(gap));
-  const under = `${points} ${points === 1 ? "point" : "points"} under the average`;
-  const expected = `About ${share(average)} at ${f.distance(odometerKm)}. Tesla fleet data shows about 85% after 320,000 km for Model 3 and Model Y.`;
+  const under = t(
+    "{0} {1} under the average",
+    points,
+    t(points === 1 ? "point" : "points"),
+  );
+  const expected = t(
+    "About {0} at {1}. Tesla fleet data shows about 85% after 320,000 km for Model 3 and Model Y.",
+    share(average),
+    f.distance(odometerKm),
+  );
   if (gap >= 0) {
     return {
       tone: "good",
-      verdict: "At or above average",
+      verdict: t("At or above average"),
       expected,
-      meaning: `Your battery keeps ${share(healthPercent)} of its capacity, at or above the average for this distance.`,
+      meaning: t(
+        "Your battery keeps {0} of its capacity, at or above the average for this distance.",
+        share(healthPercent),
+      ),
     };
   }
   if (gap >= -1) {
     return {
       tone: "good",
-      verdict: "At average",
+      verdict: t("At average"),
       expected,
-      meaning: `Your battery keeps ${share(healthPercent)} of its capacity, within 1 point of the average for this distance.`,
+      meaning: t(
+        "Your battery keeps {0} of its capacity, within 1 point of the average for this distance.",
+        share(healthPercent),
+      ),
     };
   }
   if (gap >= -6) {
     return {
       tone: "typical",
-      verdict: "Close to average",
+      verdict: t("Close to average"),
       expected,
-      meaning: `Your battery keeps ${share(healthPercent)}, ${under}. The estimate can move by 2 to 3 points.`,
+      meaning: t(
+        "Your battery keeps {0}, {1}. The estimate can move by 2 to 3 points.",
+        share(healthPercent),
+        under,
+      ),
     };
   }
   return {
     tone: "bad",
-    verdict: "Below average",
+    verdict: t("Below average"),
     expected,
-    meaning: `Your battery keeps ${share(healthPercent)}, ${under} for this distance. A Tesla service center can test the battery.`,
+    meaning: t(
+      "Your battery keeps {0}, {1} for this distance. A Tesla service center can test the battery.",
+      share(healthPercent),
+      under,
+    ),
   };
 }
 
 export function assessChargingEfficiency(
   efficiencyPercent: number | null,
   fast: boolean,
+  t: Translate = english,
 ): Assessment | null {
   if (efficiencyPercent === null) return null;
   const [low, high] = fast ? [88, 95] : [80, 90];
   const expected = fast
-    ? "A DC fast charge usually stores 92 to 97% of the energy from the charger."
-    : "An AC charge usually stores 85 to 92% of the energy from the wall. ADAC measured 85% at a household socket and 92% at an 11 kW wallbox for a Model 3.";
+    ? t(
+        "A DC fast charge usually stores 92 to 97% of the energy from the charger.",
+      )
+    : t(
+        "An AC charge usually stores 85 to 92% of the energy from the wall. ADAC measured 85% at a household socket and 92% at an 11 kW wallbox for a Model 3.",
+      );
   const lost = percent(100 - efficiencyPercent);
   if (efficiencyPercent >= high) {
     return {
       tone: "good",
-      verdict: "Low losses",
+      verdict: t("Low losses"),
       expected,
-      meaning: `${percent(efficiencyPercent)} of the energy went into the battery. Only ${lost} became heat.`,
+      meaning: t(
+        "{0} of the energy went into the battery. Only {1} became heat.",
+        percent(efficiencyPercent),
+        lost,
+      ),
     };
   }
   if (efficiencyPercent >= low) {
     return {
       tone: "typical",
-      verdict: "Normal losses",
+      verdict: t("Normal losses"),
       expected,
-      meaning: `${percent(efficiencyPercent)} of the energy went into the battery, and ${lost} became heat.`,
+      meaning: t(
+        "{0} of the energy went into the battery, and {1} became heat.",
+        percent(efficiencyPercent),
+        lost,
+      ),
     };
   }
   return {
     tone: "bad",
-    verdict: "High losses",
+    verdict: t("High losses"),
     expected,
-    meaning: `Only ${percent(efficiencyPercent)} of the energy went into the battery. A low charging power, a cold battery, or a car that stays awake adds losses.`,
+    meaning: t(
+      "Only {0} of the energy went into the battery. A low charging power, a cold battery, or a car that stays awake adds losses.",
+      percent(efficiencyPercent),
+    ),
   };
 }
 
@@ -180,31 +232,37 @@ export function assessIdleLoss(
   levelPerDay: number | null,
   f: Formatter,
 ): Assessment | null {
+  const t = f.t;
+
   if (levelPerDay === null) return null;
-  const expected =
-    "A parked Tesla that sleeps loses about 1% a day. Sentry Mode and Cabin Overheat Protection raise the loss to 3 to 5% a day.";
+  const expected = t(
+    "A parked Tesla that sleeps loses about 1% a day. Sentry Mode and Cabin Overheat Protection raise the loss to 3 to 5% a day.",
+  );
   const loss = `${f.number(levelPerDay, 1)}%`;
   if (levelPerDay <= 1) {
     return {
       tone: "good",
-      verdict: "Low drain",
+      verdict: t("Low drain"),
       expected,
-      meaning: `The car lost ${loss} a day while it stood parked.`,
+      meaning: t("The car lost {0} a day while it stood parked.", loss),
     };
   }
   if (levelPerDay <= 3) {
     return {
       tone: "typical",
-      verdict: "Normal drain",
+      verdict: t("Normal drain"),
       expected,
-      meaning: `The car lost ${loss} a day while it stood parked.`,
+      meaning: t("The car lost {0} a day while it stood parked.", loss),
     };
   }
   return {
     tone: "bad",
-    verdict: "High drain",
+    verdict: t("High drain"),
     expected,
-    meaning: `The car lost ${loss} a day while it stood parked. Check Sentry Mode, Cabin Overheat Protection, and apps that wake the car.`,
+    meaning: t(
+      "The car lost {0} a day while it stood parked. Check Sentry Mode, Cabin Overheat Protection, and apps that wake the car.",
+      loss,
+    ),
   };
 }
 
@@ -212,60 +270,73 @@ export function assessIdlePower(
   watts: number | null,
   f: Formatter,
 ): Assessment | null {
+  const t = f.t;
+
   if (watts === null) return null;
-  const expected =
-    "A sleeping Tesla uses about 10 to 30 W. Sentry Mode uses about 100 to 350 W.";
+  const expected = t(
+    "A sleeping Tesla uses about 10 to 30 W. Sentry Mode uses about 100 to 350 W.",
+  );
   const power = `${f.number(Math.round(watts))} W`;
   if (watts <= 30) {
     return {
       tone: "good",
-      verdict: "Low power",
+      verdict: t("Low power"),
       expected,
-      meaning: `The car used ${power} on average while it stood parked.`,
+      meaning: t("The car used {0} on average while it stood parked.", power),
     };
   }
   if (watts <= 150) {
     return {
       tone: "typical",
-      verdict: "Normal power",
+      verdict: t("Normal power"),
       expected,
-      meaning: `The car used ${power} on average while it stood parked.`,
+      meaning: t("The car used {0} on average while it stood parked.", power),
     };
   }
   return {
     tone: "bad",
-    verdict: "High power",
+    verdict: t("High power"),
     expected,
-    meaning: `The car used ${power} on average while it stood parked. Sentry Mode, Cabin Overheat Protection, or an app that keeps the car awake uses this power.`,
+    meaning: t(
+      "The car used {0} on average while it stood parked. Sentry Mode, Cabin Overheat Protection, or an app that keeps the car awake uses this power.",
+      power,
+    ),
   };
 }
 
-export function assessAsleep(share: number | null): Assessment | null {
+export function assessAsleep(
+  share: number | null,
+  t: Translate = english,
+): Assessment | null {
   if (share === null) return null;
-  const expected =
-    "With Sentry Mode off, a parked Tesla sleeps 80% of the time or more.";
+  const expected = t(
+    "With Sentry Mode off, a parked Tesla sleeps 80% of the time or more.",
+  );
   const asleep = percent(share * 100);
   if (share >= 0.8) {
     return {
       tone: "good",
-      verdict: "Sleeps well",
+      verdict: t("Sleeps well"),
       expected,
-      meaning: `The car slept ${asleep} of the parked time.`,
+      meaning: t("The car slept {0} of the parked time.", asleep),
     };
   }
   if (share >= 0.4) {
     return {
       tone: "typical",
-      verdict: "Sleeps part of the time",
+      verdict: t("Sleeps part of the time"),
       expected,
-      meaning: `The car slept ${asleep} of the parked time.`,
+      meaning: t("The car slept {0} of the parked time.", asleep),
     };
   }
   return {
     tone: "bad",
-    verdict: "Stays awake",
+    verdict: t("Stays awake"),
     expected,
-    meaning: `The car slept only ${asleep} of the parked time. Sentry Mode, Cabin Overheat Protection, or an app keeps it awake.`,
+    meaning: t(
+      "The car slept only {0} of the parked time. Sentry Mode, Cabin Overheat Protection, or an app keeps it awake.",
+      asleep,
+    ),
   };
 }
 
@@ -283,6 +354,8 @@ export function assessTirePressure(
   f: Formatter,
   outsideCelsius: number | null = null,
 ): Assessment | null {
+  const t = f.t;
+
   if (bar === null) return null;
   const target = expectedTireBar(outsideCelsius);
   const low = Math.min(target, recommendedBar);
@@ -292,43 +365,73 @@ export function assessTirePressure(
   const temperature = f.temperature(outsideCelsius);
   const edge = (value: number) =>
     value === recommendedBar
-      ? "the recommended value"
-      : `the ${f.pressure(value)} expected at ${temperature}`;
+      ? t("the recommended value")
+      : t("the {0} expected at {1}", f.pressure(value), temperature);
   const atTemperature =
     outsideCelsius === null || f.pressure(target) === f.pressure(recommendedBar)
       ? ""
-      : ` At ${temperature} outside, a tire set to ${f.pressure(recommendedBar)} at ${f.temperature(setAtCelsius)} reads about ${f.pressure(target)}.`;
+      : t(
+          " At {0} outside, a tire set to {1} at {2} reads about {3}.",
+          temperature,
+          f.pressure(recommendedBar),
+          f.temperature(setAtCelsius),
+          f.pressure(target),
+        );
   const coldAdvice =
     target < recommendedBar - 0.15
-      ? ` Tesla still asks for ${f.pressure(recommendedBar)} cold in any weather.`
+      ? t(
+          " Tesla still asks for {0} cold in any weather.",
+          f.pressure(recommendedBar),
+        )
       : "";
-  const expected = `Tesla gives ${f.pressure(recommendedBar)} cold for most Model 3 and Model Y wheels. The label in the door frame gives the value for your wheels. The pressure changes about ${f.pressure(barPerCelsius * 6)} for each 6 °C (10 °F) of outside temperature, and warm tires read up to ${f.pressure(0.3)} more.${atTemperature}${coldAdvice}`;
-  const side = `${f.pressure(off)} ${gap < 0 ? "under" : "over"} ${edge(gap < 0 ? low : high)}`;
+  const expected = t(
+    "Tesla gives {0} cold for most Model 3 and Model Y wheels. The label in the door frame gives the value for your wheels. The pressure changes about {1} for each 6 °C (10 °F) of outside temperature, and warm tires read up to {2} more.{3}{4}",
+    f.pressure(recommendedBar),
+    f.pressure(barPerCelsius * 6),
+    f.pressure(0.3),
+    atTemperature,
+    coldAdvice,
+  );
+  const side = t(
+    "{0} {1} {2}",
+    f.pressure(off),
+    t(gap < 0 ? "under" : "over"),
+    edge(gap < 0 ? low : high),
+  );
   if (off <= 0.15) {
-    const range = `${f.pressure(low)} to ${f.pressure(high)}`;
+    const range = t("{0} to {1}", f.pressure(low), f.pressure(high));
     return {
       tone: "good",
-      verdict: "Correct pressure",
+      verdict: t("Correct pressure"),
       expected,
       meaning:
         f.pressure(low) === f.pressure(high)
-          ? `${f.pressure(bar)} is close to the recommended value.`
-          : `${f.pressure(bar)} is in the range for ${temperature}: ${range}.`,
+          ? t("{0} is close to the recommended value.", f.pressure(bar))
+          : t(
+              "{0} is in the range for {1}: {2}.",
+              f.pressure(bar),
+              temperature,
+              range,
+            ),
     };
   }
   if (off <= 0.35) {
     return {
       tone: "typical",
-      verdict: "Slightly off",
+      verdict: t("Slightly off"),
       expected,
-      meaning: `${f.pressure(bar)} is ${side}.`,
+      meaning: t("{0} is {1}.", f.pressure(bar), side),
     };
   }
   return {
     tone: "bad",
-    verdict: "Check the pressure",
+    verdict: t("Check the pressure"),
     expected,
-    meaning: `${f.pressure(bar)} is ${side}. A correct pressure saves energy and tire wear.`,
+    meaning: t(
+      "{0} is {1}. A correct pressure saves energy and tire wear.",
+      f.pressure(bar),
+      side,
+    ),
   };
 }
 
@@ -339,66 +442,84 @@ export function assessTire(
   f: Formatter,
   outsideCelsius: number | null = null,
 ): Assessment | null {
+  const t = f.t;
+
   const pressure = assessTirePressure(bar, f, outsideCelsius);
   const leak = leaks.find((item) => item.tire === tire);
   if (!pressure || !leak) return pressure;
-  const meaning = `${pressure.meaning} The tire is ${leakTrend(leak, (value) => f.pressure(value))}`;
+  const meaning = t(
+    "{0} The tire is {1}",
+    pressure.meaning,
+    leakTrend(leak, (value) => f.pressure(value), f.t),
+  );
   return pressure.tone === "bad"
     ? { ...pressure, meaning }
-    : { ...pressure, tone: "warning", verdict: "Possible slow leak", meaning };
+    : {
+        ...pressure,
+        tone: "warning",
+        verdict: t("Possible slow leak"),
+        meaning,
+      };
 }
 
 export function assessBatteryLevel(
   level: number | null,
   charging: boolean,
+  t: Translate = english,
 ): Assessment | null {
   if (level === null) return null;
-  const expected =
-    "Tesla advises to keep the battery above 20% in daily use, and to charge before it gets low.";
+  const expected = t(
+    "Tesla advises to keep the battery above 20% in daily use, and to charge before it gets low.",
+  );
   if (level < 20 && !charging) {
     return {
       tone: "bad",
-      verdict: "Low battery",
+      verdict: t("Low battery"),
       expected,
-      meaning: `${Math.round(level)}% is left. Charge soon.`,
+      meaning: t("{0}% is left. Charge soon.", Math.round(level)),
     };
   }
   return {
     tone: "typical",
-    verdict: charging ? "Charging" : "Normal level",
+    verdict: charging ? t("Charging") : t("Normal level"),
     expected,
-    meaning: `${Math.round(level)}% is left.`,
+    meaning: t("{0}% is left.", Math.round(level)),
   };
 }
 
 export function assessVoltage(
   volts: number | null,
   fast: boolean,
+  t: Translate = english,
 ): Assessment | null {
   if (volts === null || fast) return null;
-  const expected =
-    "The grid gives 230 V with a tolerance of 10%, so 207 to 253 V, under the EN 50160 norm.";
+  const expected = t(
+    "The grid gives 230 V with a tolerance of 10%, so 207 to 253 V, under the EN 50160 norm.",
+  );
   const value = `${Math.round(volts)} V`;
   if (volts < 207) {
     return {
       tone: "bad",
-      verdict: "Low voltage",
+      verdict: t("Low voltage"),
       expected,
-      meaning: `${value} is under 207 V. A long or thin cable, or a weak supply, lowers the voltage and slows the charge.`,
+      meaning: t(
+        "{0} is under 207 V. A long or thin cable, or a weak supply, lowers the voltage and slows the charge.",
+        value,
+      ),
     };
   }
   if (volts > 253) {
     return {
       tone: "bad",
-      verdict: "High voltage",
+      verdict: t("High voltage"),
       expected,
-      meaning: `${value} is over 253 V, above the grid norm.`,
+      meaning: t("{0} is over 253 V, above the grid norm.", value),
     };
   }
   return {
     tone: "typical",
-    verdict: "Normal voltage",
+    verdict: t("Normal voltage"),
     expected,
-    meaning: `${value} is in the normal range.`,
+    meaning: t("{0} is in the normal range.", value),
   };
 }

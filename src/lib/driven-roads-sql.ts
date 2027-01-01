@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { sampleEvenly } from "./route";
 
 const cellsPerDegree = 200;
 const drivesPerPlacePair = 3;
@@ -64,5 +65,34 @@ export function drivenPointsQuery(
         or p.id in (select end_position_id from chosen)
       )
     order by p.drive_id, p.date, p.id
+  `;
+}
+
+const tripPointLimit = 50_000;
+
+export function tripPointsQuery(
+  sql: postgres.Sql,
+  options: { carId: number; driveIds: number[]; pointsPerDrive: number },
+) {
+  const ids = sampleEvenly(options.driveIds, tripPointLimit / 2);
+  const limit = Math.min(
+    options.pointsPerDrive,
+    Math.floor(tripPointLimit / Math.max(1, ids.length)),
+  );
+  const intervals = Math.max(1, limit - 1);
+  return sql<DrivenPointRow[]>`
+    select "driveId", lng, lat
+    from (
+      select
+        drive_id::int as "driveId",
+        longitude::float8 as lng,
+        latitude::float8 as lat,
+        row_number() over (partition by drive_id order by date, id) as n,
+        count(*) over (partition by drive_id) as total
+      from positions
+      where car_id = ${options.carId} and drive_id = any(${ids}::int[])
+    ) points
+    where ((n - 1) * ${intervals}::bigint) % greatest(1, total - 1) < ${intervals}::bigint
+    order by "driveId", n
   `;
 }

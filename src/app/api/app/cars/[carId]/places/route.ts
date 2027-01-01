@@ -24,8 +24,8 @@ export async function GET(
   const from = periodStart(period, now);
   const [visited, charging, geofences, routes, areas, roads] =
     await Promise.all([
-      visitedPlaces(car.id, from),
-      chargingPlaces(car.id, from),
+      visitedPlaces(car.id, from, showMaps),
+      chargingPlaces(car.id, from, showMaps),
       geofenceList(),
       frequentRoutes(car.id, from, f.timeZone),
       areasVisited(car.id, from),

@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import { BackLink } from "@/components/back-link";
 import { ChargerBadge } from "@/components/charger-badge";
@@ -26,7 +27,7 @@ import {
   chargeHistory,
   chargeLegs,
   chargeTime,
-  chargeTimeTitle,
+  chargeTimeHistoryDays,
   type ChargeLeg,
   type LevelTime,
 } from "@/lib/charge-time";
@@ -35,11 +36,14 @@ import { periodStart, readPeriod, weekGrid } from "@/lib/insights";
 import { chargingPlaces } from "@/lib/places-data";
 import { carSnapshot } from "@/lib/queries";
 import { driveTotals } from "@/lib/stats-data";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Charging insights" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Charging insights") };
+}
 
 const curveColors = [
   "var(--charge)",
@@ -59,6 +63,8 @@ function TypeCard({
   totals: ChargeTypeTotals | undefined;
   f: Formatter;
 }) {
+  const t = f.t;
+
   const perKwh = totals ? costPerKwh(totals.cost, totals.costedKwh) : null;
   return (
     <div className="rounded-xl bg-card p-5">
@@ -68,9 +74,9 @@ function TypeCard({
       </p>
       <p className="mt-1 text-sm text-subtle tabular">
         {totals?.sessions ?? 0}{" "}
-        {totals?.sessions === 1 ? "session" : "sessions"}
+        {t(totals?.sessions === 1 ? "session" : "sessions")}
         {totals && totals.cost !== null && ` · ${f.cost(totals.cost)}`}
-        {perKwh !== null && ` · ${f.cost(perKwh)} per kWh`}
+        {perKwh !== null && t(" · {0} per kWh", f.cost(perKwh))}
       </p>
     </div>
   );
@@ -89,14 +95,17 @@ function ChargeTimes({
   legs: ChargeLeg[];
   f: Formatter;
 }) {
+  const t = f.t;
+
   const history = chargeHistory(levels, fast);
   if (!history) return null;
   return (
     <div className="min-w-0">
       <h3 className="text-sm font-medium">{label}</h3>
       <p className="mt-0.5 text-xs text-subtle tabular">
-        {history.sessions} {history.sessions === 1 ? "charge" : "charges"} ·{" "}
-        {history.from}% to {history.to}%
+        {history.sessions} {t(history.sessions === 1 ? "charge" : "charges")} ·{" "}
+        {history.from}
+        {t("% to")} {history.to}%
       </p>
       <ul className="mt-3 divide-y divide-border">
         {legs.map((leg) => {
@@ -110,7 +119,7 @@ function ChargeTimes({
                 {leg.from}% → {leg.to}%
                 {leg.current && (
                   <span className="block text-xs text-subtle">
-                    From the level now
+                    {t("From the level now")}
                   </span>
                 )}
               </span>
@@ -120,11 +129,11 @@ function ChargeTimes({
                     {f.duration(time.typicalMin)}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    Slow {f.duration(time.slowMin)}
+                    {t("Slow")} {f.duration(time.slowMin)}
                   </span>
                 </span>
               ) : (
-                <span className="text-subtle">No record</span>
+                <span className="text-subtle">{t("No record")}</span>
               )}
             </li>
           );
@@ -138,9 +147,11 @@ export default async function ChargingInsightsPage({
   params,
   searchParams,
 }: PageProps<"/cars/[carId]/charging/insights">) {
+  const t = await getT();
+
   const [car, f, preferences, query] = await Promise.all([
     requireCar(params),
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
     searchParams,
   ]);
@@ -178,10 +189,10 @@ export default async function ChargingInsightsPage({
   return (
     <PageTransition>
       <div className="pt-6 md:pt-10">
-        <BackLink href={carPath(car, "/charging")} label="Charging" />
+        <BackLink href={carPath(car, "/charging")} label={t("Charging")} />
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-[40px] leading-[1.2] font-medium">
-            Charging insights
+            {t("Charging insights")}
           </h1>
           <PeriodLinks
             base={carPath(car, "/charging/insights")}
@@ -191,42 +202,46 @@ export default async function ChargingInsightsPage({
       </div>
 
       {sessions === 0 ? (
-        <p className="mt-10 text-sm text-subtle">No charge in this period.</p>
+        <p className="mt-10 text-sm text-subtle">
+          {t("No charge in this period.")}
+        </p>
       ) : (
         <>
           <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
-            <Metric size="lg" label="Sessions" value={sessions} />
+            <Metric size="lg" label={t("Sessions")} value={sessions} />
             <Metric
               size="lg"
-              label="Energy added"
+              label={t("Energy added")}
               value={f.number(addedKwh, 0)}
               unit="kWh"
             />
             <Metric
               size="lg"
-              label="Cost per kWh"
+              label={t("Cost per kWh")}
               value={perKwh === null ? "—" : f.cost(perKwh)}
-              detail={cost === null ? undefined : `${f.cost(cost)} in total`}
+              detail={
+                cost === null ? undefined : t("{0} in total", f.cost(cost))
+              }
             />
             <Metric
               size="lg"
-              label={`Cost per 100 ${f.units.distance}`}
+              label={t("Cost per 100 {0}", f.units.distance)}
               value={
                 perDistance === null
                   ? "—"
                   : f.cost((perDistance * hundred) / 100)
               }
-              detail={`${f.distance(drives.distanceKm)} driven`}
+              detail={t("{0} driven", f.distance(drives.distanceKm))}
             />
           </dl>
 
           <div className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-2">
-            <TypeCard label="AC charging" totals={ac} f={f} />
-            <TypeCard label="DC fast charging" totals={dc} f={f} />
+            <TypeCard label={t("AC charging")} totals={ac} f={f} />
+            <TypeCard label={t("DC fast charging")} totals={dc} f={f} />
           </div>
 
           <div className="mt-4 grid grid-cols-1 gap-4">
-            <Panel title="DC charging curves (kW)">
+            <Panel title={t("DC charging curves (kW)")}>
               {curveData.keys.length ? (
                 <SeriesChart
                   data={curveData.rows}
@@ -242,22 +257,27 @@ export default async function ChargingInsightsPage({
                   yDomain={[0, "auto"]}
                 />
               ) : (
-                <PanelNote>No DC fast charge in this period.</PanelNote>
+                <PanelNote>{t("No DC fast charge in this period.")}</PanelNote>
               )}
             </Panel>
-            <Panel title={chargeTimeTitle}>
+            <Panel
+              title={t(
+                "Charging time, last {0} years",
+                chargeTimeHistoryDays / 365,
+              )}
+            >
               {levelTimes.length ? (
                 <>
                   <div className="grid grid-cols-1 gap-x-10 gap-y-8 md:grid-cols-2">
                     <ChargeTimes
-                      label="DC fast charging"
+                      label={t("DC fast charging")}
                       fast
                       levels={levelTimes}
                       legs={legs}
                       f={f}
                     />
                     <ChargeTimes
-                      label="AC charging"
+                      label={t("AC charging")}
                       fast={false}
                       levels={levelTimes}
                       legs={legs}
@@ -265,19 +285,22 @@ export default async function ChargingInsightsPage({
                     />
                   </div>
                   <p className="mt-5 text-xs text-subtle">
-                    The time that past charges spent at each battery percent.
-                    The slow time fits a cold battery or a busy charger.
+                    {t(
+                      "The time that past charges spent at each battery percent. The slow time fits a cold battery or a busy charger.",
+                    )}
                   </p>
                 </>
               ) : (
-                <PanelNote>No record yet.</PanelNote>
+                <PanelNote>{t("No record yet.")}</PanelNote>
               )}
             </Panel>
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <Panel
-                title="When the car charges"
+                title={t("When the car charges")}
                 action={
-                  <span className="text-xs text-subtle">Charge starts</span>
+                  <span className="text-xs text-subtle">
+                    {t("Charge starts")}
+                  </span>
                 }
               >
                 <WeekHeatmap
@@ -286,7 +309,7 @@ export default async function ChargingInsightsPage({
                   hourLabel={(hour) => f.hour(hour)}
                 />
               </Panel>
-              <Panel title="Top charging places">
+              <Panel title={t("Top charging places")}>
                 {places.length ? (
                   <ol className="-mx-2">
                     {places.map((place) => {
@@ -308,9 +331,9 @@ export default async function ChargingInsightsPage({
                             </span>
                             <span className="block text-sm text-subtle tabular">
                               {place.sessions}{" "}
-                              {place.sessions === 1 ? "session" : "sessions"}
+                              {t(place.sessions === 1 ? "session" : "sessions")}
                               {placePerKwh !== null &&
-                                ` · ${f.cost(placePerKwh)} per kWh`}
+                                t(" · {0} per kWh", f.cost(placePerKwh))}
                             </span>
                           </span>
                           <span className="shrink-0 text-right tabular">
@@ -328,7 +351,7 @@ export default async function ChargingInsightsPage({
                     })}
                   </ol>
                 ) : (
-                  <PanelNote>No charging place yet.</PanelNote>
+                  <PanelNote>{t("No charging place yet.")}</PanelNote>
                 )}
               </Panel>
             </div>

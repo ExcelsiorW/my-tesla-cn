@@ -4,6 +4,24 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 ## [Unreleased]
 
+### ExcelsiorW/my-tesla-cn
+
+This repository modifies [woosal1337/my-tesla at `5fcdbcd`](https://github.com/woosal1337/my-tesla/commit/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66), four commits after the upstream `v2.5.0` tag. The package version remains 2.5.0. Use the Git revision to identify a build. [Compare this branch with its upstream base](https://github.com/ExcelsiorW/my-tesla-cn/compare/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66...main).
+
+| Date | 本仓库改动 | Changes in this repository |
+|---|---|---|
+| 2027-01-01 | 公开中英文版本，更新安装命令和源码链接，将静态站点部署改为手动触发。 | Published the bilingual edition, updated installation and source links, and made static site deployment manual. |
+| 2027-01-01 | 网页地图跟随界面语言显示中文地名，保留自定义地点和历史地址。 | Web maps now prefer Chinese labels in Simplified Chinese mode. Saved addresses and geofences remain unchanged. |
+| 2027-01-01 | 将首页拆分为[默认中文](README.md)和[英文](README.en.md)两版，更新车辆概览截图，修订中文指南和电池页文案。 | Split the README into Chinese (default) and English editions, refreshed the Overview screenshots and clarified the Chinese guide and battery labels. |
+| 2027-01-01 | 安装示例改用本地镜像，整理 Agent 指引，补充第三方声明和地图署名。在「设置 → 项目源码」查看源码、许可和上游差异。 | Added local image instructions, focused agent guides, third-party notices, map credits and [source and comparison links](docs/decisions/0051-source-links.md) in web Settings. |
+| 2026-12-31 | 网页、手机应用的电池摘要和行车看板共用健康度估算，标明基准和近期估值范围。 | Shared [battery health estimates](docs/decisions/0050-battery-health.md) across the web, app API and a local command. Added a [Python example](docs/examples/mobile-dash/README.md). |
+| 2026-12-31 | 限制会话和日历链接的权限，按显示设置减少位置数据读取，收紧部署权限。升级请[替换旧订阅](docs/security-review.zh-CN.md#上线前先做这几件事)。 | Updated [session and location handling](docs/decisions/0049-session-and-location-boundaries.md), reduced deployment privileges and pinned Actions. [Replace old subscriptions](docs/upgrading.md#security-update). |
+| 2026-12-31 | 网页支持简体中文、英文和跟随浏览器，保留原生应用的接口格式。 | Added [web language selection](docs/decisions/0048-web-language.md) with an account preference and browser fallback. |
+
+### Upstream history
+
+The removal below and the numbered releases that follow are from [the original project](https://github.com/woosal1337/my-tesla/blob/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66/CHANGELOG.md).
+
 ### Removed
 
 - The demo and the main app send no visitor events.
@@ -344,7 +362,7 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 - README screenshots of every page.
 - Documentation for installation, the database role, authentication, configuration, privacy, upgrades, and troubleshooting.
 
-[Unreleased]: https://github.com/woosal1337/my-tesla/compare/v2.5.0...HEAD
+[Unreleased]: https://github.com/ExcelsiorW/my-tesla-cn/compare/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66...main
 [2.5.0]: https://github.com/woosal1337/my-tesla/compare/v2.4.0...v2.5.0
 [2.4.0]: https://github.com/woosal1337/my-tesla/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/woosal1337/my-tesla/compare/v2.2.2...v2.3.0

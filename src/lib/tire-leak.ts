@@ -1,3 +1,4 @@
+import { english, type Translate } from "./language";
 type TireKey = "frontLeft" | "frontRight" | "rearLeft" | "rearRight";
 
 export type TireDay = { at: Date } & Record<TireKey, number | null>;
@@ -74,13 +75,23 @@ export function slowLeaks(
 export function leakTrend(
   leak: SlowLeak,
   pressure: (bar: number) => string,
+  t: Translate = english,
 ): string {
-  return `down ${pressure(leak.dropBar)} against the other tires in ${leak.days} days. Check it for a slow leak.`;
+  return t(
+    "down {0} against the other tires in {1} days. Check it for a slow leak.",
+    pressure(leak.dropBar),
+    leak.days,
+  );
 }
 
 export function leakWarning(
   leak: SlowLeak,
   pressure: (bar: number) => string,
+  t: Translate = english,
 ): string {
-  return `${tireLabels[leak.tire]} tire: ${leakTrend(leak, pressure)}`;
+  return t(
+    "{0} tire: {1}",
+    t(tireLabels[leak.tire]),
+    leakTrend(leak, pressure, t),
+  );
 }

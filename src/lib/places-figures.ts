@@ -1,6 +1,7 @@
 import type { ChargingPlace, VisitedPlace } from "./places-data";
 
 const topPlaces = 10;
+export const yearPlaceLimit = 5;
 
 export function placesFigures(
   visited: VisitedPlace[],
@@ -10,7 +11,10 @@ export function placesFigures(
   return {
     top,
     mostVisits: Math.max(1, ...top.map((place) => place.visits)),
-    longest: [...visited].sort((a, b) => b.parkedS - a.parkedS)[0] ?? null,
+    longest: visited.reduce<VisitedPlace | null>(
+      (best, place) => (!best || place.parkedS > best.parkedS ? place : best),
+      null,
+    ),
     parkedTotal: visited.reduce((sum, place) => sum + place.parkedS, 0),
     arrivals: visited.reduce((sum, place) => sum + place.visits, 0),
     chargingKeys: new Set(charging.map((place) => place.key)),

@@ -9,6 +9,7 @@ const now = new Date("2026-10-17T15:00:00Z");
 
 const empty: BatteryInput = {
   capacity: [],
+  usableKwhNew: null,
   latest: { rangeAt100Km: null, at: null },
   totals: { sessions: 0, addedKwh: 0, usedKwh: 0, acKwh: 0, dcKwh: 0 },
   levels: [],
@@ -40,6 +41,11 @@ describe("batteryPage", () => {
       section.panels.flatMap((panel) => panel.blocks),
     );
     expect(blocks.every((block) => block.kind === "note")).toBe(true);
+  });
+
+  test("gives the same fractional threshold used to qualify charges", () => {
+    const page = batteryPage({ ...empty, minimumKwh: 14.5 }, "7d", f, now);
+    expect(page.hero[0].detail).toBe("Needs 3 charges of 14.5 kWh or more");
   });
 
   test("shows the range at 100% without a capacity estimate", () => {
@@ -104,9 +110,12 @@ describe("batteryPage", () => {
     const page = batteryPage(
       {
         ...empty,
+        usableKwhNew: 78,
         capacity: [78, 77.6, 77.5].map((kwh, index) => ({
           at: new Date(Date.UTC(2026, 9, 1 + index)),
           kwh,
+          usableLevel: 80,
+          limited: false,
           rangeKm: 500,
           odometerKm: 4_120,
         })),
@@ -119,6 +128,81 @@ describe("batteryPage", () => {
     expect(health?.value.text).toBe("99.5%");
     expect(health?.value.note).toContain(health?.value.text ?? "");
     expect(health?.value.note).toContain("About 99.6% at 4,120 km.");
+    expect(health?.value.note).toContain("TeslaMate lists 78.0 kWh");
+    expect(page.hero[1]?.detail).toBe("When new 78.0 kWh");
+    expect(page.heroBlocks[0]).toMatchObject({
+      kind: "progress",
+      end: "77.6 of 78.0 kWh",
+    });
+  });
+
+  const capacity = [...Array<number>(10).fill(80), 200, 76, 75, 74, 73, 72].map(
+    (kwh, index) => ({
+      at: new Date(Date.UTC(2026, 9, 1 + index)),
+      kwh,
+      rangeKm: 500,
+      odometerKm: 70000,
+      usableLevel: 80,
+      limited: false,
+    }),
+  );
+
+  test("compares with early records without grading against a new car", () => {
+    const page = batteryPage({ ...empty, capacity }, "7d", f, now);
+    expect(page.hero[0]).toMatchObject({
+      value: { text: "91.3%", tone: null },
+      detail: "Last 5 of 16 charges",
+    });
+    expect(page.hero[0].value.note).toContain("first 10 qualifying charges");
+    expect(page.hero[0].value.note).not.toContain("fleet");
+    expect(page.hero[1].detail).toBe("Baseline 80.0 kWh");
+    expect(page.heroBlocks[0]).toMatchObject({
+      kind: "progress",
+      share: 0.9125,
+      end: "73.0 of 80.0 kWh",
+    });
+    expect(page.heroBlocks[1]).toMatchObject({
+      kind: "note",
+      text: expect.stringContaining("90.0% to 95.0%"),
+    });
+  });
+
+  test("labels a growing reference and translates the estimate for the web", () => {
+    const zh = createFormatter(defaultPreferences, "Asia/Shanghai", "zh-CN");
+    const page = batteryPage(
+      { ...empty, capacity: capacity.slice(0, 3) },
+      "all",
+      zh,
+      now,
+    );
+    expect(page.hero[0].value.text).toBe("100.0%");
+    expect(page.hero[0].detail).toBe("根据 3 次有效充电估算");
+    expect(page.hero[0].value.note).toContain("有效充电满 10 次前");
+    expect(page.hero[1].detail).toBe("暂定基准 80.0 kWh");
+    expect(page.heroBlocks[1]).toMatchObject({
+      text: expect.stringContaining("最近一次有效充电"),
+    });
+    const full = batteryPage({ ...empty, capacity }, "all", zh, now);
+    expect(full.hero[0].detail).toBe("有效充电 16 次，取近 5 次");
+    expect(full.hero[1].detail).toBe("初期基准 80.0 kWh");
+    expect(full.hero[0].value.note).toContain("前 10 次有效充电");
+  });
+
+  test("can explain a configured baseline without a mileage reading", () => {
+    const page = batteryPage(
+      {
+        ...empty,
+        capacity: capacity.map((p) => ({ ...p, odometerKm: null })),
+        usableKwhNew: 100,
+      },
+      "all",
+      f,
+      now,
+    );
+    expect(page.hero[0].value.text).toBe("73.0%");
+    expect(page.hero[0].value.note).toContain("73.0%");
+    expect(page.hero[0].value.note).toContain("100.0 kWh");
+    expect(page.hero[0].value.tone).toBeNull();
   });
 
   test("splits the charged energy into AC and DC shares", () => {

@@ -71,6 +71,103 @@ describe("sessions", () => {
     );
   });
 
+  test("use a calendar token only for the calendar and renew only on a match", () => {
+    const user = admin();
+    const web = store.startWebSession(user.id, "hash", null, t0)!;
+    const access = { carId: 1, scope: "drives" } as const;
+    const calendar = store.createCalendarSession(
+      web.session,
+      "Car",
+      access,
+      t0,
+    )!;
+    const script = store.createSession(
+      {
+        userId: user.id,
+        kind: "device",
+        status: "active",
+        device: { ...phone, platform: "script" },
+        ip: null,
+      },
+      t0,
+    );
+    const later = t0 + lifetimes.touch;
+    expect(store.deviceStatus(calendar.token, later)).toBeNull();
+    expect(store.deviceStatus(script.token, later)).toBeNull();
+    expect(store.validate(calendar.token, "device", later)).toBeNull();
+    expect(store.validate(script.token, access, later)).toBeNull();
+    expect(
+      store.validate(calendar.token, { ...access, carId: 2 }, later),
+    ).toBeNull();
+    expect(
+      store.validate(calendar.token, { ...access, scope: "all" }, later),
+    ).toBeNull();
+    expect(
+      store.validate(calendar.token, { ...access, scope: "charges" }, later),
+    ).toBeNull();
+    expect(store.listSessions(user.id, later).map((s) => s.lastUsedAt)).toEqual(
+      [t0, t0, t0],
+    );
+    expect(
+      store.validate(calendar.token, access, later)?.session.lastUsedAt,
+    ).toBe(later);
+    expect(
+      store.validate(script.token, "device", later)?.session.lastUsedAt,
+    ).toBe(later);
+    store.deleteSession(calendar.session.id);
+    expect(store.validate(calendar.token, access, later)).toBeNull();
+  });
+
+  test("issue a calendar link only from an active web session", () => {
+    const user = admin();
+    const web = store.startWebSession(user.id, "hash", null, t0)!;
+    const access = { carId: 2, scope: "charges" } as const;
+    const link = store.createCalendarSession(web.session, "Car", access, t0)!;
+    expect(store.validate(link.token, access, t0)).not.toBeNull();
+    expect(
+      store.createCalendarSession(link.session, "Car", access, t0),
+    ).toBeNull();
+    expect(
+      store.createCalendarSession(
+        web.session,
+        "Car",
+        access,
+        web.session.expiresAt,
+      ),
+    ).toBeNull();
+    store.deleteSession(web.session.id);
+    expect(
+      store.createCalendarSession(web.session, "Car", access, t0 + 1),
+    ).toBeNull();
+    expect(
+      store.validate(link.token, access, link.session.expiresAt),
+    ).toBeNull();
+    expect(() =>
+      store.createSession(
+        {
+          userId: user.id,
+          kind: "device",
+          status: "active",
+          device: { ...phone, platform: "calendar" },
+          ip: null,
+        },
+        t0,
+      ),
+    ).toThrow();
+  });
+
+  test("check live access without renewing a session", () => {
+    const user = admin();
+    const { session } = store.createSession(
+      { userId: user.id, kind: "web", status: "active", ip: null },
+      t0,
+    );
+    expect(store.sessionActive(session.id, t0 + lifetimes.touch)).toBe(true);
+    expect(store.sessionActive(session.id, session.expiresAt)).toBe(false);
+    store.deleteSession(session.id);
+    expect(store.sessionActive(session.id, t0 + lifetimes.touch)).toBe(false);
+  });
+
   test("end the other sessions of a user and keep one", () => {
     const user = admin();
     const keep = store.createSession(
@@ -107,6 +204,7 @@ describe("pairing", () => {
     expect(store.claimPairingCode(code, phone, t0 + 6000)).toBeNull();
     const token = claimed!.token;
     expect(store.validate(token, "device", t0 + 7000)).toBeNull();
+    expect(store.sessionActive(claimed!.session.id, t0 + 7000)).toBe(false);
     expect(store.deviceStatus(token, t0 + 7000)?.session.status).toBe(
       "pending",
     );
@@ -116,6 +214,8 @@ describe("pairing", () => {
     expect(store.approveDevice(user.id, claimed!.session.id, t0 + 8000)).toBe(
       true,
     );
+    expect(store.deviceStatus(token, t0 + 9000)?.session.status).toBe("active");
+    expect(store.sessionActive(claimed!.session.id, t0 + 9000)).toBe(true);
     expect(store.validate(token, "device", t0 + 9000)?.session.name).toBe(
       "Ege's iPhone",
     );
@@ -292,6 +392,62 @@ describe("removal", () => {
     expect(store.rootId()).toBe(owner.id);
     expect(store.removeUser(owner.id)).toBe("root");
     expect(store.userCount()).toBe(1);
+  });
+});
+
+describe("password changes", () => {
+  test("keep only the current session and revoke open reset links and pairing codes", () => {
+    const user = admin();
+    const current = store.startWebSession(user.id, "hash", null, t0)!;
+    const other = store.startWebSession(user.id, "hash", null, t0)!;
+    const reset = store.createPasswordReset(user.id, t0);
+    const pairing = store.createPairingCode(user.id, current.session.id, t0);
+    expect(
+      store.changePassword(user.id, current.session.id, "hash", "new", t0 + 1),
+    ).toBe(true);
+    expect(store.passwordHash(user.id)).toBe("new");
+    expect(store.validate(current.token, "web", t0 + 2)).not.toBeNull();
+    expect(store.validate(other.token, "web", t0 + 2)).toBeNull();
+    expect(store.resetPassword(reset.token, "stale", t0 + 2)).toBeNull();
+    expect(store.claimPairingCode(pairing.code, phone, t0 + 2)).toBeNull();
+    expect(
+      store.changePassword(
+        user.id,
+        current.session.id,
+        "hash",
+        "stale",
+        t0 + 2,
+      ),
+    ).toBe(false);
+    expect(store.passwordHash(user.id)).toBe("new");
+  });
+
+  test("refuse a password change after its web session expires or is revoked", () => {
+    const user = admin();
+    const { session } = store.startWebSession(user.id, "hash", null, t0)!;
+    expect(
+      store.changePassword(
+        user.id,
+        session.id,
+        "hash",
+        "bad",
+        session.expiresAt,
+      ),
+    ).toBe(false);
+    store.deleteSession(session.id);
+    expect(
+      store.changePassword(user.id, session.id, "hash", "bad", t0 + 1),
+    ).toBe(false);
+    expect(store.passwordHash(user.id)).toBe("hash");
+  });
+
+  test("refuse a sign-in that verified the password before a reset", () => {
+    const user = admin();
+    const { token } = store.createPasswordReset(user.id, t0);
+    store.resetPassword(token, "new", t0 + 1);
+    expect(store.startWebSession(user.id, "hash", null, t0 + 2)).toBeNull();
+    expect(store.listSessions(user.id, t0 + 2)).toEqual([]);
+    expect(store.startWebSession(user.id, "new", null, t0 + 2)).not.toBeNull();
   });
 });
 

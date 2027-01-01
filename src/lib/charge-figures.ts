@@ -42,13 +42,19 @@ const costSources: Record<CostBasis, string> = {
 };
 
 function tariffOf(session: SessionInput, f: Formatter): string | null {
+  const t = f.t;
+
   const parts = [
     session.costPerUnit === null
       ? null
-      : `${f.cost(session.costPerUnit)} per ${session.billingType === "per_minute" ? "minute" : "kWh"}`,
+      : t(
+          "{0} per {1}",
+          f.cost(session.costPerUnit),
+          session.billingType === "per_minute" ? t("minute") : "kWh",
+        ),
     session.sessionFee === null
       ? null
-      : `${f.cost(session.sessionFee)} per session`,
+      : t("{0} per session", f.cost(session.sessionFee)),
   ].filter(Boolean);
   return parts.length > 0 ? parts.join(" + ") : null;
 }
@@ -75,6 +81,8 @@ export function powerByLevel(
 }
 
 export function chargeFigures(session: SessionInput, f: Formatter) {
+  const t = f.t;
+
   const added = session.energyAddedKwh;
   const rangeAdded =
     session.startRangeKm !== null && session.endRangeKm !== null
@@ -96,9 +104,9 @@ export function chargeFigures(session: SessionInput, f: Formatter) {
     rangeAdded,
     levelsAdded,
     kind: session.fast
-      ? [session.brand, "DC fast charge"].filter(Boolean).join(" ")
-      : `AC${session.phases ? `, ${session.phases} phase` : ""}`,
-    costSource: costSources[session.costBasis ?? "recorded"],
+      ? [session.brand, t("DC fast charge")].filter(Boolean).join(" ")
+      : t("AC{0}", session.phases ? t(", {0} phase", session.phases) : ""),
+    costSource: t(costSources[session.costBasis ?? "recorded"]),
     estimatedFrom:
       session.costBasis === "price"
         ? ("settings" as const)
@@ -106,18 +114,22 @@ export function chargeFigures(session: SessionInput, f: Formatter) {
           ? ("geofence" as const)
           : null,
     perKwhSource:
-      session.costBasis === "price" ? "Your price" : "Cost ÷ energy billed",
+      session.costBasis === "price"
+        ? t("Your price")
+        : t("Cost ÷ energy billed"),
     tariff: tariffOf(session, f),
     cable:
       session.cable === null
         ? null
-        : (cableNames[session.cable] ?? session.cable),
+        : cableNames[session.cable]
+          ? t(cableNames[session.cable])
+          : session.cable,
     batteryHeater:
       session.batteryHeater === null
         ? null
         : session.batteryHeater
-          ? "Used"
-          : "Not used",
+          ? t("Used")
+          : t("Not used"),
     breakdown:
       session.costBasis === "free"
         ? null

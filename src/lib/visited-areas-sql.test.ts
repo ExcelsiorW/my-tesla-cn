@@ -3,7 +3,11 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type postgres from "postgres";
 import { demoSchema } from "./demo/schema";
 import { createSql } from "./sql-template";
-import { visitedAreasQuery, type VisitedAreaRow } from "./visited-areas-sql";
+import {
+  visitedAreasQuery,
+  visitedPlaceCountQuery,
+  type VisitedAreaRow,
+} from "./visited-areas-sql";
 
 let db: PGlite;
 let sql: postgres.Sql;
@@ -42,6 +46,19 @@ const charges = `
     (3, 2, 1, '2026-10-03 10:00', '2026-10-03 11:00', 8)
 `;
 
+const arrivals = `
+  insert into drives
+    (id, car_id, start_date, end_date, end_geofence_id, end_address_id)
+  values
+    (7, 3, '2026-09-28 08:00', '2026-09-28 08:30', null, 3),
+    (8, 3, '2026-09-30 23:00', '2026-10-01 00:00', null, 1),
+    (9, 3, '2026-10-01 08:00', '2026-10-01 08:30', 1, 2),
+    (10, 3, '2026-10-01 09:00', '2026-10-01 09:30', 1, 3),
+    (11, 3, '2026-10-01 10:00', '2026-10-01 10:30', 2, null),
+    (12, 3, '2026-10-01 11:00', '2026-10-01 11:30', null, null),
+    (13, 3, '2026-10-01 12:00', null, null, 4)
+`;
+
 function areas(carId: number, since: string): Promise<VisitedAreaRow[]> {
   return visitedAreasQuery(sql, { carId, since: new Date(since) });
 }
@@ -56,7 +73,7 @@ beforeAll(async () => {
   db = new PGlite();
   await db.exec("set timezone = 'UTC'");
   await db.exec(demoSchema);
-  for (const statement of [addresses, drives, charges]) {
+  for (const statement of [addresses, drives, charges, arrivals]) {
     await db.exec(statement);
   }
   sql = createSql(
@@ -66,6 +83,18 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.close();
+});
+
+describe("visitedPlaceCountQuery", () => {
+  test("counts known arrivals, using the geofence before the address", async () => {
+    const from = new Date("2026-10-01T00:00:00Z");
+    const [recent] = await visitedPlaceCountQuery(sql, { carId: 3, from });
+    const [all] = await visitedPlaceCountQuery(sql, { carId: 3, from: null });
+    const [empty] = await visitedPlaceCountQuery(sql, { carId: 4, from });
+    expect(recent.places).toBe(3);
+    expect(all.places).toBe(4);
+    expect(empty.places).toBe(0);
+  });
 });
 
 describe("visitedAreasQuery", () => {

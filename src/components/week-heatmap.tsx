@@ -1,7 +1,8 @@
+import { getT } from "@/lib/web-locale";
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const hours = Array.from({ length: 24 }, (_, hour) => hour);
 
-export function WeekHeatmap({
+export async function WeekHeatmap({
   grid,
   sundayFirst,
   hourLabel,
@@ -10,6 +11,8 @@ export function WeekHeatmap({
   sundayFirst: boolean;
   hourLabel: (hour: number) => string;
 }) {
+  const t = await getT();
+
   const order = sundayFirst ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6];
   const max = Math.max(1, ...grid.flat());
   return (
@@ -18,9 +21,9 @@ export function WeekHeatmap({
         {order
           .map((day) => ({ day, row: grid[day] }))
           .map(({ day, row }) => (
-            <div key={weekdays[day]} className="contents">
+            <div key={t(weekdays[day])} className="contents">
               <span className="self-center text-xs text-subtle">
-                {weekdays[day]}
+                {t(weekdays[day])}
               </span>
               <div className="grid grid-cols-24 gap-0.5 sm:gap-1">
                 {hours.map((hour) => {
@@ -28,7 +31,7 @@ export function WeekHeatmap({
                   return (
                     <span
                       key={hour}
-                      title={`${weekdays[day]} ${hourLabel(hour)} · ${count} ${count === 1 ? "drive" : "drives"}`}
+                      title={`${t(weekdays[day])} ${hourLabel(hour)} · ${count} ${t(count === 1 ? "drive" : "drives")}`}
                       className="aspect-square rounded-[2px] bg-muted"
                     >
                       {count > 0 && (

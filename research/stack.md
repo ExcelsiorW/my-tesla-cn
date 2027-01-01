@@ -18,6 +18,10 @@ Research date: 2026-09-30
 Choose compatible stable versions. Do not choose each component's newest version independently.
 Record a version constraint when the framework controls a runtime or peer dependency.
 
+## Dependency review, 2026-12-31
+
+The local shadcn/ui components use Base UI 1.8.0 and Tailwind CSS. The [web dependency review](ui-stack.md#web-dependency-review-2026-12-31) removes the shadcn 4.21.0 CLI from the installed tree. Bun 1.4.3 remains the lockfile writer. Recheck the dashboard with [`bun audit`](https://bun.com/docs/pm/cli/audit) after updating. The [security review](../docs/security-review.zh-CN.md) records the advisories that remain in this revision.
+
 ## Mobile app
 
 Research date: 2026-10-17. The versions come from `expo-template-default@58.0.23` and `bun x expo install`, which picks the version that fits the SDK.

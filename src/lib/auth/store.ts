@@ -1,5 +1,10 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, StatementSync } from "node:sqlite";
 import { inTransaction, openDatabase } from "../sqlite";
+import {
+  calendarHash,
+  matchesCalendarHash,
+  type CalendarAccess,
+} from "./calendar-access";
 import {
   hashSecret,
   joinToken,
@@ -11,6 +16,7 @@ import {
 
 type Role = "admin" | "member";
 export type SessionKind = "web" | "device";
+const calendarPlatform = "calendar";
 
 export type User = {
   id: string;
@@ -34,6 +40,16 @@ export type Session = {
 };
 
 export type Device = { name: string; platform: string; ip: string | null };
+
+type SessionInput = {
+  userId: string;
+  kind: SessionKind;
+  status: "pending" | "active";
+  device?: Device;
+  ip: string | null;
+};
+
+type CreatedSession = { session: Session; token: string };
 
 export type Invite = {
   id: string;
@@ -157,9 +173,13 @@ function sessionOf(row: Row): Session {
 
 export class AuthStore {
   private readonly db: DatabaseSync;
+  private readonly activeSession: StatementSync;
 
   constructor(path: string) {
     this.db = openDatabase(path, migrations);
+    this.activeSession = this.db.prepare(
+      "select 1 from sessions where id = ? and status = 'active' and expires_at > ?",
+    );
   }
 
   private transaction<T>(work: () => T): T {
@@ -212,12 +232,40 @@ export class AuthStore {
     return row ? String(row.password_hash) : null;
   }
 
-  setPassword(userId: string, passwordHash: string, now: number): void {
+  private replacePassword(
+    userId: string,
+    passwordHash: string,
+    keepSessionId: string | null,
+    now: number,
+  ): void {
     this.db
       .prepare(
         "update users set password_hash = ?, password_changed_at = ? where id = ?",
       )
       .run(passwordHash, now, userId);
+    this.deleteOtherSessions(userId, keepSessionId);
+    this.db.prepare("delete from pairing_codes where user_id = ?").run(userId);
+    this.db
+      .prepare("delete from password_resets where user_id = ?")
+      .run(userId);
+  }
+
+  changePassword(
+    userId: string,
+    sessionId: string,
+    verifiedHash: string,
+    passwordHash: string,
+    now: number,
+  ): boolean {
+    return this.transaction(() => {
+      if (
+        !this.webSessionActive(userId, sessionId, now) ||
+        this.passwordHash(userId) !== verifiedHash
+      )
+        return false;
+      this.replacePassword(userId, passwordHash, sessionId, now);
+      return true;
+    });
   }
 
   listUsers(): User[] {
@@ -378,25 +426,71 @@ export class AuthStore {
         .get(hashSecret(token), now) as Row | undefined;
       if (!row) return null;
       const userId = String(row.user_id);
-      this.setPassword(userId, passwordHash, now);
-      this.db.prepare("delete from sessions where user_id = ?").run(userId);
-      this.db
-        .prepare("delete from password_resets where user_id = ?")
-        .run(userId);
+      this.replacePassword(userId, passwordHash, null, now);
       return this.userById(userId);
     });
   }
 
-  createSession(
-    input: {
-      userId: string;
-      kind: SessionKind;
-      status: "pending" | "active";
-      device?: Device;
-      ip: string | null;
-    },
+  startWebSession(
+    userId: string,
+    verifiedHash: string,
+    ip: string | null,
     now: number,
-  ): { session: Session; token: string } {
+  ): CreatedSession | null {
+    return this.transaction(() => {
+      if (this.passwordHash(userId) !== verifiedHash) return null;
+      this.prune(now);
+      return this.createSession(
+        { userId, kind: "web", status: "active", ip },
+        now,
+      );
+    });
+  }
+
+  private webSessionActive(userId: string, sessionId: string, now: number) {
+    const session = this.sessionById(sessionId);
+    return (
+      session?.userId === userId &&
+      session.kind === "web" &&
+      session.status === "active" &&
+      session.expiresAt > now
+    );
+  }
+
+  createCalendarSession(
+    web: Session,
+    name: string,
+    access: CalendarAccess,
+    now: number,
+  ): CreatedSession | null {
+    return this.transaction(() => {
+      if (!this.webSessionActive(web.userId, web.id, now)) return null;
+      return this.insertSession(
+        {
+          userId: web.userId,
+          kind: "device",
+          status: "active",
+          device: { name, platform: calendarPlatform, ip: null },
+          ip: null,
+        },
+        now,
+        access,
+      );
+    });
+  }
+
+  createSession(input: SessionInput, now: number): CreatedSession {
+    if (input.device?.platform === calendarPlatform) {
+      throw new Error("A calendar link needs a car and an event selection.");
+    }
+    return this.insertSession(input, now);
+  }
+
+  private insertSession(
+    input: SessionInput,
+    now: number,
+    calendar?: CalendarAccess,
+  ): CreatedSession {
     const id = newId();
     const secret = newSecret();
     const lifetime =
@@ -410,7 +504,7 @@ export class AuthStore {
       .run(
         id,
         input.userId,
-        hashSecret(secret),
+        calendar ? calendarHash(secret, calendar) : hashSecret(secret),
         input.kind,
         input.status,
         input.device?.name ?? null,
@@ -430,17 +524,23 @@ export class AuthStore {
 
   validate(
     token: string | null | undefined,
-    kind: SessionKind,
+    purpose: SessionKind | CalendarAccess,
     now: number,
   ): { session: Session; user: User } | null {
     const parts = splitToken(token);
     if (!parts) return null;
+    const kind = typeof purpose === "string" ? purpose : "device";
+    const calendar = typeof purpose === "object" ? purpose : null;
     const row = this.db
       .prepare("select * from sessions where id = ? and kind = ?")
       .get(parts.id, kind) as Row | undefined;
-    if (!row) return null;
+    if (!row || (row.platform === calendarPlatform) !== Boolean(calendar))
+      return null;
     const stored = row.secret_hash as Uint8Array;
-    if (!sameHash(stored, hashSecret(parts.secret))) return null;
+    const valid = calendar
+      ? matchesCalendarHash(stored, parts.secret, calendar)
+      : sameHash(stored, hashSecret(parts.secret));
+    if (!valid) return null;
     const session = sessionOf(row);
     if (session.expiresAt <= now) {
       this.deleteSession(session.id);
@@ -584,7 +684,9 @@ export class AuthStore {
     const parts = splitToken(token);
     if (!parts) return null;
     const row = this.db
-      .prepare("select * from sessions where id = ? and kind = 'device'")
+      .prepare(
+        "select * from sessions where id = ? and kind = 'device' and platform in ('ios', 'android', 'phone')",
+      )
       .get(parts.id) as Row | undefined;
     if (
       !row ||
@@ -599,13 +701,7 @@ export class AuthStore {
   }
 
   sessionActive(id: string, now: number): boolean {
-    return Boolean(
-      this.db
-        .prepare(
-          "select 1 from sessions where id = ? and status = 'active' and expires_at > ?",
-        )
-        .get(id, now),
-    );
+    return Boolean(this.activeSession.get(id, now));
   }
 
   prune(now: number): void {

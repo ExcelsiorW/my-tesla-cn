@@ -7,8 +7,8 @@ TeslaMate writes car data to PostgreSQL. The Next.js server reads it through a r
 | Boundary | Responsibility |
 |---|---|
 | `src/lib/database-config.ts` | Reads and checks `DATABASE_URL`, `STATEMENT_TIMEOUT_MS`, and `DATABASE_POOL_MAX`. Refuses privileged users. |
-| `src/lib/database.ts` | One lazy `postgres` client. Read-only sessions with a statement timeout. Server only. |
-| `src/lib/health.ts` | Turns one database ping into a health result, with a timeout. No I/O of its own. |
+| `src/lib/database.ts`, `database-client.ts` | One lazy `postgres` client for the web server. The server and local battery command share the same read-only connection settings and statement timeout. |
+| `src/lib/health.ts` | Coalesces health checks, returns a generic 503 after three seconds and allows one recovery query after 30 seconds. |
 | `src/app/api/health/route.ts` | `GET /api/health`. Returns 200 or 503 with `Cache-Control: no-store`. |
 | `src/lib/queries.ts` | The read queries: cars, the car snapshot, drives, and charges. Each one calls `connection()`, so every page renders at request time. Server only. |
 | `src/lib/car-route.ts` | Turns the `carId` route parameter, a name slug or an id, into a car, or calls `notFound()`. |
@@ -19,6 +19,8 @@ TeslaMate writes car data to PostgreSQL. The Next.js server reads it through a r
 | `src/lib/auth/` | The accounts: `store.ts` keeps users, sessions, phones, pairing codes, invites, and reset links in `auth.sqlite` through `node:sqlite`; `password.ts` hashes with Argon2id; `tokens.ts`, `paths.ts`, and `limits.ts` hold the token, request, and rate-limit rules. All of them are pure or take the store, with tests. `session.ts` reads the session cookie or the bearer token for one request, and `actions.ts` holds the server actions for setup, sign-in, invites, the password reset, the account, and pairing. `src/cli/reset-password.ts` is the reset command in the container, built into `reset-password.mjs`. Read [decision 0023](decisions/0023-native-accounts.md). |
 | `src/app/login/`, `setup/`, `account/` | The sign-in page, the first-run setup page, and the account page with the sessions, the password, and the script tokens. |
 | `src/lib/viewer.ts` | The Settings key: the email of the signed-in account, or `owner`. Merges the TeslaMate settings table and the saved settings, both through `"use cache"` with tags, and gives `getPreferences()` and `getFormatter()` for each request. Server only. Read [decision 0005](decisions/0005-cache-components.md). |
+| `src/lib/web-locale.ts`, `language.ts`, `zh-CN.json`, `src/components/language-provider.tsx` | Resolve the account or browser language once per request. The web formatter and client translations share this language. The native API keeps its own formatter. See [0048](decisions/0048-web-language.md). |
+| `src/lib/project.ts`, `src/components/settings/source-section.tsx` | Settings builds the source, comparison and license links on the server from the recorded Git revision. See [0051](decisions/0051-source-links.md). |
 | `src/lib/range-columns.ts` | Picks the rated or the ideal range column for a query, from the Range setting. Server only. |
 | `src/app/cars/[carId]/settings/` | The Settings page and its two server actions, `savePreferences` and `resetPreferences`. Each action parses the input again on the server. |
 | `src/lib/vehicle.ts`, `time-zone.ts` | Pure logic: place labels, efficiency, tab order, and the time zone check. No I/O, full test cover. |
@@ -34,6 +36,7 @@ TeslaMate writes car data to PostgreSQL. The Next.js server reads it through a r
 | `src/app/cars/[carId]/charging/[chargeId]/` | The charge page: the power curve by battery level, battery and power, voltage and current, and the place. |
 | `src/lib/charge-data.ts`, `timeline-data.ts`, `battery-data.ts`, `stats-data.ts`, `places-data.ts` | The read queries for the insight pages. The SQL follows the TeslaMate Grafana dashboards. Server only. |
 | `src/lib/insights.ts` | Pure logic for the insight pages: local day windows, the timeline, battery capacity and health, level shares, idle drain, temperature bands, and the week grid. No I/O, full test cover. |
+| `src/lib/battery-capacity-sql.ts`, `battery-figures.ts`, `src/cli/battery-health.ts` | The Battery page, both app summaries and the local command use one history query and one estimator. [Decision 0050](decisions/0050-battery-health.md) describes the baseline and sample weights. |
 | `src/components/charts/` | `SeriesChart` and `ScatterPoints` on Recharts through the shadcn chart part, the axis formats, and `niceDomain`, which gives five even ticks. |
 | `src/lib/demo/` | The demo data generator, the demo schema, the PGlite database for `DEMO_MODE`, and the Settings cookie. Read [decision 0006](decisions/0006-built-in-demo-database.md). |
 | `src/lib/live/` | The optional MQTT feed. `topics.ts`, `view.ts`, and `config.ts` are pure, with tests. `subscriber.ts` holds one read-only MQTT.js connection for each server process. `live.ts` gives `getLive()` and `watchLive()`, with demo values in demo mode. Read [decision 0008](decisions/0008-mqtt-live-status.md). |
@@ -76,6 +79,8 @@ TeslaMate writes car data to PostgreSQL. The Next.js server reads it through a r
 | `src/components/maps.tsx` | The location map, the route map, the trip map, the places map, and the map of every road driven on mapcn. |
 | `src/components/` | Client parts: splash, tab navigation, car switcher, pending state, animated numbers, and live refresh. `ui/` holds generated shadcn/ui files. |
 
+The [security and resource limits decision](decisions/0049-session-and-location-boundaries.md) describes credential scope, account changes, push delivery, live connections and map queries. The two JSON stores share a process-local write queue. Run one process per data directory.
+
 ## Data flow
 
 TeslaMate writes car data into PostgreSQL. A request reaches this app, and `src/proxy.ts` checks its session. A server component or route handler calls a `src/lib/` module. The module runs a read-only query as `teslamate_ro` and returns typed rows. The page renders the rows on the server.
@@ -84,7 +89,7 @@ With `MQTT_URL` set, the server also reads the TeslaMate MQTT feed. It keeps the
 
 With `MQTT_URL` set, the server also starts a push watcher at boot. It compares each live view of a car with the last one, and it sends an alert to the phones that chose that event, through the Expo push service. Read [Mobile app](mobile.md#push-alerts).
 
-The settings change how the server renders, not what it reads. The root layout and each page call `getPreferences()`. The page formats every value with `getFormatter()` before it sends HTML or chart data to the browser. The Settings page saves a change through a server action, which writes the settings file and calls `updateTag()` for that user, so the next render reads the new file. The TeslaMate database stays read-only. Read [decision 0004](decisions/0004-saved-settings.md).
+Account preferences affect queries and presentation. For example, hidden maps skip route queries. Web pages use `getWebFormatter()` and `getT()`. The app API uses `getFormatter()`. A Settings action writes the account's preferences and calls `updateTag()` so the next render reads the new values. The demo stores preferences in a cookie. TeslaMate stays read-only. See [decision 0004](decisions/0004-saved-settings.md).
 
 ## Runtime and deployment
 

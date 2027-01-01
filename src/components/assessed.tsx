@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { Popover } from "@base-ui/react/popover";
 import type { ReactNode } from "react";
 import { toneClass, type Assessment } from "@/lib/assessment";
@@ -16,6 +18,8 @@ export function Assessed({
   hint?: boolean;
   className?: string;
 }) {
+  const t = useT();
+
   const tone = toneClass[assessment.tone];
   return (
     <Popover.Root>
@@ -52,13 +56,13 @@ export function Assessed({
             >
               <p>
                 <span className="font-medium text-popover-foreground">
-                  Yours:{" "}
+                  {t("Yours:")}{" "}
                 </span>
                 {assessment.meaning}
               </p>
               <p>
                 <span className="font-medium text-popover-foreground">
-                  Expected:{" "}
+                  {t("Expected:")}{" "}
                 </span>
                 {assessment.expected}
               </p>

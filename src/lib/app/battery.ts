@@ -1,26 +1,21 @@
 import {
   assessAsleep,
-  assessBatteryHealth,
   assessChargingEfficiency,
   assessIdleLoss,
   assessIdlePower,
 } from "../assessment";
-import type {
-  BatteryCapacityPoint,
-  BatteryNow,
-  BatteryTotals,
-} from "../battery-data";
+import type { BatteryCapacityPoint } from "../battery-capacity-sql";
+import type { BatteryNow, BatteryTotals } from "../battery-data";
 import {
   batteryFigures,
+  batteryHealthDetails,
   chargeAdvice,
   idleWatts,
   levelChargeHistogram,
-  missingChargesText,
 } from "../battery-figures";
 import type { Formatter } from "../format";
 import {
   drainRate,
-  healthCharges,
   levelShares,
   type IdlePeriod,
   type PeriodId,
@@ -47,6 +42,7 @@ export type BatteryInput = {
   charges: { startLevel: number; endLevel: number; endAt: Date }[];
   idle: IdlePeriod[];
   minimumKwh: number | null;
+  usableKwhNew: number | null;
   levelTrend: LevelTrendPoint[];
   ranges: { byTemperature: RangeGroup[]; byLevel: RangeGroup[] };
   states: StateTime[];
@@ -82,8 +78,19 @@ export function batteryPage(
   now: Date,
 ): InsightPage {
   const { capacity, totals, levels, charges, idle } = input;
-  const figures = batteryFigures(capacity, input.latest, totals);
+  const figures = batteryFigures(
+    capacity,
+    input.latest,
+    totals,
+    input.usableKwhNew,
+  );
   const { estimate, health, efficiency, totalCharged } = figures;
+  const details = batteryHealthDetails(
+    estimate,
+    input.minimumKwh,
+    capacity.at(-1)?.odometerKm ?? null,
+    f,
+  );
   const series = capacity.map((point) => ({
     at: point.at.getTime(),
     kwh: Math.round(point.kwh * 10) / 10,
@@ -107,25 +114,14 @@ export function batteryPage(
     periods: periodChoices(),
     hero: statsWithValue([
       appStat("Health", health === null ? "—" : `${f.number(health, 1)}%`, {
-        assessment: assessBatteryHealth(
-          health,
-          capacity.at(-1)?.odometerKm ?? null,
-          f,
-        ),
-        detail:
-          health === null
-            ? missingChargesText(
-                estimate?.missingCharges ?? healthCharges,
-                input.minimumKwh,
-                f,
-              )
-            : `From ${capacity.length} charges`,
+        assessment: details.assessment,
+        detail: details.detail,
       }),
       appStat(
         "Capacity now",
         estimate ? `${f.number(estimate.nowKwh, 1)} kWh` : "—",
         {
-          detail: estimate ? `Best ${f.number(estimate.bestKwh, 1)} kWh` : null,
+          detail: details.referenceDetail,
         },
       ),
       appStat(
@@ -151,14 +147,15 @@ export function batteryPage(
       ),
     ]),
     heroBlocks:
-      estimate && health !== null
+      estimate && health !== null && details.caption
         ? [
             {
               kind: "progress",
-              share: Math.min(1, estimate.nowKwh / estimate.bestKwh),
+              share: health / 100,
               start: "0 kWh",
-              end: `${f.number(estimate.nowKwh, 1)} of ${f.number(estimate.bestKwh, 1)} kWh`,
+              end: `${f.number(estimate.nowKwh, 1)} of ${f.number(estimate.referenceKwh, 1)} kWh`,
             },
+            { kind: "note", role: "caption", text: details.caption },
           ]
         : [],
     sections: [
@@ -231,7 +228,10 @@ export function batteryPage(
                             efficiency === null ? null : efficiency * 100,
                             totals.dcKwh > totals.acKwh,
                           ),
-                          detail: `${f.number(totals.usedKwh)} kWh from chargers`,
+                          detail: f.t(
+                            "Input {0} kWh",
+                            f.number(totals.usedKwh),
+                          ),
                         },
                       ),
                     ],

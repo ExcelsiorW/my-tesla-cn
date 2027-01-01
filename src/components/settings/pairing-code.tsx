@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { Check, LoaderCircle, QrCode, Smartphone } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import {
@@ -9,6 +11,7 @@ import {
   type PairingCode,
   type PairingRequest,
 } from "@/lib/auth/actions";
+import type { Translate } from "@/lib/language";
 
 const openMs = 180_000;
 const renewBeforeMs = 30_000;
@@ -34,6 +37,10 @@ function platformName(platform: string): string {
   return platform;
 }
 
+function deviceName(name: string, t: Translate): string {
+  return name === "A phone" ? t("A phone") : name;
+}
+
 function Request({
   request,
   onAnswer,
@@ -41,7 +48,16 @@ function Request({
   request: PairingRequest;
   onAnswer: (allow: boolean) => void;
 }) {
+  const t = useT();
+
   const [pending, startTransition] = useTransition();
+  const details = [platformName(request.platform), request.ip]
+    .filter(Boolean)
+    .join(" · ");
+  const [beforeCheck, afterCheck] = t(
+    "Allow it only if you scanned the code with your own phone just now, and the phone shows {0}.",
+    "{check}",
+  ).split("{check}");
   return (
     <div
       role="alertdialog"
@@ -52,18 +68,15 @@ function Request({
         <Smartphone className="mt-0.5 size-5 shrink-0" />
         <div className="text-sm">
           <p id={`pair-${request.id}`} className="font-medium">
-            {request.name} wants to sign in as you
+            {t("{0} wants to sign in as you", deviceName(request.name, t))}
           </p>
           <p className="mt-1 text-muted-foreground">
-            {[platformName(request.platform), request.ip]
-              .filter(Boolean)
-              .join(" · ")}
-            . Allow it only if you scanned the code with your own phone just
-            now, and the phone shows{" "}
+            {details && t("{0}. ", details)}
+            {beforeCheck}
             <span className="font-medium text-foreground tabular">
               {request.check}
             </span>
-            .
+            {afterCheck}
           </p>
         </div>
       </div>
@@ -74,7 +87,7 @@ function Request({
           onClick={() => startTransition(() => onAnswer(false))}
           className={`${buttonClass} flex-1 bg-card hover:bg-accent`}
         >
-          Deny
+          {t("Deny")}
         </button>
         <button
           type="button"
@@ -82,7 +95,7 @@ function Request({
           onClick={() => startTransition(() => onAnswer(true))}
           className={`${buttonClass} flex-1 bg-card hover:bg-accent`}
         >
-          Allow
+          {t("Allow")}
         </button>
       </div>
     </div>
@@ -96,6 +109,8 @@ export function PairingCodePanel({
   carId: number;
   carName: string;
 }) {
+  const t = useT();
+
   const visible = useVisible();
   const [openUntil, setOpenUntil] = useState<number | null>(null);
   const [code, setCode] = useState<PairingCode | null>(null);
@@ -166,8 +181,10 @@ export function PairingCodePanel({
     <div className="space-y-4 py-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="max-w-md text-sm text-muted-foreground">
-          Scan the code with the My Tesla app to sign the phone in as you and
-          open {carName}. The code changes every minute and works once.
+          {t(
+            "Scan the code with the My Tesla app to sign the phone in as you and open {0}. The code changes every minute and works once.",
+            carName,
+          )}
         </p>
         <button
           type="button"
@@ -188,18 +205,21 @@ export function PairingCodePanel({
           ) : (
             <QrCode className="size-4" />
           )}
-          {open ? "Hide the code" : "Pair a phone"}
+          {open ? t("Hide the code") : t("Pair a phone")}
         </button>
       </div>
       {paired && (
         <p role="status" className="flex items-center gap-2 text-sm text-good">
           <Check className="size-4" />
-          {paired} is signed in. You can remove it in your account.
+          {t(
+            "{0} is signed in. You can remove it in your account.",
+            deviceName(paired, t),
+          )}
         </p>
       )}
       {code && !code.ok ? (
         <p role="alert" className="text-sm text-destructive">
-          {code.message}
+          {t(code.message)}
         </p>
       ) : null}
       {requests.map((request) => (
@@ -213,7 +233,10 @@ export function PairingCodePanel({
         <div className="flex flex-wrap items-center gap-6">
           <svg
             role="img"
-            aria-label={`QR code that signs the My Tesla app in to ${shown.url}`}
+            aria-label={t(
+              "QR code that signs the My Tesla app in to {0}",
+              shown.url,
+            )}
             viewBox={`${-quietZone} ${-quietZone} ${shown.size + quietZone * 2} ${shown.size + quietZone * 2}`}
             shapeRendering="crispEdges"
             className="size-52 shrink-0 rounded bg-white text-black"
@@ -223,8 +246,9 @@ export function PairingCodePanel({
           <div className="max-w-sm space-y-2 text-sm">
             <p className="font-medium break-all">{shown.url}</p>
             <p className="text-muted-foreground">
-              The code holds no password. After the scan, this page asks you to
-              allow the phone. The code hides after 3 minutes.
+              {t(
+                "The code holds no password. After the scan, this page asks you to allow the phone. The code hides after 3 minutes.",
+              )}
             </p>
           </div>
         </div>

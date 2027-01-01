@@ -801,6 +801,8 @@ type MapControlsProps = {
   position?: "top-left" | "top-right" | "bottom-left" | "bottom-right";
   /** Show zoom in/out buttons (default: true) */
   showZoom?: boolean;
+  zoomInLabel?: string;
+  zoomOutLabel?: string;
   /** Show compass button to reset bearing (default: false) */
   showCompass?: boolean;
   /** Show locate button to find user's location (default: false) */
@@ -861,6 +863,8 @@ function ControlButton({
 function MapControls({
   position = "bottom-right",
   showZoom = true,
+  zoomInLabel = "Zoom in",
+  zoomOutLabel = "Zoom out",
   showCompass = false,
   showLocate = false,
   showFullscreen = false,
@@ -929,10 +933,10 @@ function MapControls({
     >
       {showZoom && (
         <ControlGroup>
-          <ControlButton onClick={handleZoomIn} label="Zoom in">
+          <ControlButton onClick={handleZoomIn} label={zoomInLabel}>
             <Plus className="size-4" />
           </ControlButton>
-          <ControlButton onClick={handleZoomOut} label="Zoom out">
+          <ControlButton onClick={handleZoomOut} label={zoomOutLabel}>
             <Minus className="size-4" />
           </ControlButton>
         </ControlGroup>

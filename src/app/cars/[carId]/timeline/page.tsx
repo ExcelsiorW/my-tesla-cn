@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import {
   BatteryCharging,
   ChevronLeft,
@@ -30,11 +31,13 @@ import {
   type TimelineRow,
 } from "@/lib/timeline-view";
 import { cn } from "@/lib/utils";
-import { getFormatter } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Timeline" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Timeline") };
+}
 
 function ItemRow({
   row,
@@ -145,9 +148,11 @@ export default async function TimelinePage({
   params,
   searchParams,
 }: PageProps<"/cars/[carId]/timeline">) {
+  const t = await getT();
+
   const [car, query] = await Promise.all([requireCar(params), searchParams]);
   const now = new Date();
-  const f = await getFormatter();
+  const f = await getWebFormatter();
   const timeZone = f.timeZone;
   const today = localDayKey(now, timeZone);
   const requested = parseDayKey(
@@ -182,10 +187,10 @@ export default async function TimelinePage({
   return (
     <PageTransition>
       <div className="pt-6 md:pt-10">
-        <BackLink href={carPath(car)} label="Overview" />
+        <BackLink href={carPath(car)} label={t("Overview")} />
         <div className="mt-6 flex items-end justify-between gap-4">
           <div>
-            <p className="text-sm text-muted-foreground">Timeline</p>
+            <p className="text-sm text-muted-foreground">{t("Timeline")}</p>
             <h1 className="mt-1 text-[32px] leading-[1.2] font-medium md:text-[40px]">
               {label}
             </h1>
@@ -196,18 +201,18 @@ export default async function TimelinePage({
                 href={base}
                 className="inline-flex h-9 items-center rounded bg-card px-3 text-sm font-medium transition-tesla hover:bg-accent"
               >
-                Today
+                {t("Today")}
               </Link>
             )}
             <DayLink
               href={`${base}?day=${shiftDayKey(day, -1)}`}
               direction="back"
-              label="Day before"
+              label={t("Day before")}
             />
             <DayLink
               href={day < today ? `${base}?day=${shiftDayKey(day, 1)}` : null}
               direction="forward"
-              label="Day after"
+              label={t("Day after")}
             />
           </div>
         </div>
@@ -238,17 +243,17 @@ export default async function TimelinePage({
       ) : (
         <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
           <Metric
-            label="Driven"
+            label={t("Driven")}
             value={f.number(Math.round(f.distanceValue(driven) ?? 0))}
             unit={f.units.distance}
-            detail={`${records.drives.length} ${records.drives.length === 1 ? "drive" : "drives"}`}
+            detail={`${records.drives.length} ${t(records.drives.length === 1 ? "drive" : "drives")}`}
           />
-          <Metric label="Driving time" value={f.duration(drivingMin)} />
+          <Metric label={t("Driving time")} value={f.duration(drivingMin)} />
           <Metric
-            label="Charged"
+            label={t("Charged")}
             value={f.number(charged, 1)}
             unit="kWh"
-            detail={`${records.charges.length} ${records.charges.length === 1 ? "session" : "sessions"}`}
+            detail={`${records.charges.length} ${t(records.charges.length === 1 ? "session" : "sessions")}`}
           />
           {restMetric}
         </dl>
@@ -287,7 +292,7 @@ export default async function TimelinePage({
         </ol>
       ) : (
         <p className="mt-8 rounded-xl bg-card px-6 py-16 text-center text-sm text-subtle">
-          No record yet.
+          {t("No record yet.")}
         </p>
       )}
     </PageTransition>

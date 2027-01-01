@@ -42,7 +42,7 @@ function EventRow({
     <li className="flex items-center justify-between gap-4 py-2.5 text-sm">
       <span className="flex items-center gap-2">
         <EventIcon event={event} />
-        {historyText(event)}
+        {f.t(historyText(event))}
       </span>
       <time
         dateTime={at.toISOString()}
@@ -65,11 +65,15 @@ export function LockHistory({
   f: Formatter;
   className?: string;
 }) {
+  const t = f.t;
+
   const first = events.slice(0, shownFirst);
   const rest = events.slice(shownFirst);
   return (
     <section className={cn("rounded-xl bg-card p-5", className)}>
-      <h2 className="text-sm text-muted-foreground">Locks and Sentry Mode</h2>
+      <h2 className="text-sm text-muted-foreground">
+        {t("Locks and Sentry Mode")}
+      </h2>
       {events.length ? (
         <ShowMore
           count={rest.length}
@@ -99,8 +103,9 @@ export function LockHistory({
         </ShowMore>
       ) : (
         <p className="mt-3 text-sm text-muted-foreground">
-          No change in the last 7 days. My Tesla records each lock and Sentry
-          Mode change from the MQTT feed.
+          {t(
+            "No change in the last 7 days. My Tesla records each lock and Sentry Mode change from the MQTT feed.",
+          )}
         </p>
       )}
     </section>

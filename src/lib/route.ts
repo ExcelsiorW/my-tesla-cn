@@ -3,6 +3,10 @@ export type LngLat = [number, number];
 const maxRoutePoints = 500;
 
 export function sampleRoute(points: LngLat[], max = maxRoutePoints): LngLat[] {
+  return sampleEvenly(points, max);
+}
+
+export function sampleEvenly<T>(points: T[], max: number): T[] {
   if (points.length <= max) return points;
   if (max < 2) return points.slice(0, Math.max(0, max));
   const step = (points.length - 1) / (max - 1);

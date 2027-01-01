@@ -6,6 +6,7 @@ import { isDemoMode } from "../demo/mode";
 import { siteUrl } from "../site";
 import { openPrivately, processWide as shared } from "../sqlite";
 import { authDatabasePath, bearerToken, trustedAddress } from "./paths";
+import type { CalendarAccess } from "./calendar-access";
 import { Backoff, FailureCap } from "./limits";
 import { AuthStore, lifetimes, type Session, type User } from "./store";
 
@@ -28,14 +29,12 @@ export const limits = {
 
 export type SignedIn = { session: Session; user: User };
 
-export const calendarPlatform = "calendar";
-
 export function calendarSession(
   token: string | null,
+  access: CalendarAccess,
   now: number,
 ): SignedIn | null {
-  const signedIn = token ? authStore().validate(token, "device", now) : null;
-  return signedIn?.session.platform === calendarPlatform ? signedIn : null;
+  return token ? authStore().validate(token, access, now) : null;
 }
 
 export function readSession(
@@ -44,10 +43,7 @@ export function readSession(
   now: number,
 ): SignedIn | null {
   const bearer = bearerToken(list.get("authorization"));
-  if (bearer) {
-    const signedIn = authStore().validate(bearer, "device", now);
-    return signedIn?.session.platform === calendarPlatform ? null : signedIn;
-  }
+  if (bearer) return authStore().validate(bearer, "device", now);
   const token = cookieValue(
     isSecureRequest(list) ? cookieNames.secure : cookieNames.plain,
   );
@@ -60,8 +56,14 @@ export const currentSession = cache(async (): Promise<SignedIn | null> => {
   return readSession(list, (name) => jar.get(name)?.value, Date.now());
 });
 
-export async function apiUnauthorized(): Promise<Response | null> {
-  if (isDemoMode() || (await currentSession())) return null;
+export async function apiUnauthorized(
+  signedIn?: SignedIn | null,
+): Promise<Response | null> {
+  if (
+    isDemoMode() ||
+    (signedIn === undefined ? await currentSession() : signedIn)
+  )
+    return null;
   return Response.json(
     { error: "Sign in to My Tesla." },
     { status: 401, headers: { "Cache-Control": "no-store" } },

@@ -65,6 +65,22 @@ test("A recap only reads the selected car through the request time", async () =>
     expect(page.badges.find((b) => b.id === "owl")?.value).toBe("3");
     expect(page.months).toHaveLength(3);
     expect(JSON.stringify(page)).not.toContain("Scottsdale");
+    const chinese = recapPage(
+      input,
+      offer,
+      "Test",
+      createFormatter(defaultPreferences, zone, "zh-CN"),
+      now,
+      "rated",
+    );
+    expect(chinese.chapters.map(({ shot }) => shot)).toEqual(
+      page.chapters.map(({ shot }) => shot),
+    );
+    expect(chinese.badges.map(({ id, earned }) => [id, !!earned])).toEqual(
+      page.badges.map(({ id, earned }) => [id, !!earned]),
+    );
+    expect(chinese.chapters[0].title).toBe("在路上");
+    expect(chinese.chapters[0].label).toContain("公里");
     const miles = recapPage(
       input,
       offer,
@@ -153,6 +169,7 @@ test("Night starts follow the clock, free charges count and missing prices do no
   expect(withReadings.animate).toBe(false);
   expect(battery?.value).toEqual(f.energyFine(69));
   expect(battery?.facts[0]?.value).toEqual(f.energyFine(80));
+  expect(battery?.facts[1]?.value).toBe("86.3%");
   expect(page.badges.find((x) => x.id === "owl")?.value).toBe("2");
   expect(page.badges.find((x) => x.id === "network")?.earned).toBeNull();
   expect(page.badges.find((x) => x.id === "range")?.earned).toBeNull();

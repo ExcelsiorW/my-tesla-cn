@@ -2,6 +2,16 @@ import { dataFile } from "../data-file";
 
 type Environment = Record<string, string | undefined>;
 
+const emailPattern = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,63}$/;
+
+export function accountEmail(value: string): string | null {
+  if (value.length > 512) return null;
+  const email = value.trim().toLowerCase();
+  return emailPattern.test(email) && !/[\u0000-\u001f\u007f]/.test(email)
+    ? email
+    : null;
+}
+
 export function authDatabasePath(environment: Environment): string {
   return (
     environment.AUTH_DATABASE_FILE?.trim() ||
@@ -38,13 +48,17 @@ export function isCalendarFeed(path: string): boolean {
   return /^\/api\/cars\/\d{1,9}\/calendar\.ics$/.test(path);
 }
 
-export function sameSiteWrite(headers: Headers, host: string): boolean {
+export function sameSiteWrite(
+  headers: Headers,
+  host: string,
+  secure: boolean,
+): boolean {
   const site = headers.get("sec-fetch-site");
   if (site) return site === "same-origin";
   const origin = headers.get("origin");
   if (!origin) return false;
   try {
-    return new URL(origin).host === host;
+    return origin === new URL((secure ? "https://" : "http://") + host).origin;
   } catch {
     return false;
   }

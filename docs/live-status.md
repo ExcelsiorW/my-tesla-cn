@@ -42,13 +42,13 @@ The value comes from `time_to_full_charge`, the estimate that the car calculates
 ## How it works
 
 1. TeslaMate publishes each change to a topic such as `teslamate/cars/1/locked`. The broker keeps the last value of each topic.
-2. The My Tesla server subscribes with a broker user that can only read. It keeps the last values in memory. It never publishes.
+2. The server subscribes with a read-only broker user. It caches only fields needed by the Live card, lock history and alerts. Coordinates, battery levels and other database-backed fields request a page refresh without putting another copy of the payload in the feed cache. The MQTT client never publishes.
 3. When a value changes, the server sends a signal to the open Overview through `/api/cars/<id>/live`, a server-sent event stream. The page then renders again on the server, at most one time in 2 seconds.
-4. The app keeps no history of these values. A restart of the server clears the memory, and the broker sends the last values again.
+4. A restart clears the in-memory feed. Only changes to the lock and Sentry Mode enter the [local history](privacy.md#what-stays-on-your-server). The server checks a subscriber’s session before each change and every 25 seconds. It closes revoked or stalled streams and releases the subscription.
 
-[Decision 0008](decisions/0008-mqtt-live-status.md) explains the design.
+The subscriber accepts decimal car IDs from 1 to 32767. After MQTT.js receives a message, the application skips unknown topics and messages larger than 16 KiB before decoding the value. The limit for `active_route` is 256 KiB. The cache keeps the destination and four summary fields, discarding nested coordinates. Configure broker access controls and payload limits as well. See [TeslaMate MQTT topics](https://docs.teslamate.org/docs/integrations/mqtt/) and [decision 0008](decisions/0008-mqtt-live-status.md).
 
-The same feed drives the push alerts of the [mobile app](mobile.md#push-alerts).
+The same feed drives the push alerts of the [mobile app](mobile.md#push-alerts). During a disconnect, the card can show the last values with the feed offline. Alerts stop. Reconnection starts a fresh observation period with values from that connection. The unlocked timer starts again only when the relevant state arrives. A broker can resend retained values.
 
 ## Set up the broker
 

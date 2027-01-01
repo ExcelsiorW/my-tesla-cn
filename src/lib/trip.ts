@@ -1,7 +1,9 @@
+import { english, type Translate } from "./language";
 import type { Formatter } from "./format";
 import { dayWindow, localDayKey, shiftDayKey } from "./insights";
 import type { Charge, Drive } from "./queries";
 import type { TripLegRow } from "./trip-legs-sql";
+import { unknownPlace } from "./vehicle";
 
 export type TripRange = { from: string; to: string; start: Date; end: Date };
 
@@ -313,19 +315,25 @@ export function tripSummary(trip: Trip): TripSummary {
   };
 }
 
-export function stopsText(summary: {
-  stops: number;
-  chargingStops: number;
-}): string | null {
+export function stopsText(
+  summary: {
+    stops: number;
+    chargingStops: number;
+  },
+  t: Translate = english,
+): string | null {
   if (summary.stops === 0) return null;
-  const stops = summary.stops === 1 ? "1 stop" : `${summary.stops} stops`;
+  const stops =
+    summary.stops === 1 ? t("1 stop") : t("{0} stops", summary.stops);
   return summary.chargingStops > 0
-    ? `${stops}, ${summary.chargingStops} with a charge`
+    ? t("{0}, {1} with a charge", stops, summary.chargingStops)
     : stops;
 }
 
 export function stopDetail(stop: TripStop, f: Formatter): string {
-  if (!stop.charged) return `Stop · ${f.duration(stop.durationMin)}`;
+  const t = f.t;
+
+  if (!stop.charged) return t("Stop · {0}", f.duration(stop.durationMin));
   const [first] = stop.charges;
   const last = stop.charges.at(-1);
   const added = stop.charges.reduce(
@@ -337,7 +345,7 @@ export function stopDetail(stop: TripStop, f: Formatter): string {
     null,
   );
   return [
-    `Charging stop · ${f.duration(stop.durationMin)}`,
+    t("Charging stop · {0}", f.duration(stop.durationMin)),
     first ? `+${f.energy(added)}` : null,
     first && last && first.startLevel !== null && last.endLevel !== null
       ? `${first.startLevel}% → ${last.endLevel}%`
@@ -352,7 +360,11 @@ export function tripDestination(trip: Trip): {
   place: string;
   roundTrip: boolean;
 } {
-  if (trip.from !== trip.to || trip.stops.length === 0) {
+  if (
+    trip.from === unknownPlace ||
+    trip.from !== trip.to ||
+    trip.stops.length === 0
+  ) {
     return { place: trip.to, roundTrip: false };
   }
   const longest = trip.stops.reduce((longer, stop) =>
@@ -377,9 +389,9 @@ export function tripPath(trip: Trip): string {
     : `/drives/trip/${trip.id}`;
 }
 
-export function tripOrigin(trip: Trip): string {
+export function tripOrigin(trip: Trip, t: Translate = english): string {
   const { roundTrip } = tripDestination(trip);
-  return `${roundTrip ? "round trip from" : "from"} ${trip.from}`;
+  return `${t(roundTrip ? "round trip from" : "from")} ${trip.from}`;
 }
 
 export function newestFirst(trips: Trip[]): Trip[] {

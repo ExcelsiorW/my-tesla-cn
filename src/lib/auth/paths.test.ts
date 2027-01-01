@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  accountEmail,
   authDatabasePath,
   bearerToken,
   isCalendarFeed,
@@ -8,6 +9,18 @@ import {
   sameSiteWrite,
   trustedAddress,
 } from "./paths";
+
+describe("accountEmail", () => {
+  test("normalizes a valid address and bounds the sign-in and invite keys", () => {
+    expect(accountEmail(" Owner@Example.com ")).toBe("owner@example.com");
+    expect(accountEmail("a".repeat(64) + "@example.com")).not.toBeNull();
+    expect(accountEmail("a".repeat(65) + "@example.com")).toBeNull();
+    expect(accountEmail("a@" + "b".repeat(20_000) + ".com")).toBeNull();
+    expect(accountEmail(" ".repeat(20_000) + "a@example.com")).toBeNull();
+    expect(accountEmail("a\u0000b@example.com")).toBeNull();
+    expect(accountEmail("missing-domain")).toBeNull();
+  });
+});
 
 describe("authDatabasePath", () => {
   test("sits next to the Settings file unless set", () => {
@@ -63,20 +76,36 @@ describe("isCalendarFeed", () => {
 });
 
 describe("sameSiteWrite", () => {
-  test("trusts Sec-Fetch-Site, then the Origin, and refuses neither", () => {
+  test("checks Sec-Fetch-Site before the Origin and denies a missing source", () => {
     expect(
-      sameSiteWrite(new Headers({ "sec-fetch-site": "same-origin" }), "a.b"),
+      sameSiteWrite(
+        new Headers({ "sec-fetch-site": "same-origin" }),
+        "a.b",
+        true,
+      ),
     ).toBe(true);
     expect(
-      sameSiteWrite(new Headers({ "sec-fetch-site": "cross-site" }), "a.b"),
+      sameSiteWrite(
+        new Headers({ "sec-fetch-site": "cross-site", origin: "https://a.b" }),
+        "a.b",
+        true,
+      ),
     ).toBe(false);
-    expect(sameSiteWrite(new Headers({ origin: "https://a.b" }), "a.b")).toBe(
-      true,
-    );
-    expect(sameSiteWrite(new Headers({ origin: "https://c.d" }), "a.b")).toBe(
-      false,
-    );
-    expect(sameSiteWrite(new Headers(), "a.b")).toBe(false);
+    expect(sameSiteWrite(new Headers(), "a.b", true)).toBe(false);
+  });
+
+  test("checks the origin scheme, host and port on a cookie write", () => {
+    const allowed = (origin: string, host = "a.b", secure = true) =>
+      sameSiteWrite(new Headers({ origin }), host, secure);
+    expect(allowed("https://a.b")).toBe(true);
+    expect(allowed("https://a.b", "a.b:443")).toBe(true);
+    expect(allowed("http://a.b:3000", "a.b:3000", false)).toBe(true);
+    expect(allowed("https://c.d")).toBe(false);
+    expect(allowed("https://a.b:3000")).toBe(false);
+    expect(allowed("http://a.b")).toBe(false);
+    expect(allowed("https://a.b", "a.b", false)).toBe(false);
+    expect(allowed("null")).toBe(false);
+    expect(allowed("https://a.b", "")).toBe(false);
   });
 });
 

@@ -1,4 +1,6 @@
+import type { Language } from "./language";
 export type DateStyle = {
+  language?: Language;
   timeZone: string;
   clock: "24h" | "12h";
   dateOrder: "day-month" | "month-day" | "iso";
@@ -68,12 +70,16 @@ function pad(value: number) {
 export function clockText(parts: LocalParts, style: DateStyle): string {
   if (style.clock === "24h") return `${pad(parts.hour)}:${pad(parts.minute)}`;
   const hour = parts.hour % 12 || 12;
+  if (style.language === "zh-CN")
+    return `${parts.hour < 12 ? "上午" : "下午"} ${hour}:${pad(parts.minute)}`;
   return `${hour}:${pad(parts.minute)} ${parts.hour < 12 ? "AM" : "PM"}`;
 }
 
 export function hourText(hour: number, style: DateStyle): string {
   if (style.clock === "24h") return `${pad(hour)}:00`;
   const wrapped = hour % 24;
+  if (style.language === "zh-CN")
+    return `${wrapped < 12 ? "上午" : "下午"}${wrapped % 12 || 12}时`;
   return `${wrapped % 12 || 12} ${wrapped < 12 ? "AM" : "PM"}`;
 }
 
@@ -82,6 +88,15 @@ export function dayText(
   style: DateStyle,
   withWeekday = true,
 ): string {
+  if (style.language === "zh-CN") {
+    const date =
+      style.dateOrder === "iso"
+        ? `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
+        : style.dateOrder === "day-month"
+          ? `${pad(parts.day)}/${pad(parts.month)}`
+          : `${parts.month}月${parts.day}日`;
+    return withWeekday ? `${date} 周${"日一二三四五六"[parts.weekday]}` : date;
+  }
   const weekday = weekdayNames[parts.weekday];
   const month = monthNames[parts.month - 1];
   if (style.dateOrder === "iso") {
@@ -100,6 +115,7 @@ export function dayText(
 
 function monthText(parts: LocalParts, style: DateStyle): string {
   if (style.dateOrder === "iso") return `${parts.year}-${pad(parts.month)}`;
+  if (style.language === "zh-CN") return `${parts.year}年${parts.month}月`;
   return `${monthNames[parts.month - 1]} ${parts.year}`;
 }
 

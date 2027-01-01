@@ -1,3 +1,4 @@
+import { getT } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -9,19 +10,24 @@ import { isDemoMode } from "@/lib/demo/mode";
 
 export const instant = false;
 
-export const metadata: Metadata = {
-  title: "Sign in",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return {
+    title: t("Sign in"),
+    robots: { index: false, follow: false },
+  };
+}
 
 export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const t = await getT();
+
   await connection();
   if (isDemoMode()) redirect("/");
   if (authStore().userCount() === 0) redirect("/setup");
   if (await currentSession()) redirect("/");
   const { next } = await searchParams;
   return (
-    <AuthCard title="Sign in" intro="Sign in to see your cars.">
+    <AuthCard title={t("Sign in")} intro={t("Sign in to see your cars.")}>
       <LoginForm next={safeNext(typeof next === "string" ? next : null)} />
     </AuthCard>
   );

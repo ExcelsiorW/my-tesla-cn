@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { useLinkStatus } from "next/link";
 import {
   createContext,
@@ -64,12 +66,14 @@ export function PendingTrace({ className }: { className?: string }) {
 }
 
 export function HeaderMark() {
+  const t = useT();
+
   const { pending } = useContext(PendingContext);
   return (
     <TeslaMark
       motion={pending ? "breathe" : "none"}
       className="size-5 text-foreground"
-      title={pending ? "Loading" : "Home"}
+      title={pending ? t("Loading") : t("Home")}
     />
   );
 }

@@ -3,6 +3,8 @@
 import { LoaderCircle } from "lucide-react";
 import { useId, type InputHTMLAttributes, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { useT } from "@/components/language-provider";
+import type { Translate } from "@/lib/language";
 import { cn } from "@/lib/utils";
 
 export function TextField({
@@ -57,6 +59,29 @@ export function SubmitButton({ children }: { children: ReactNode }) {
   );
 }
 
+function formMessage(message: string, t: Translate): string {
+  const wait =
+    /^Wait (\d+) (second|seconds|minute|minutes) before you try again\.$/.exec(
+      message,
+    );
+  if (wait) {
+    return t("Wait {0} before you try again.", t(`{0} ${wait[2]}`, wait[1]));
+  }
+  const minimum =
+    /^Use at least (\d+) characters\. A few words in a row work well\.$/.exec(
+      message,
+    );
+  if (minimum) {
+    return t(
+      "Use at least {0} characters. A few words in a row work well.",
+      minimum[1],
+    );
+  }
+  const maximum = /^Use at most (\d+) characters\.$/.exec(message);
+  if (maximum) return t("Use at most {0} characters.", maximum[1]);
+  return t(message);
+}
+
 export function FormMessage({
   error,
   done,
@@ -64,16 +89,17 @@ export function FormMessage({
   error: string | null;
   done?: string;
 }) {
+  const t = useT();
   if (error) {
     return (
       <p role="alert" className="text-sm text-destructive">
-        {error}
+        {formMessage(error, t)}
       </p>
     );
   }
   return done ? (
     <p role="status" className="text-sm text-good">
-      {done}
+      {formMessage(done, t)}
     </p>
   ) : null;
 }

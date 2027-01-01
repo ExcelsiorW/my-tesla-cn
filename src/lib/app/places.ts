@@ -34,12 +34,9 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
-export function placesSummary(
-  visited: VisitedPlace[],
-  period: PeriodId,
-): string {
-  const count = visited.length
-    ? plural(visited.length, "place", "places")
+export function placesSummary(visitedCount: number, period: PeriodId): string {
+  const count = visitedCount
+    ? plural(visitedCount, "place", "places")
     : "No place";
   return `${count}, ${periodLabel(period).toLowerCase()}`;
 }
@@ -126,7 +123,7 @@ export function placesPage(
   showMaps: boolean,
 ): InsightPage {
   const { visited, charging, geofences, routes } = input;
-  const mapPlaces = placesOnMap(visited, charging);
+  const mapPlaces = showMaps ? placesOnMap(visited, charging) : [];
   const figures = placesFigures(visited, charging);
   const { longest, parkedTotal } = figures;
   const mostTime =

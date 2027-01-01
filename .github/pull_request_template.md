@@ -10,6 +10,7 @@ Describe the new behavior.
 
 - [ ] `python3 tools/quality.py check` passes.
 - [ ] `bun run build` passes.
-- [ ] I checked the changed pages on the demo data, in light and dark, and at 390 px wide.
+- [ ] I checked changed web pages with demo data in both languages and themes, including at 390 px.
+- [ ] Logs, screenshots and examples contain no personal data or credentials.
 - [ ] I updated the docs and the changelog for a user-facing change.
 - [ ] The change does not write to the TeslaMate database.

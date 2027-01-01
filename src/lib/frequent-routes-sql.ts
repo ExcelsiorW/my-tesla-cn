@@ -143,7 +143,7 @@ export function frequentRoutesQuery(
       having count(*) >= ${fewestDrives}
     )
     select
-      r.start_key || '>' || r.end_key as key,
+      'route-' || r.fastest_id as key,
       r.drives,
       r.typical_km::float8 as "typicalKm",
       r.typical_min::float8 as "typicalMin",

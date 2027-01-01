@@ -10,7 +10,6 @@ import {
 } from "../insights";
 import type { LiveFeed } from "../live/live";
 import { liveNotices, liveTiles } from "../live/tiles";
-import type { VisitedPlace } from "../places-data";
 import type { Preferences } from "../preferences";
 import type { Car, CarSnapshot, Charge, Drive } from "../queries";
 import type { DriveTotals } from "../stats-data";
@@ -57,8 +56,9 @@ export type OverviewInput = {
   show: Preferences["overview"];
   showMaps: boolean;
   capacity: CapacityPoint[];
+  usableKwhNew: number | null;
   driven: DriveTotals;
-  visited: VisitedPlace[];
+  visitedCount: number;
   period: PeriodId;
 };
 
@@ -265,7 +265,7 @@ export function overviewPage(
   const statusTiles = tiles.filter(
     (tile) => !stageTiles.has(tile.key) && tile.title !== activity.label,
   );
-  const estimate = batteryCapacity(input.capacity);
+  const estimate = batteryCapacity(input.capacity, input.usableKwhNew);
   const health = estimate?.healthPercent ?? null;
   const { whPerKm, distanceTotal } = statsTotals(input.driven, null, f);
   const statusSummary = statusTiles.length
@@ -314,7 +314,7 @@ export function overviewPage(
     {
       key: "places",
       title: "Places",
-      subtitle: placesSummary(input.visited, input.period),
+      subtitle: placesSummary(input.visitedCount, input.period),
     },
     ...(showLocation
       ? [

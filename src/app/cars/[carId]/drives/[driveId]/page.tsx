@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import { ChevronLeft, CircleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -14,11 +15,14 @@ import { carPath } from "@/lib/car-slug";
 import { mapThemeOf } from "@/lib/preferences";
 import { findDrive } from "@/lib/queries";
 import { levelsUsedText } from "@/lib/vehicle";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Drive" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Drive") };
+}
 
 const colors = {
   speed: "var(--chart-1)",
@@ -34,10 +38,12 @@ function parseDriveId(value: string): number | null {
 export default async function DrivePage({
   params,
 }: PageProps<"/cars/[carId]/drives/[driveId]">) {
+  const t = await getT();
+
   const [car, { driveId }, f, preferences] = await Promise.all([
     requireCar(params),
     params,
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
   ]);
   const id = parseDriveId(driveId);
@@ -64,7 +70,7 @@ export default async function DrivePage({
             className="inline-flex items-center gap-1 rounded py-1 pr-2 text-sm text-muted-foreground transition-tesla hover:text-foreground"
           >
             <ChevronLeft className="size-4" />
-            Drives
+            {t("Drives")}
           </Link>
           <DownloadLink
             href={`/api/cars/${car.id}/drives/${drive.id}.gpx`}
@@ -75,10 +81,10 @@ export default async function DrivePage({
           {drive.to}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground tabular">
-          from {drive.from} · {f.day(drive.startAt, now)}{" "}
-          {f.clock(drive.startAt)} to {f.clock(drive.endAt)}
+          {t("from")} {drive.from} · {f.day(drive.startAt, now)}{" "}
+          {f.clock(drive.startAt)} {t("to")} {f.clock(drive.endAt)}
           {drive.outsideTempAvg !== null &&
-            ` · ${f.temperature(drive.outsideTempAvg)} outside`}
+            t(" · {0} outside", f.temperature(drive.outsideTempAvg))}
         </p>
         {drive.leftOpen && (
           <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
@@ -86,8 +92,9 @@ export default async function DrivePage({
               aria-hidden
               className="mt-0.5 size-4 shrink-0 text-warning"
             />
-            TeslaMate did not close this drive. This happens when TeslaMate
-            restarts during a drive. The values come from the position records.
+            {t(
+              "TeslaMate did not close this drive. This happens when TeslaMate restarts during a drive. The values come from the position records.",
+            )}
           </p>
         )}
       </div>
@@ -101,10 +108,10 @@ export default async function DrivePage({
       </div>
 
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
-        <Stat label="Distance">{f.distance(drive.distanceKm)}</Stat>
-        <Stat label="Duration">{f.duration(drive.durationMin)}</Stat>
+        <Stat label={t("Distance")}>{f.distance(drive.distanceKm)}</Stat>
+        <Stat label={t("Duration")}>{f.duration(drive.durationMin)}</Stat>
         <Stat
-          label="Consumption"
+          label={t("Consumption")}
           assessment={assessConsumption(
             drive.efficiencyWhPerKm,
             ratedWhPerKm(car),
@@ -115,35 +122,37 @@ export default async function DrivePage({
           {f.efficiency(drive.efficiencyWhPerKm)}
         </Stat>
         <Stat
-          label="Battery"
-          detail={levelsUsedText(drive.startLevel, drive.endLevel) ?? undefined}
+          label={t("Battery")}
+          detail={
+            levelsUsedText(drive.startLevel, drive.endLevel, f.t) ?? undefined
+          }
         >
           {drive.startLevel ?? "—"}% → {drive.endLevel ?? "—"}%
         </Stat>
-        <Stat label="Top speed">{f.speed(drive.speedMaxKmh)}</Stat>
+        <Stat label={t("Top speed")}>{f.speed(drive.speedMaxKmh)}</Stat>
         <Stat
-          label="Peak power"
+          label={t("Peak power")}
           detail={
             drive.powerMinKw !== null && drive.powerMinKw < 0
-              ? `Regen up to ${-drive.powerMinKw} kW`
+              ? t("Regen up to {0} kW", -drive.powerMinKw)
               : undefined
           }
         >
           {drive.powerMaxKw === null ? "—" : `${drive.powerMaxKw} kW`}
         </Stat>
         <Stat
-          label="Energy recovered"
+          label={t("Energy recovered")}
           detail={
-            hasSeries ? `${f.energyFine(energy.usedKwh)} used` : undefined
+            hasSeries ? t("{0} used", f.energyFine(energy.usedKwh)) : undefined
           }
         >
           {hasSeries ? f.energyFine(energy.recoveredKwh) : "—"}
         </Stat>
         <Stat
-          label="Climb"
+          label={t("Climb")}
           detail={
             drive.descentM !== null
-              ? `${f.elevation(drive.descentM)} descent`
+              ? t("{0} descent", f.elevation(drive.descentM))
               : undefined
           }
         >
@@ -153,7 +162,7 @@ export default async function DrivePage({
 
       {hasSeries && (
         <div className="mt-12 grid grid-cols-1 gap-4">
-          <Panel title="Speed and power">
+          <Panel title={t("Speed and power")}>
             <SeriesChart
               data={rows}
               xKey="at"
@@ -162,14 +171,14 @@ export default async function DrivePage({
               series={[
                 {
                   key: "speed",
-                  label: "Speed",
+                  label: t("Speed"),
                   color: colors.speed,
                   unit: f.units.speed,
                   kind: "area",
                 },
                 {
                   key: "power",
-                  label: "Power",
+                  label: t("Power"),
                   color: colors.power,
                   unit: "kW",
                   axis: "right",
@@ -180,7 +189,7 @@ export default async function DrivePage({
             />
           </Panel>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            <Panel title={`Elevation (${f.units.elevation})`}>
+            <Panel title={t("Elevation ({0})", f.units.elevation)}>
               <SeriesChart
                 data={rows}
                 xKey="at"
@@ -189,7 +198,7 @@ export default async function DrivePage({
                 series={[
                   {
                     key: "elevation",
-                    label: "Elevation",
+                    label: t("Elevation"),
                     color: colors.elevation,
                     unit: f.units.elevation,
                     kind: "area",
@@ -198,7 +207,7 @@ export default async function DrivePage({
                 yDomain={["auto", "auto"]}
               />
             </Panel>
-            <Panel title="Battery (%)">
+            <Panel title={t("Battery (%)")}>
               <SeriesChart
                 data={rows}
                 xKey="at"
@@ -207,7 +216,7 @@ export default async function DrivePage({
                 series={[
                   {
                     key: "battery",
-                    label: "Battery",
+                    label: t("Battery"),
                     color: colors.battery,
                     unit: "%",
                   },

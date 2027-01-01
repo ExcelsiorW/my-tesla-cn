@@ -8,7 +8,7 @@ export function tripsDayTotal(
   if (!trips.length) return [];
   const km = trips.reduce((sum, trip) => sum + trip.distanceKm, 0);
   return [
-    `${trips.length} ${trips.length === 1 ? "trip" : "trips"}`,
+    `${trips.length} ${f.t(trips.length === 1 ? "trip" : "trips")}`,
     f.distance(km),
   ];
 }

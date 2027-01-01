@@ -9,6 +9,10 @@ const nextConfig: NextConfig = {
   allowedDevOrigins,
   cacheComponents: true,
   partialPrefetching: false,
+  experimental: {
+    proxyClientMaxBodySize: "1mb",
+    serverActions: { bodySizeLimit: "64kb" },
+  },
   output: "standalone",
   serverExternalPackages: ["@electric-sql/pglite"],
   outputFileTracingIncludes: {
@@ -28,6 +32,11 @@ const nextConfig: NextConfig = {
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
+          {
+            key: "Content-Security-Policy",
+            value:
+              "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'",
+          },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Permissions-Policy",

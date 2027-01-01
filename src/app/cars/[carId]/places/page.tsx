@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChargerBadge } from "@/components/charger-badge";
@@ -22,12 +23,15 @@ import {
 } from "@/lib/places-data";
 import { placesFigures } from "@/lib/places-figures";
 import { toElevation } from "@/lib/units";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 import type { VisitedArea } from "@/lib/visited-areas";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Places" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Places") };
+}
 
 const shownAreas = 10;
 
@@ -35,10 +39,12 @@ export default async function PlacesPage({
   params,
   searchParams,
 }: PageProps<"/cars/[carId]/places">) {
+  const t = await getT();
+
   const [car, query, f, preferences] = await Promise.all([
     requireCar(params),
     searchParams,
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
   ]);
   const now = new Date();
@@ -50,8 +56,8 @@ export default async function PlacesPage({
   const mapsShown = preferences.maps === "show";
   const [visited, charging, geofences, routes, areas, roads] =
     await Promise.all([
-      visitedPlaces(car.id, from),
-      chargingPlaces(car.id, from),
+      visitedPlaces(car.id, from, mapsShown),
+      chargingPlaces(car.id, from, mapsShown),
       geofenceList(),
       frequentRoutes(car.id, from, f.timeZone),
       areasVisited(car.id, from),
@@ -69,7 +75,7 @@ export default async function PlacesPage({
     visitsByFence,
     chargesByFence,
   } = placesFigures(visited, charging);
-  const mapPlaces = placesOnMap(visited, charging);
+  const mapPlaces = mapsShown ? placesOnMap(visited, charging) : [];
   const periodLabel =
     periods.find((candidate) => candidate.id === period)?.label ?? "";
 
@@ -78,10 +84,12 @@ export default async function PlacesPage({
       <div className="flex flex-wrap items-end justify-between gap-4 pt-6 md:pt-10">
         <div>
           <p className="text-sm text-muted-foreground">
-            {period === "all" ? "All records" : `Last ${periodLabel}`}
+            {period === "all"
+              ? t("All records")
+              : t("Last {0}", t(periodLabel))}
           </p>
           <h1 className="mt-1 text-[32px] leading-[1.2] font-medium md:text-[40px]">
-            Places
+            {t("Places")}
           </h1>
         </div>
         <PeriodLinks base={carPath(car, "/places")} active={period} />
@@ -90,46 +98,46 @@ export default async function PlacesPage({
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Metric
           size="lg"
-          label="Places"
+          label={t("Places")}
           value={visited.length}
-          detail={`${arrivals} arrivals`}
+          detail={t("{0} arrivals", arrivals)}
         />
         <Metric
           size="lg"
-          label="Most time"
+          label={t("Most time")}
           value={
             longest && parkedTotal
               ? Math.round((longest.parkedS / parkedTotal) * 100)
               : "—"
           }
           unit={longest ? "%" : undefined}
-          detail={longest ? `at ${longest.label}` : undefined}
+          detail={longest ? t("at {0}", longest.label) : undefined}
         />
         <Metric
           size="lg"
-          label="Charging places"
+          label={t("Charging places")}
           value={charging.length}
-          detail={`${f.number(chargedTotal)} kWh added`}
+          detail={t("{0} kWh added", f.number(chargedTotal))}
         />
         <Metric
           size="lg"
-          label="Saved places"
+          label={t("Saved places")}
           value={geofences.length}
-          detail="Geofences in TeslaMate"
+          detail={t("Geofences in TeslaMate")}
         />
       </dl>
 
       <section className="mt-12 overflow-hidden rounded-xl bg-card">
         <header className="flex flex-wrap items-center justify-between gap-4 px-5 pt-5 md:px-6 md:pt-6">
-          <h2 className="text-sm text-muted-foreground">Map</h2>
+          <h2 className="text-sm text-muted-foreground">{t("Map")}</h2>
           <div className="flex gap-4 text-xs text-muted-foreground">
             <span className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-primary" />
-              Visited
+              {t("Visited")}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="size-2 rounded-full bg-charge" />
-              Charged
+              {t("Charged")}
             </span>
           </div>
         </header>
@@ -139,13 +147,13 @@ export default async function PlacesPage({
           ) : mapPlaces.length ? (
             <PlacesMap places={mapPlaces} theme={mapThemeOf(preferences)} />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </div>
       </section>
 
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-5">
-        <Panel title="Most visited" className="lg:col-span-3">
+        <Panel title={t("Most visited")} className="lg:col-span-3">
           {top.length ? (
             <VisitedPlaces
               places={top}
@@ -155,11 +163,11 @@ export default async function PlacesPage({
               now={now}
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
-        <Panel title="Charging places" className="lg:col-span-2">
+        <Panel title={t("Charging places")} className="lg:col-span-2">
           {charging.length ? (
             <ul className="divide-y divide-border">
               {charging.map((place) => (
@@ -173,12 +181,12 @@ export default async function PlacesPage({
                   <p className="mt-1.5 flex justify-between gap-4 text-xs text-muted-foreground tabular">
                     <span>
                       {place.sessions}{" "}
-                      {place.sessions === 1 ? "charge" : "charges"} ·{" "}
+                      {t(place.sessions === 1 ? "charge" : "charges")} ·{" "}
                       {f.number(place.addedKwh)} kWh
                     </span>
                     <span>
                       {place.cost === null
-                        ? "No cost"
+                        ? t("No cost")
                         : `${f.cost(place.cost)} · ${f.cost(place.cost / place.addedKwh)}/kWh`}
                     </span>
                   </p>
@@ -186,15 +194,17 @@ export default async function PlacesPage({
               ))}
             </ul>
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
       </div>
 
       <Panel
-        title="Frequent routes"
+        title={t("Frequent routes")}
         className="mt-4"
-        action={<span className="text-xs text-subtle">3 drives or more</span>}
+        action={
+          <span className="text-xs text-subtle">{t("3 drives or more")}</span>
+        }
       >
         {routes.length ? (
           <ol className="divide-y divide-border">
@@ -206,7 +216,7 @@ export default async function PlacesPage({
                   </span>
                   <span className="shrink-0 text-sm tabular">
                     {route.drives}{" "}
-                    <span className="text-muted-foreground">drives</span>
+                    <span className="text-muted-foreground">{t("drives")}</span>
                   </span>
                 </div>
                 <p className="mt-1.5 truncate text-xs text-muted-foreground tabular">
@@ -214,7 +224,7 @@ export default async function PlacesPage({
                     f.distance(route.typicalKm),
                     f.duration(route.typicalMin),
                     route.whPerKm === null ? null : f.efficiency(route.whPerKm),
-                    `usually at ${f.hour(route.usualHour)}`,
+                    t("usually at {0}", f.hour(route.usualHour)),
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -225,45 +235,56 @@ export default async function PlacesPage({
                     transitionTypes={["tab-forward"]}
                     className="underline underline-offset-2 transition-tesla hover:text-foreground"
                   >
-                    Fastest {f.duration(route.fastestMin)}
+                    {t("Fastest")} {f.duration(route.fastestMin)}
                   </Link>
                   <Link
                     href={carPath(car, `/drives/${route.slowestId}`)}
                     transitionTypes={["tab-forward"]}
                     className="underline underline-offset-2 transition-tesla hover:text-foreground"
                   >
-                    Slowest {f.duration(route.slowestMin)}
+                    {t("Slowest")} {f.duration(route.slowestMin)}
                   </Link>
-                  <span>Last drive {f.dayInline(route.lastAt, now)}</span>
+                  <span>
+                    {t("Last drive")} {f.dayInline(route.lastAt, now)}
+                  </span>
                 </p>
               </li>
             ))}
           </ol>
         ) : (
-          <PanelNote>No route with 3 drives or more in this period.</PanelNote>
+          <PanelNote>
+            {t("No route with 3 drives or more in this period.")}
+          </PanelNote>
         )}
       </Panel>
 
       <section className="mt-14">
-        <h2 className="text-2xl font-medium">Visited</h2>
+        <h2 className="text-2xl font-medium">{t("Visited")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          The countries, states, and cities where a drive or a charge started or
-          ended.
+          {t(
+            "The countries, states, and cities where a drive or a charge started or ended.",
+          )}
         </p>
         <dl className="mt-6 grid grid-cols-3 gap-x-6">
-          <Metric size="lg" label="Countries" value={areas.countries.length} />
-          <Metric size="lg" label="States" value={areas.states.length} />
-          <Metric size="lg" label="Cities" value={areas.cities.length} />
+          <Metric
+            size="lg"
+            label={t("Countries")}
+            value={areas.countries.length}
+          />
+          <Metric size="lg" label={t("States")} value={areas.states.length} />
+          <Metric size="lg" label={t("Cities")} value={areas.cities.length} />
         </dl>
         <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
-          <AreaList title="Top countries" areas={areas.countries} />
-          <AreaList title="Top states" areas={areas.states} />
-          <AreaList title="Top cities" areas={areas.cities} />
+          <AreaList title={t("Top countries")} areas={areas.countries} />
+          <AreaList title={t("Top states")} areas={areas.states} />
+          <AreaList title={t("Top cities")} areas={areas.cities} />
         </div>
         <section className="mt-4 overflow-hidden rounded-xl bg-card">
           <header className="flex flex-wrap items-center justify-between gap-4 px-5 pt-5 md:px-6 md:pt-6">
-            <h2 className="text-sm text-muted-foreground">Every road driven</h2>
-            <span className="text-xs text-subtle">All records</span>
+            <h2 className="text-sm text-muted-foreground">
+              {t("Every road driven")}
+            </h2>
+            <span className="text-xs text-subtle">{t("All records")}</span>
           </header>
           <div className="mt-4 h-[420px]">
             {!mapsShown ? (
@@ -271,16 +292,18 @@ export default async function PlacesPage({
             ) : roads.length ? (
               <DrivenMap roads={roads} theme={mapThemeOf(preferences)} />
             ) : (
-              <PanelNote>No drive yet.</PanelNote>
+              <PanelNote>{t("No drive yet.")}</PanelNote>
             )}
           </div>
         </section>
       </section>
 
       <section className="mt-14">
-        <h2 className="text-2xl font-medium">Saved places</h2>
+        <h2 className="text-2xl font-medium">{t("Saved places")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          TeslaMate names a place and sets its charging cost with a geofence.
+          {t(
+            "TeslaMate names a place and sets its charging cost with a geofence.",
+          )}
         </p>
         {geofences.length ? (
           <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -292,31 +315,35 @@ export default async function PlacesPage({
                   <p className="truncate font-medium">{fence.name}</p>
                   <p className="mt-1 text-xs text-subtle tabular">
                     {f.number(toElevation(fence.radius, preferences))}{" "}
-                    {f.units.elevation} radius
+                    {f.units.elevation} {t("radius")}
                   </p>
                   <dl className="mt-5 grid grid-cols-2 gap-4 text-sm tabular">
                     <div>
-                      <dt className="text-xs text-muted-foreground">Visits</dt>
+                      <dt className="text-xs text-muted-foreground">
+                        {t("Visits")}
+                      </dt>
                       <dd className="mt-0.5 font-medium">
                         {visits?.visits ?? 0}
                       </dd>
                     </div>
                     <div>
-                      <dt className="text-xs text-muted-foreground">Charged</dt>
+                      <dt className="text-xs text-muted-foreground">
+                        {t("Charged")}
+                      </dt>
                       <dd className="mt-0.5 font-medium">
                         {charges ? `${f.number(charges.addedKwh)} kWh` : "—"}
                       </dd>
                     </div>
                     <div className="col-span-2">
                       <dt className="text-xs text-muted-foreground">
-                        Cost per kWh
+                        {t("Cost per kWh")}
                       </dt>
                       <dd className="mt-0.5 font-medium">
                         {fence.costPerUnit === null
-                          ? "Not set"
+                          ? t("Not set")
                           : f.cost(fence.costPerUnit)}
                         {fence.sessionFee
-                          ? ` + ${f.cost(fence.sessionFee)} per session`
+                          ? t(" + {0} per session", f.cost(fence.sessionFee))
                           : ""}
                       </dd>
                     </div>
@@ -327,7 +354,7 @@ export default async function PlacesPage({
           </ul>
         ) : (
           <p className="mt-6 rounded-xl bg-card px-6 py-12 text-center text-sm text-subtle">
-            No saved places yet.
+            {t("No saved places yet.")}
           </p>
         )}
       </section>
@@ -335,7 +362,15 @@ export default async function PlacesPage({
   );
 }
 
-function AreaList({ title, areas }: { title: string; areas: VisitedArea[] }) {
+async function AreaList({
+  title,
+  areas,
+}: {
+  title: string;
+  areas: VisitedArea[];
+}) {
+  const t = await getT();
+
   const shown = areas.slice(0, shownAreas);
   const mostPlaces = Math.max(1, ...shown.map((area) => area.places));
   return (
@@ -351,7 +386,7 @@ function AreaList({ title, areas }: { title: string; areas: VisitedArea[] }) {
                 <span className="shrink-0 text-sm tabular">
                   {area.places}{" "}
                   <span className="text-muted-foreground">
-                    {area.places === 1 ? "place" : "places"}
+                    {t(area.places === 1 ? "place" : "places")}
                   </span>
                 </span>
               </div>
@@ -370,7 +405,7 @@ function AreaList({ title, areas }: { title: string; areas: VisitedArea[] }) {
           ))}
         </ol>
       ) : (
-        <PanelNote>No record yet.</PanelNote>
+        <PanelNote>{t("No record yet.")}</PanelNote>
       )}
     </Panel>
   );

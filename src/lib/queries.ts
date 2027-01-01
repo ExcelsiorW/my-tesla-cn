@@ -6,6 +6,7 @@ import { carSlugs } from "./car-slug";
 import { chargeSessions } from "./charge-sessions";
 import { database } from "./database";
 import { driveSessionsRelation } from "./drive-sessions-sql";
+import { tripPointsQuery } from "./driven-roads-sql";
 import { latestRangedPositionDate } from "./latest-position-sql";
 import { rangeColumn } from "./range-columns";
 import { sampleRoute, type LngLat } from "./route";
@@ -374,23 +375,11 @@ export async function tripRoutes(
   const routes = new Map<number, LngLat[]>();
   if (driveIds.length === 0) return routes;
   await connection();
-  const rows = await database()<
-    { driveId: number; lng: number; lat: number }[]
-  >`
-    select "driveId", lng, lat
-    from (
-      select
-        drive_id::int as "driveId",
-        longitude::float8 as lng,
-        latitude::float8 as lat,
-        row_number() over (partition by drive_id order by date) as n,
-        count(*) over (partition by drive_id) as total
-      from positions
-      where car_id = ${carId} and drive_id = any(${driveIds}::int[])
-    ) points
-    where (n - 1) % greatest(1, total / ${pointsPerDrive}) = 0 or n = total
-    order by "driveId", n
-  `;
+  const rows = await tripPointsQuery(database(), {
+    carId,
+    driveIds,
+    pointsPerDrive,
+  });
   for (const row of rows) {
     const route = routes.get(row.driveId) ?? [];
     route.push([row.lng, row.lat]);

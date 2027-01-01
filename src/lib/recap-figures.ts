@@ -1,4 +1,5 @@
 import { localParts } from "./date-format";
+import { healthCharges } from "./insights";
 import type { RecapInput } from "./recap-sql";
 
 const goals = {
@@ -46,6 +47,23 @@ function median(values: (number | null)[]) {
     ? (sorted[Math.floor(n / 2)] + sorted[Math.floor((n - 1) / 2)]) / 2
     : null;
 }
+
+export function recapCapacity(points: RecapInput["capacity"] = []) {
+  const readings = points
+    .filter((point) => Number.isFinite(point.kwh) && point.kwh > 0)
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .map((point) => point.kwh);
+  const nowKwh = median(readings.slice(-5));
+  if (nowKwh === null) return null;
+  const bestKwh = readings.reduce((peak, value) => Math.max(peak, value), 0);
+  return {
+    nowKwh,
+    bestKwh,
+    shareOfBest:
+      readings.length >= healthCharges ? (nowKwh / bestKwh) * 100 : null,
+  };
+}
+
 export function recapFigures(
   { drives, charges, updates, recovery }: RecapInput,
   timeZone: string,

@@ -6,8 +6,8 @@ Thank you for your help. This guide covers bug reports, ideas, and code changes.
 
 1. Search the open issues first.
 2. Open a new issue with the "Bug report" form.
-3. Give the dashboard version, the TeslaMate version, the browser, and the steps to see the problem.
-4. Remove locations, addresses, VINs, and email addresses from logs and screenshots.
+3. Include the build commit from **Settings → Source code**, the TeslaMate version, browser, language and steps to reproduce.
+4. Reproduce the issue with [demo data](docs/demo-site.md#run-it-locally) if possible. Redact VINs, locations, personal details, cookies, credentials, QR codes, and links for setup, resets or calendar feeds.
 
 Report a security problem privately. Read [SECURITY.md](SECURITY.md).
 
@@ -28,7 +28,7 @@ Open an issue with the "Feature request" form. Describe the problem first, then 
    bun run build
    ```
 
-6. Check the pages that you change on the [demo data](docs/demo-data.md), in light and dark, and at 390 px wide.
+6. Check the pages that you change on the [demo data](docs/demo-data.md), in light and dark, in both web languages and at 390 px wide.
 7. Open a pull request. Fill in the template.
 
 ## Code rules
@@ -49,7 +49,7 @@ Open an issue with the "Feature request" form. Describe the problem first, then 
 
 ## Documentation
 
-Write docs in short, plain sentences: active voice, one instruction for each sentence, and the same word for the same thing. Record a lasting design choice as a new file in `docs/decisions/`.
+Keep the [Chinese README](README.md), [English README](README.en.md), [Chinese guide](README.zh-CN.md) and [installation guide](docs/installation.md) in sync. Use short, direct sentences. Test local links and examples. Document user-facing changes and dates in the [change log](CHANGELOG.md#unreleased). Record lasting design choices in [docs/decisions/](docs/decisions/).
 
 ## License
 

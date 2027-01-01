@@ -8,7 +8,6 @@ import {
   chargeTotals,
   idlePeriods,
   levelTime,
-  longChargeKwh,
   projectedRanges,
   stateTimes,
 } from "@/lib/battery-data";
@@ -27,13 +26,12 @@ export async function GET(
   );
   const from = periodStart(period, now);
   const [
-    capacity,
+    { capacity, minimumKwh, usableKwhNew },
     latest,
     totals,
     levels,
     charges,
     idle,
-    minimumKwh,
     levelTrend,
     ranges,
     states,
@@ -44,7 +42,6 @@ export async function GET(
     levelTime(car.id, from),
     chargeLevels(car.id, from),
     idlePeriods(car.id, from),
-    longChargeKwh(car.id),
     chargeLevelTrend(car.id, from),
     projectedRanges(car.id, from),
     stateTimes(car.id, from, now),
@@ -59,6 +56,7 @@ export async function GET(
         charges,
         idle,
         minimumKwh,
+        usableKwhNew,
         levelTrend,
         ranges,
         states,

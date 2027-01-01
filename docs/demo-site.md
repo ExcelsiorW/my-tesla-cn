@@ -1,10 +1,10 @@
 # Demo site
 
-The [public site](https://mytesla.chele.bi) shows the static landing page. To use the dashboard with synthetic data, [run the local demo](#run-it-locally). You can also [browse the screenshots](screenshots.md) without a server.
+The [upstream site](https://mytesla.chele.bi) shows a static landing page. To try this version with synthetic data, [run the local demo](#run-it-locally). You can also [browse the screenshots](screenshots.md) without a server.
 
 | Build | What it serves |
 |---|---|
-| `STATIC_LANDING=1` at build time | The public page and image files. The [Cloudflare workflow](../.github/workflows/deploy-cloudflare.yml) deploys this build from `main`. It redirects `/cars/*` to `/`. |
+| `STATIC_LANDING=1` at build time | The public page and image files. The [Cloudflare workflow](../.github/workflows/deploy-cloudflare.yml) runs manually and requires a configured site URL. It redirects `/cars/*` to `/`. |
 | `DEMO_MODE=1` on the Next.js server | The dashboard and the mobile API with two demo cars. [Decision 0006](decisions/0006-built-in-demo-database.md) explains the database. |
 
 The static page has no API for **Open the demo** in the app. For a simulator, see [Use a local server](mobile.md#use-a-local-server).
@@ -24,20 +24,24 @@ The demo car charges at 11 kW toward a 90% limit. The Live card and activity isl
 
 ## Run it locally
 
-For Docker, follow the [quick start](../README.md#quick-start). For source, run these commands at the repository root with Node.js 24 and Bun 1.4.3.
+For Docker, follow the [quick start](../README.en.md#quick-start). For source, run these commands at the repository root with Node.js 24 and Bun 1.4.3.
 
 ```bash
 bun install --frozen-lockfile
-DEMO_MODE=1 DISPLAY_TIME_ZONE=America/Phoenix bun run dev
+DEMO_MODE=1 DISPLAY_TIME_ZONE=America/Phoenix bun run dev --hostname 127.0.0.1
 ```
 
-Open [Juniper](http://localhost:3000/cars/2) and use the car name to switch to Highland. The [car list](http://localhost:3000/api/cars.json) lets you check that the API works. The demo has no sign-in. Keep real credentials out of this server.
+Open [Juniper](http://127.0.0.1:3000/cars/2) and use the car name to switch to Highland. The [car list](http://127.0.0.1:3000/api/cars.json) lets you check that the API works. The demo has no sign-in. Keep real credentials out of this server.
+
+## Publish a static landing page on Cloudflare
+
+Choose your own Worker name in [wrangler.json](../wrangler.json). Set the repository variable `CLOUDFLARE_SITE_URL` to its public HTTPS URL and store `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as Actions secrets. Run **Deploy landing to Cloudflare** manually. Pushing a commit only runs the checks on this branch.
 
 ## Deploy your own demo on Vercel
 
 1. Import the repository in Vercel. Vercel detects Next.js and Bun.
 2. Set `DEMO_MODE=1` and `DISPLAY_TIME_ZONE=America/Phoenix` for Production and Preview. Set `SITE_URL` to the URL of your demo server.
-3. Deploy. Each push to `main` deploys to production. Each push to another branch gets a preview URL.
+3. Choose the intended production branch in Vercel. This repository currently uses `main` as its default branch.
 4. Add your domain in the project settings, and point a `CNAME` record at `cname.vercel-dns.com`.
 5. Set the `vercel.app` domain of the project to redirect to your domain with status 308. Then the site has one public address.
 
@@ -48,10 +52,18 @@ Do not set `DATABASE_URL` on a public deployment. Demo mode has no accounts, so 
 1. Run the local demo with synthetic data. Use the same car and time zone for both clients. Hide the `.demo-banner` element in the browser for the capture.
 2. Capture Overview at 1440 × 900 in both themes. Capture Battery, Stats and Places in dark mode. Wait for the car and map tiles to load.
 3. Update the five PNG files in `public/landing/` and their copies in `docs/images/screenshots/`. Update the [README](../README.md) and [gallery](screenshots.md) if the screen names change.
-4. For the native app, capture the iPhone simulator in portrait. Save the screens under `docs/images/screenshots/ios/`. The `phone-` files at the top level show the mobile browser. For the README pair, capture the web dashboard at 1120 × 988 and the iPhone in portrait. Save both themes as lossless WebP files.
+4. For the native app, capture the iPhone simulator in portrait. Save the screens under `docs/images/screenshots/ios/`. The `phone-` files at the top level show the mobile browser.
 5. Refresh the link previews below. Check all captions and image descriptions against the new screens.
 
+## Update the README screenshots
+
+Capture the web dashboard in Simplified Chinese and English, in both light and dark mode. Use synthetic records and a sample car name. In an isolated demo copy, the README shows a grey Model 3 named Slate in place of Juniper. Keep maps hidden and check that the vehicle render matches the model. Leave the shipped demo fixtures unchanged.
+
+Save desktop and mobile browser views of Overview under `docs/images/screenshots/`. Capture Battery and Charging insights through the first chart. Check the image links in the [Chinese README](../README.md), [English README](../README.en.md) and [gallery](screenshots.md#bilingual-dashboard). The landing page keeps its own upstream images.
+
 ## Link previews and icons
+
+The inherited [renderer](../tools/brand/render.ts) puts the upstream domain into the Open Graph, Twitter and GitHub preview images. `SITE_URL` controls links only. Before publishing under your own domain, review [asset permissions](publishing.zh-CN.md), update the renderer and regenerate or replace those images. Keep map credits with any screenshots that show maps.
 
 The [Open Graph image](../src/app/opengraph-image.jpg) and [X card](../src/app/twitter-image.jpg) use the dark Overview. Both files measure 1200 × 630 pixels. Update the [Open Graph description](../src/app/opengraph-image.alt.txt) and [X description](../src/app/twitter-image.alt.txt) when the screen changes.
 

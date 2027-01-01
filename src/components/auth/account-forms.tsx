@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { LogOut } from "lucide-react";
 import { useActionState, useState, useTransition } from "react";
 import { passwordLength } from "@/lib/auth/password-rules";
@@ -20,12 +22,14 @@ const quietButton =
   "inline-flex h-9 items-center justify-center gap-2 rounded bg-background px-4 text-sm font-medium transition-tesla hover:bg-accent disabled:opacity-60";
 
 export function PasswordForm() {
+  const t = useT();
+
   const [state, action] = useActionState(changePassword, initial);
   return (
     <form action={action} className="space-y-5">
       <TextField
         onCard
-        label="Current password"
+        label={t("Current password")}
         name="current"
         type="password"
         autoComplete="current-password"
@@ -33,18 +37,21 @@ export function PasswordForm() {
       />
       <TextField
         onCard
-        label="New password"
+        label={t("New password")}
         name="password"
         type="password"
         autoComplete="new-password"
         minLength={passwordLength.min}
         maxLength={passwordLength.max}
         required
-        hint={`At least ${passwordLength.min} characters. Every other session and phone signs out.`}
+        hint={t(
+          "At least {0} characters. Every other session and phone signs out.",
+          passwordLength.min,
+        )}
       />
       <TextField
         onCard
-        label="New password again"
+        label={t("New password again")}
         name="confirm"
         type="password"
         autoComplete="new-password"
@@ -52,7 +59,7 @@ export function PasswordForm() {
       />
       <FormMessage error={state.error} done={state.done} />
       <div className="sm:w-56">
-        <SubmitButton>Change the password</SubmitButton>
+        <SubmitButton>{t("Change the password")}</SubmitButton>
       </div>
     </form>
   );
@@ -88,24 +95,26 @@ export function RemoveMemberButton({
   name: string;
   action: () => Promise<void>;
 }) {
+  const t = useT();
+
   const [asking, setAsking] = useState(false);
   const [pending, startTransition] = useTransition();
   if (!asking) {
     return (
       <button
         type="button"
-        aria-label={`Remove ${name}`}
+        aria-label={t("Remove {0}", name)}
         onClick={() => setAsking(true)}
         className={quietButton}
       >
-        Remove
+        {t("Remove")}
       </button>
     );
   }
   return (
     <div
       role="group"
-      aria-label={`Remove ${name} and sign them out everywhere?`}
+      aria-label={t("Remove {0} and sign them out everywhere?", name)}
       className="flex shrink-0 gap-2"
     >
       <button
@@ -114,7 +123,7 @@ export function RemoveMemberButton({
         onClick={() => setAsking(false)}
         className={quietButton}
       >
-        Keep
+        {t("Keep")}
       </button>
       <button
         type="button"
@@ -122,41 +131,44 @@ export function RemoveMemberButton({
         onClick={() => startTransition(action)}
         className={`${quietButton} text-destructive`}
       >
-        Remove {name}
+        {t("Remove {0}", name)}
       </button>
     </div>
   );
 }
 
 export function InviteForm() {
+  const t = useT();
+
   const [state, action] = useActionState(createInvite, initial);
   return (
     <div className="space-y-5">
       <form action={action} className="space-y-5">
         <TextField
           onCard
-          label="Email of the person"
+          label={t("Email of the person")}
           name="email"
           type="email"
           autoComplete="off"
           defaultValue={state.done ? "" : state.values?.email}
           required
-          hint="The link works once, for 3 days, and only for this email."
+          hint={t("The link works once, for 3 days, and only for this email.")}
         />
         <FormMessage error={state.error} />
         <div className="sm:w-56">
-          <SubmitButton>Make an invite link</SubmitButton>
+          <SubmitButton>{t("Make an invite link")}</SubmitButton>
         </div>
       </form>
       {state.done ? (
         <div role="status" className="space-y-3 rounded-lg bg-background p-4">
           <p className="text-sm font-medium">
-            Invite link for {state.values?.email}
+            {t("Invite link for {0}", state.values?.email ?? "")}
           </p>
-          <CopyField label="invite link" value={state.done} />
+          <CopyField label={t("invite link")} value={state.done} />
           <p className="text-xs text-subtle">
-            Send it to them yourself. It shows only once here, works once, and
-            expires in 3 days.
+            {t(
+              "Send it to them yourself. It shows only once here, works once, and expires in 3 days.",
+            )}
           </p>
         </div>
       ) : null}
@@ -165,6 +177,8 @@ export function InviteForm() {
 }
 
 export function SignOutOthersButton() {
+  const t = useT();
+
   const [pending, startTransition] = useTransition();
   return (
     <button
@@ -173,12 +187,14 @@ export function SignOutOthersButton() {
       onClick={() => startTransition(() => signOutOthers())}
       className={quietButton}
     >
-      Sign out of every other session
+      {t("Sign out of every other session")}
     </button>
   );
 }
 
 export function SignOutButton() {
+  const t = useT();
+
   const [pending, startTransition] = useTransition();
   return (
     <button
@@ -188,36 +204,45 @@ export function SignOutButton() {
       className={`${quietButton} bg-card`}
     >
       <LogOut className="size-4" />
-      Sign out
+      {t("Sign out")}
     </button>
   );
 }
 
 export function ScriptTokenForm() {
+  const t = useT();
+
   const [state, action] = useActionState(createScriptToken, initial);
+  const [beforeExample, afterExample] = t(
+    "It shows only once. Send it as {0}.",
+    "{example}",
+  ).split("{example}");
   return (
     <div className="space-y-5">
       <form action={action} className="space-y-5">
         <TextField
           onCard
-          label="Name"
+          label={t("Name")}
           name="name"
           autoComplete="off"
           required
-          hint="For example the script or the home server that uses it."
+          hint={t("For example the script or the home server that uses it.")}
         />
         <FormMessage error={state.error} />
         <div className="sm:w-56">
-          <SubmitButton>Make a token</SubmitButton>
+          <SubmitButton>{t("Make a token")}</SubmitButton>
         </div>
       </form>
       {state.done ? (
         <div role="status" className="space-y-3 rounded-lg bg-background p-4">
-          <p className="text-sm font-medium">Token for {state.values?.name}</p>
-          <CopyField label="token" value={state.done} />
+          <p className="text-sm font-medium">
+            {t("Token for {0}", state.values?.name ?? "")}
+          </p>
+          <CopyField label={t("token")} value={state.done} />
           <p className="text-xs text-subtle">
-            It shows only once. Send it as{" "}
-            <code>Authorization: Bearer &lt;token&gt;</code>.
+            {beforeExample}
+            <code>Authorization: Bearer &lt;token&gt;</code>
+            {afterExample}
           </p>
         </div>
       ) : null}

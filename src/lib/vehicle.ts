@@ -1,3 +1,4 @@
+import { english, type Translate } from "./language";
 export type RecordedState = "online" | "offline" | "asleep";
 
 export type CarActivity =
@@ -102,37 +103,44 @@ export function batteryTone(
 export function levelsUsedText(
   start: number | null,
   end: number | null,
+  t: Translate = english,
 ): string | null {
   if (start === null || end === null) return null;
   const used = start - end;
-  return `${used} ${Math.abs(used) === 1 ? "point" : "points"} used`;
+  return t("{0} {1} used", used, t(Math.abs(used) === 1 ? "point" : "points"));
 }
 
 const coldBatteryGap = 3;
 
-export function coldBatteryText(input: {
-  level: number | null;
-  usableLevel: number | null;
-}): string | null {
+export function coldBatteryText(
+  input: {
+    level: number | null;
+    usableLevel: number | null;
+  },
+  t: Translate = english,
+): string | null {
   return input.level !== null &&
     input.usableLevel !== null &&
     input.level - input.usableLevel >= coldBatteryGap
-    ? `${input.usableLevel}% usable, the battery is cold`
+    ? t("{0}% usable, the battery is cold", input.usableLevel)
     : null;
 }
 
-export function batteryCaption(input: {
-  level: number | null;
-  usableLevel: number | null;
-  charging: boolean;
-  limitPercent?: number | null;
-}): string {
+export function batteryCaption(
+  input: {
+    level: number | null;
+    usableLevel: number | null;
+    charging: boolean;
+    limitPercent?: number | null;
+  },
+  t: Translate = english,
+): string {
   if (input.charging) {
     return input.limitPercent
-      ? `Charging to ${Math.round(input.limitPercent)}%`
-      : "Charging";
+      ? t("Charging to {0}%", Math.round(input.limitPercent))
+      : t("Charging");
   }
-  return coldBatteryText(input) ?? "Rated range";
+  return coldBatteryText(input, t) ?? t("Rated range");
 }
 
 export function driveEfficiency(drive: {
@@ -205,10 +213,10 @@ export function placeLabel(
 ): string {
   if (style.placeNames === "geofence" && place.geofence) return place.geofence;
   if (style.addressDetail === "city") {
-    return place.city || place.name || place.road || unknownPlace;
+    return place.city || unknownPlace;
   }
   if (style.addressDetail === "street") {
-    return place.road || place.name || place.city || unknownPlace;
+    return place.road || place.city || unknownPlace;
   }
   if (place.name) return place.name;
   const street = [place.road, place.houseNumber].filter(Boolean).join(" ");

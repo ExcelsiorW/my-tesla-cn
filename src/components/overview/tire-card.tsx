@@ -1,3 +1,4 @@
+import { getT } from "@/lib/web-locale";
 import { CircleAlert } from "lucide-react";
 import { Assessed } from "@/components/assessed";
 import type { Assessment } from "@/lib/assessment";
@@ -61,7 +62,7 @@ function CarOutline() {
   );
 }
 
-export function TireCard({
+export async function TireCard({
   tires,
   format,
   assess = () => null,
@@ -72,6 +73,8 @@ export function TireCard({
   assess?: (tire: TireKey, bar: number) => Assessment | null;
   warnings?: string[];
 }) {
+  const t = await getT();
+
   const tire = (key: TireKey, label: string, side: "left" | "right") =>
     tires && (
       <Tire
@@ -83,20 +86,20 @@ export function TireCard({
     );
   return (
     <section className="flex flex-col rounded-xl bg-card p-5">
-      <h2 className="text-sm text-muted-foreground">Tire pressure</h2>
+      <h2 className="text-sm text-muted-foreground">{t("Tire pressure")}</h2>
       {tires ? (
         <div className="flex flex-1 items-center justify-center py-6">
           <div className="grid grid-cols-[1fr_auto_1fr] grid-rows-2 items-center gap-x-6 sm:gap-x-10">
-            {tire("frontLeft", "Front left", "left")}
+            {tire("frontLeft", t("Front left"), "left")}
             <CarOutline />
-            {tire("frontRight", "Front right", "right")}
-            {tire("rearLeft", "Rear left", "left")}
-            {tire("rearRight", "Rear right", "right")}
+            {tire("frontRight", t("Front right"), "right")}
+            {tire("rearLeft", t("Rear left"), "left")}
+            {tire("rearRight", t("Rear right"), "right")}
           </div>
         </div>
       ) : (
         <p className="mt-5 text-sm text-subtle">
-          The car sends tire pressure after it drives.
+          {t("The car sends tire pressure after it drives.")}
         </p>
       )}
       {warnings.map((warning) => (

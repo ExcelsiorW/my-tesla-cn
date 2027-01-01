@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ChartColumn } from "lucide-react";
@@ -14,11 +15,13 @@ import { chargesDayTotal } from "@/lib/day-total";
 import { recentCharges } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { ongoingText } from "@/lib/vehicle";
-import { getFormatter } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Charging" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Charging") };
+}
 
 function LevelBar({
   start,
@@ -48,7 +51,9 @@ function LevelBar({
 export default async function ChargingPage({
   params,
 }: PageProps<"/cars/[carId]/charging">) {
-  const [car, f] = await Promise.all([requireCar(params), getFormatter()]);
+  const t = await getT();
+
+  const [car, f] = await Promise.all([requireCar(params), getWebFormatter()]);
   const charges = await recentCharges(car.id);
   const now = new Date();
   const totalKwh = charges.reduce(
@@ -63,13 +68,17 @@ export default async function ChargingPage({
   return (
     <PageTransition>
       <SectionHeader
-        title="Charging"
+        title={t("Charging")}
         summary={
           charges.length
             ? [
-                `${charges.length} recent ${charges.length === 1 ? "charge" : "charges"}`,
-                `${f.energy(totalKwh)} added`,
-                costs.length ? `${f.cost(totalCost)} spent` : null,
+                t(
+                  "{0} recent {1}",
+                  charges.length,
+                  t(charges.length === 1 ? "charge" : "charges"),
+                ),
+                t("{0} added", f.energy(totalKwh)),
+                costs.length ? t("{0} spent", f.cost(totalCost)) : null,
               ]
             : undefined
         }
@@ -82,7 +91,7 @@ export default async function ChargingPage({
                 className="inline-flex h-9 items-center gap-2 rounded bg-card px-3 text-sm font-medium transition-tesla hover:bg-accent"
               >
                 <ChartColumn aria-hidden className="size-4" />
-                Insights
+                {t("Insights")}
               </Link>
               <DownloadLink
                 href={`/api/cars/${car.id}/charges.csv`}
@@ -93,9 +102,10 @@ export default async function ChargingPage({
         }
       />
       {charges.length === 0 ? (
-        <EmptyState title="No charges yet">
-          A charge shows here after the car charges. TeslaMate records only from
-          the moment you sign in.
+        <EmptyState title={t("No charges yet")}>
+          {t(
+            "A charge shows here after the car charges. TeslaMate records only from the moment you sign in.",
+          )}
         </EmptyState>
       ) : (
         <div className="space-y-8">
@@ -125,7 +135,7 @@ export default async function ChargingPage({
                           <p className="text-xs text-subtle">
                             {charge.endAt
                               ? f.duration(charge.durationMin)
-                              : "Now"}
+                              : t("Now")}
                           </p>
                         </div>
                         <div className="min-w-0">
@@ -143,7 +153,10 @@ export default async function ChargingPage({
                                     ? "—"
                                     : null,
                                 charge.maxPowerKw
-                                  ? `up to ${Math.round(charge.maxPowerKw)} kW`
+                                  ? t(
+                                      "up to {0} kW",
+                                      Math.round(charge.maxPowerKw),
+                                    )
                                   : null,
                               ]}
                             />
@@ -157,7 +170,7 @@ export default async function ChargingPage({
                           {charge.energyAddedKwh === null && !charge.endAt ? (
                             <p className="flex items-center justify-end gap-1.5 font-medium text-charge">
                               <span className="size-1.5 rounded-full bg-charge motion-safe:animate-pulse" />
-                              {ongoingText}
+                              {t(ongoingText)}
                             </p>
                           ) : (
                             <p className="font-medium">

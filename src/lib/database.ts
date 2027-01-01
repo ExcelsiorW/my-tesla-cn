@@ -1,6 +1,6 @@
 import "server-only";
-import postgres from "postgres";
-import { readDatabaseConfig } from "./database-config";
+import type postgres from "postgres";
+import { openTeslaMate } from "./database-client";
 import { isDemoMode } from "./demo/mode";
 import { createSql, type Row } from "./sql-template";
 import { processWide } from "./sqlite";
@@ -17,15 +17,6 @@ function demoClient(): postgres.Sql {
 export function database(): postgres.Sql {
   return processWide("database", () => {
     if (isDemoMode(process.env)) return demoClient();
-    const config = readDatabaseConfig(process.env);
-    return postgres(config.url, {
-      max: config.poolMax,
-      connection: {
-        application_name: "my-tesla",
-        default_transaction_read_only: true,
-        statement_timeout: config.statementTimeoutMs,
-        jit: "off",
-      },
-    });
+    return openTeslaMate();
   });
 }

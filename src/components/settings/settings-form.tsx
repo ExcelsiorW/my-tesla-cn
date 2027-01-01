@@ -1,5 +1,7 @@
 "use client";
 
+import { useT, useLanguage } from "@/components/language-provider";
+
 import { Check, LoaderCircle, RotateCcw, TriangleAlert } from "lucide-react";
 import { useLayoutEffect, useState, useTransition } from "react";
 import {
@@ -16,6 +18,7 @@ import {
   currencyOptions,
   distanceOptions,
   mapOptions,
+  languageOptions,
   mapThemeOptions,
   motionOptions,
   numberStyleOptions,
@@ -32,6 +35,7 @@ import {
   type Preferences,
 } from "@/lib/preferences";
 import { previewRows } from "@/lib/settings-preview";
+import type { SourceLinks } from "@/lib/project";
 import { unitLabels } from "@/lib/units";
 import { cn } from "@/lib/utils";
 import {
@@ -44,8 +48,10 @@ import {
 } from "./controls";
 import { CalendarLinkPanel } from "./calendar-link";
 import { PairingCodePanel } from "./pairing-code";
+import { SourceSection } from "./source-section";
 
 const sections = [
+  { id: "language", label: "Language" },
   { id: "units", label: "Units" },
   { id: "time", label: "Date and time" },
   { id: "numbers", label: "Numbers" },
@@ -56,19 +62,22 @@ const sections = [
   { id: "overview", label: "Overview" },
   { id: "mobile", label: "Mobile app" },
   { id: "calendar", label: "Calendar" },
+  { id: "source", label: "Source code" },
 ];
 
 type Status = "idle" | "saving" | "saved" | "error";
 
 function StatusChip({ status }: { status: Status }) {
+  const t = useT();
+
   const content = {
     idle: null,
     saving: [
       <LoaderCircle key="i" className="size-3.5 animate-spin" />,
-      "Saving",
+      t("Saving"),
     ],
-    saved: [<Check key="i" className="size-3.5" />, "Saved"],
-    error: [<TriangleAlert key="i" className="size-3.5" />, "Not saved"],
+    saved: [<Check key="i" className="size-3.5" />, t("Saved")],
+    error: [<TriangleAlert key="i" className="size-3.5" />, t("Not saved")],
   }[status];
   return (
     <span role="status">
@@ -95,6 +104,7 @@ export function SettingsForm({
   timeZones,
   serverTimeZone,
   viewer,
+  source,
 }: {
   initial: Preferences;
   defaults: Preferences;
@@ -104,7 +114,10 @@ export function SettingsForm({
   timeZones: string[];
   serverTimeZone: string;
   viewer: string | null;
+  source: SourceLinks;
 }) {
+  const t = useT();
+
   const [preferences, setPreferences] = useState(initial);
   const [status, setStatus] = useState<Status>("idle");
   const [, startTransition] = useTransition();
@@ -140,7 +153,7 @@ export function SettingsForm({
   }
 
   const timeZone = resolveTimeZone(preferences, serverTimeZone);
-  const f = createFormatter(preferences, timeZone);
+  const f = createFormatter(preferences, timeZone, useLanguage());
   const labels = unitLabels(preferences);
   const efficiencyOptions = [
     { id: "wh-per-distance", label: `Wh/${labels.distance}` },
@@ -148,32 +161,36 @@ export function SettingsForm({
     { id: "distance-per-kwh", label: `${labels.distance}/kWh` },
   ] as const;
   const dateOrderOptions = [
-    { id: "day-month", label: "8 Sep" },
-    { id: "month-day", label: "Sep 8" },
+    { id: "day-month", label: t("8 Sep") },
+    { id: "month-day", label: t("Sep 8") },
     { id: "iso", label: "2026-09-08" },
   ] as const;
   const clockChoices = clockOptions.map((option) => ({
     ...option,
-    label: option.id === "24h" ? "14:05" : "2:05 PM",
+    label: option.id === "24h" ? "14:05" : t("2:05 PM"),
   }));
   const timeZoneOptions = [
-    { id: autoTimeZone, label: `Automatic, ${serverTimeZone}` },
+    { id: autoTimeZone, label: t("Automatic, {0}", serverTimeZone) },
     ...timeZones.map((zone) => ({
       id: zone,
       label: zone.replaceAll("_", " "),
     })),
   ];
   const carOptions = [
-    { id: autoCar, label: "The car that moved last" },
+    { id: autoCar, label: t("The car that moved last") },
     ...cars.map((car) => ({ id: String(car.id), label: car.name })),
   ];
   const currencyChoices = currencyOptions.map((option) => ({
     ...option,
     label:
-      option.id === "none" ? option.label : `${option.label}, ${option.id}`,
+      option.id === "none"
+        ? t(option.label)
+        : `${t(option.label)}, ${option.id}`,
   }));
   const priceSuffix =
-    preferences.currency === "none" ? "per kWh" : `${preferences.currency}/kWh`;
+    preferences.currency === "none"
+      ? t("per kWh")
+      : `${preferences.currency}/kWh`;
   const decimalComma = preferences.numberStyle !== "comma-dot";
 
   return (
@@ -181,24 +198,24 @@ export function SettingsForm({
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-sm text-muted-foreground">
-            {viewer ? `Saved for ${viewer}` : "Saved on this dashboard"}
+            {viewer ? t("Saved for {0}", viewer) : t("Saved on this dashboard")}
           </p>
           <h1 className="mt-1 text-[32px] leading-[1.2] font-medium md:text-[40px]">
-            Settings
+            {t("Settings")}
           </h1>
         </div>
         <StatusChip status={status} />
       </div>
 
       <section
-        aria-label="Preview"
+        aria-label={t("Preview")}
         className="mt-8 rounded-xl border border-border p-5 md:p-6"
       >
-        <p className="text-xs text-subtle">Preview</p>
+        <p className="text-xs text-subtle">{t("Preview")}</p>
         <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-4 text-sm sm:grid-cols-4">
           {previewRows(f).map(([label, value]) => (
             <div key={label}>
-              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dt className="text-xs text-muted-foreground">{t(label)}</dt>
               <dd className="mt-0.5 font-medium tabular">{value}</dd>
             </div>
           ))}
@@ -207,7 +224,7 @@ export function SettingsForm({
 
       <div className="mt-10 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-10">
         <nav
-          aria-label="Settings sections"
+          aria-label={t("Settings sections")}
           className="sticky top-24 hidden self-start lg:block"
         >
           <ul className="space-y-1 text-sm">
@@ -217,7 +234,7 @@ export function SettingsForm({
                   href={`#${section.id}`}
                   className="block rounded px-3 py-1.5 text-muted-foreground transition-tesla hover:bg-card hover:text-foreground"
                 >
-                  {section.label}
+                  {t(section.label)}
                 </a>
               </li>
             ))}
@@ -225,17 +242,32 @@ export function SettingsForm({
         </nav>
 
         <div className="space-y-12">
-          <SettingsSection
-            id="units"
-            title="Units"
-            description="Every page, chart, and map label uses these units."
-          >
+          <SettingsSection id="language" title={t("Language")}>
             <SettingRow
-              label="Distance"
-              hint="Also sets speed, range, and elevation."
+              label={t("Web language")}
               control={
                 <Choice
-                  label="Distance"
+                  label={t("Web language")}
+                  value={preferences.webLanguage}
+                  options={languageOptions}
+                  onChange={(value) => set("webLanguage", value)}
+                />
+              }
+            />
+          </SettingsSection>
+          <SettingsSection
+            id="units"
+            title={t("Units")}
+            description={t(
+              "Every page, chart, and map label uses these units.",
+            )}
+          >
+            <SettingRow
+              label={t("Distance")}
+              hint={t("Also sets speed, range, and elevation.")}
+              control={
+                <Choice
+                  label={t("Distance")}
                   value={preferences.distance}
                   options={distanceOptions}
                   onChange={(value) => set("distance", value)}
@@ -243,10 +275,10 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Temperature"
+              label={t("Temperature")}
               control={
                 <Choice
-                  label="Temperature"
+                  label={t("Temperature")}
                   value={preferences.temperature}
                   options={temperatureOptions}
                   onChange={(value) => set("temperature", value)}
@@ -254,10 +286,10 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Tire pressure"
+              label={t("Tire pressure")}
               control={
                 <Choice
-                  label="Tire pressure"
+                  label={t("Tire pressure")}
                   value={preferences.pressure}
                   options={pressureOptions}
                   onChange={(value) => set("pressure", value)}
@@ -265,11 +297,11 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Efficiency"
-              hint="Energy for each distance, or distance for each kWh."
+              label={t("Efficiency")}
+              hint={t("Energy for each distance, or distance for each kWh.")}
               control={
                 <Choice
-                  label="Efficiency"
+                  label={t("Efficiency")}
                   value={preferences.efficiency}
                   options={efficiencyOptions}
                   onChange={(value) => set("efficiency", value)}
@@ -277,11 +309,13 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Range"
-              hint="Rated follows the official test figure. Ideal follows the older Tesla figure."
+              label={t("Range")}
+              hint={t(
+                "Rated follows the official test figure. Ideal follows the older Tesla figure.",
+              )}
               control={
                 <Choice
-                  label="Range"
+                  label={t("Range")}
                   value={preferences.range}
                   options={rangeOptions}
                   onChange={(value) => set("range", value)}
@@ -290,13 +324,13 @@ export function SettingsForm({
             />
           </SettingsSection>
 
-          <SettingsSection id="time" title="Date and time">
+          <SettingsSection id="time" title={t("Date and time")}>
             <SettingRow
-              label="Time zone"
-              hint="Days, hours, and charts use this time zone."
+              label={t("Time zone")}
+              hint={t("Days, hours, and charts use this time zone.")}
               control={
                 <Select
-                  label="Time zone"
+                  label={t("Time zone")}
                   value={preferences.timeZone}
                   options={timeZoneOptions}
                   onChange={(value) => set("timeZone", value)}
@@ -304,10 +338,10 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Clock"
+              label={t("Clock")}
               control={
                 <Choice
-                  label="Clock"
+                  label={t("Clock")}
                   value={preferences.clock}
                   options={clockChoices}
                   onChange={(value) => set("clock", value)}
@@ -315,10 +349,10 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Date"
+              label={t("Date")}
               control={
                 <Choice
-                  label="Date"
+                  label={t("Date")}
                   value={preferences.dateOrder}
                   options={dateOrderOptions}
                   onChange={(value) => set("dateOrder", value)}
@@ -326,11 +360,11 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="First day of the week"
-              hint="Sets the weekly bars and the drive heat map."
+              label={t("First day of the week")}
+              hint={t("Sets the weekly bars and the drive heat map.")}
               control={
                 <Choice
-                  label="First day of the week"
+                  label={t("First day of the week")}
                   value={preferences.weekStart}
                   options={weekStartOptions}
                   onChange={(value) => set("weekStart", value)}
@@ -339,12 +373,12 @@ export function SettingsForm({
             />
           </SettingsSection>
 
-          <SettingsSection id="numbers" title="Numbers">
+          <SettingsSection id="numbers" title={t("Numbers")}>
             <SettingRow
-              label="Number style"
+              label={t("Number style")}
               control={
                 <Choice
-                  label="Number style"
+                  label={t("Number style")}
                   value={preferences.numberStyle}
                   options={numberStyleOptions}
                   onChange={(value) => set("numberStyle", value)}
@@ -355,15 +389,17 @@ export function SettingsForm({
 
           <SettingsSection
             id="cost"
-            title="Charging cost"
-            description="TeslaMate records a cost only for a charge in a geofence with a price. The app uses your price for the other charges."
+            title={t("Charging cost")}
+            description={t(
+              "TeslaMate records a cost only for a charge in a geofence with a price. The app uses your price for the other charges.",
+            )}
           >
             <SettingRow
-              label="Currency"
-              hint="TeslaMate stores costs without a currency."
+              label={t("Currency")}
+              hint={t("TeslaMate stores costs without a currency.")}
               control={
                 <Select
-                  label="Currency"
+                  label={t("Currency")}
                   value={preferences.currency}
                   options={currencyChoices}
                   onChange={(value) => set("currency", value)}
@@ -371,11 +407,13 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Price per kWh"
-              hint="The app multiplies the energy from the charger by this price."
+              label={t("Price per kWh")}
+              hint={t(
+                "The app multiplies the energy from the charger by this price.",
+              )}
               control={
                 <PriceInput
-                  label="Price per kWh"
+                  label={t("Price per kWh")}
                   value={preferences.chargePrice}
                   suffix={priceSuffix}
                   decimalComma={decimalComma}
@@ -384,11 +422,13 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Fast charging price"
-              hint="Optional. Replaces the price above at DC fast chargers."
+              label={t("Fast charging price")}
+              hint={t(
+                "Optional. Replaces the price above at DC fast chargers.",
+              )}
               control={
                 <PriceInput
-                  label="Fast charging price"
+                  label={t("Fast charging price")}
                   value={preferences.fastChargePrice}
                   suffix={priceSuffix}
                   decimalComma={decimalComma}
@@ -400,15 +440,17 @@ export function SettingsForm({
 
           <SettingsSection
             id="location"
-            title="Location"
-            description="The data is a location history. Hide the maps before you share the screen."
+            title={t("Location")}
+            description={t(
+              "The data is a location history. Hide the maps before you share the screen.",
+            )}
           >
             <SettingRow
-              label="Place names"
-              hint="A geofence is a place that you name in TeslaMate."
+              label={t("Place names")}
+              hint={t("A geofence is a place that you name in TeslaMate.")}
               control={
                 <Choice
-                  label="Place names"
+                  label={t("Place names")}
                   value={preferences.placeNames}
                   options={placeNameOptions}
                   onChange={(value) => set("placeNames", value)}
@@ -416,10 +458,10 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Address detail"
+              label={t("Address detail")}
               control={
                 <Choice
-                  label="Address detail"
+                  label={t("Address detail")}
                   value={preferences.addressDetail}
                   options={addressDetailOptions}
                   onChange={(value) => set("addressDetail", value)}
@@ -427,10 +469,10 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Maps"
+              label={t("Maps")}
               control={
                 <Choice
-                  label="Maps"
+                  label={t("Maps")}
                   value={preferences.maps}
                   options={mapOptions}
                   onChange={(value) => set("maps", value)}
@@ -438,10 +480,10 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Map theme"
+              label={t("Map theme")}
               control={
                 <Choice
-                  label="Map theme"
+                  label={t("Map theme")}
                   value={preferences.mapTheme}
                   options={mapThemeOptions}
                   onChange={(value) => set("mapTheme", value)}
@@ -450,12 +492,12 @@ export function SettingsForm({
             />
           </SettingsSection>
 
-          <SettingsSection id="display" title="Display">
+          <SettingsSection id="display" title={t("Display")}>
             <SettingRow
-              label="Theme"
+              label={t("Theme")}
               control={
                 <Choice
-                  label="Theme"
+                  label={t("Theme")}
                   value={preferences.theme}
                   options={themeOptions}
                   onChange={(value) => set("theme", value)}
@@ -463,11 +505,11 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Motion"
-              hint="Reduced turns off the slides between screens."
+              label={t("Motion")}
+              hint={t("Reduced turns off the slides between screens.")}
               control={
                 <Choice
-                  label="Motion"
+                  label={t("Motion")}
                   value={preferences.motion}
                   options={motionOptions}
                   onChange={(value) => set("motion", value)}
@@ -476,22 +518,22 @@ export function SettingsForm({
             />
             <SettingRow
               inline
-              label="Start screen"
-              hint="Show the T mark when the dashboard opens."
+              label={t("Start screen")}
+              hint={t("Show the T mark when the dashboard opens.")}
               control={
                 <Toggle
-                  label="Start screen"
+                  label={t("Start screen")}
                   checked={preferences.splash}
                   onChange={(value) => set("splash", value)}
                 />
               }
             />
             <SettingRow
-              label="Live refresh"
-              hint="Reads new data while the tab is open."
+              label={t("Live refresh")}
+              hint={t("Reads new data while the tab is open.")}
               control={
                 <Choice
-                  label="Live refresh"
+                  label={t("Live refresh")}
                   value={preferences.refresh}
                   options={refreshOptions}
                   onChange={(value) => set("refresh", value)}
@@ -499,11 +541,13 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Default period"
-              hint="Battery, Stats, Places, and Charging insights open with this period."
+              label={t("Default period")}
+              hint={t(
+                "Battery, Stats, Places, and Charging insights open with this period.",
+              )}
               control={
                 <Choice
-                  label="Default period"
+                  label={t("Default period")}
                   value={preferences.period}
                   options={periods}
                   onChange={(value) => set("period", value)}
@@ -511,11 +555,11 @@ export function SettingsForm({
               }
             />
             <SettingRow
-              label="Start car"
-              hint="The dashboard opens on this car."
+              label={t("Start car")}
+              hint={t("The dashboard opens on this car.")}
               control={
                 <Select
-                  label="Start car"
+                  label={t("Start car")}
                   value={preferences.defaultCar}
                   options={carOptions}
                   onChange={(value) => set("defaultCar", value)}
@@ -526,17 +570,17 @@ export function SettingsForm({
 
           <SettingsSection
             id="tabs"
-            title="Tabs"
-            description="Overview and Settings always show."
+            title={t("Tabs")}
+            description={t("Overview and Settings always show.")}
           >
             {tabKeys.map((tab) => (
               <SettingRow
                 inline
                 key={tab.id}
-                label={tab.label}
+                label={t(tab.label)}
                 control={
                   <Toggle
-                    label={`Show ${tab.label}`}
+                    label={t("Show {0}", t(tab.label))}
                     checked={preferences.tabs[tab.id]}
                     onChange={(value) =>
                       set("tabs", { ...preferences.tabs, [tab.id]: value })
@@ -549,17 +593,17 @@ export function SettingsForm({
 
           <SettingsSection
             id="overview"
-            title="Overview"
-            description="Choose the cards on the Overview page."
+            title={t("Overview")}
+            description={t("Choose the cards on the Overview page.")}
           >
             {overviewKeys.map((card) => (
               <SettingRow
                 inline
                 key={card.id}
-                label={card.label}
+                label={t(card.label)}
                 control={
                   <Toggle
-                    label={`Show ${card.label}`}
+                    label={t("Show {0}", t(card.label))}
                     checked={preferences.overview[card.id]}
                     onChange={(value) =>
                       set("overview", {
@@ -575,13 +619,14 @@ export function SettingsForm({
 
           <SettingsSection
             id="mobile"
-            title="Mobile app"
-            description="Connect the My Tesla app on a phone."
+            title={t("Mobile app")}
+            description={t("Connect the My Tesla app on a phone.")}
           >
             {demo ? (
               <p className="py-5 text-sm text-muted-foreground">
-                The demo needs no pairing. In the My Tesla app, press Open the
-                demo.
+                {t(
+                  "The demo needs no pairing. In the My Tesla app, press Open the demo.",
+                )}
               </p>
             ) : (
               <PairingCodePanel carId={car.id} carName={car.name} />
@@ -590,24 +635,29 @@ export function SettingsForm({
 
           <SettingsSection
             id="calendar"
-            title="Calendar"
-            description="Show the drives and charges in a calendar app."
+            title={t("Calendar")}
+            description={t("Show the drives and charges in a calendar app.")}
           >
             {demo ? (
               <p className="py-5 text-sm text-muted-foreground">
-                The calendar link needs your own server.
+                {t("The calendar link needs your own server.")}
               </p>
             ) : (
               <CalendarLinkPanel carId={car.id} carName={car.name} />
             )}
           </SettingsSection>
 
+          <SourceSection links={source} />
+
           <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-8">
             <p className="max-w-md text-sm text-muted-foreground">
-              The defaults come from the TeslaMate settings:{" "}
-              {unitLabels(defaults).distance},{" "}
-              {unitLabels(defaults).temperature},{" "}
-              {unitLabels(defaults).pressure}, and the {defaults.range} range.
+              {t(
+                "The defaults come from the TeslaMate settings: {0}, {1}, {2}, and the {3} range.",
+                unitLabels(defaults).distance,
+                unitLabels(defaults).temperature,
+                unitLabels(defaults).pressure,
+                t(defaults.range),
+              )}
             </p>
             <button
               type="button"
@@ -615,7 +665,7 @@ export function SettingsForm({
               className="inline-flex h-10 items-center gap-2 rounded bg-card px-5 text-sm font-medium transition-tesla hover:bg-accent"
             >
               <RotateCcw className="size-4" />
-              Reset to defaults
+              {t("Reset to defaults")}
             </button>
           </div>
         </div>

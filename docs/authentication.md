@@ -1,6 +1,6 @@
 # Accounts and sign-in
 
-My Tesla signs people in itself. It shows a location history: where the car parks, where it charges, and every route. Every page and every API call needs an account, except the public demo. [Decision 0023](decisions/0023-native-accounts.md) explains the design, and [the research](../research/auth.md) gives the reasons and the sources.
+My Tesla manages accounts and protects vehicle location history. Private pages require a web session. Private APIs check the appropriate credential. Setup, sign-in, invitations, password resets and pairing have separate entry points. Health checks and selected assets are public. The demo uses synthetic records. See [decision 0023](decisions/0023-native-accounts.md) and [decision 0049](decisions/0049-session-and-location-boundaries.md).
 
 ## The rules
 
@@ -10,13 +10,13 @@ My Tesla signs people in itself. It shows a location history: where the car park
 
 ## The first start
 
-A new install has no account. Every page then opens the setup page, and the API answers 503.
+A new install has no account. Private pages redirect to setup and private APIs answer 503. The health check can already return 200 when the database is reachable.
 
 1. Start the container.
-2. Read its log:
+2. In the dashboard's Compose directory, read the most recent setup link in a private terminal. This link grants the first administrator access. Keep it out of tickets, screenshots and shared logs.
 
    ```bash
-   docker logs my-tesla 2>&1 | grep "setup?token"
+   docker compose logs dashboard 2>&1 | grep -F 'setup?token=' | tail -n 1
    ```
 
    The line reads: `My Tesla has no account yet. Open https://tesla.example.com/setup?token=… to create the admin account.` The address comes from `SITE_URL`, or is `http://localhost:3000`.
@@ -28,7 +28,7 @@ This first account is the admin. The setup token closes the race in which a stra
 
 The sign-in page asks for the email and the password. A wrong email and a wrong password give the same message. After 5 failures for one email from one network, each try waits longer, from 1 second up to 15 minutes, and after 50 failures for one email from anywhere. One network gets 100 failures a day. The app knows the network only from the header that `TRUSTED_IP_HEADER` names: set it to `cf-connecting-ip` behind Cloudflare. Without it, the failures count for each email only.
 
-A session lasts 30 days and renews while you use it. **Account**, the round button with your initial in the header, shows every browser, phone, and script token with its last use and address. Each can be signed out there. A new password signs out every other session.
+A browser session expires after 30 days of inactivity. Phone sessions, script tokens and calendar links expire after 90 days of inactivity. **Account**, the round button with your initial in the header, lists the sessions and links with their last use. Each can be signed out there. A password change signs out every other session, revokes active calendar links and invalidates outstanding password resets and pairing codes. A reset revokes every session and link of the account being reset. For a live stream, the server rechecks its session before each notification and every 25 seconds during idle periods.
 
 ## People
 
@@ -50,6 +50,8 @@ The mobile app signs in from Settings on the web:
 
 The code holds the server address, the car, and a single-use code that lasts 90 seconds. The page shows a new code every minute and hides it after 3 minutes. The phone gets its own token, which lasts 90 days after its last use and shows under **Account**. [Mobile app](mobile.md) has the details.
 
+A browser session opens the dashboard and account pages. A phone token works on API routes and can check its own pairing status. A script token can use the API, including the account’s car data, but cannot verify a pairing. A calendar token only works on its [calendar feed](api.md#calendar-feed).
+
 ## Scripts
 
 A script or a home automation reads the API with a token. Make one under **Account**, **Tokens for scripts**, and copy it: it shows only once. Send it as a header:
@@ -61,21 +63,21 @@ curl -fsS -H "Authorization: Bearer $MY_TESLA_TOKEN" \
 
 ## Behind Cloudflare, Tailscale, or another proxy
 
-A tunnel or a reverse proxy only carries the traffic now. The app does the sign-in.
+Set `SITE_URL` to the canonical HTTPS origin. Configure the proxy to replace client-supplied forwarding headers, including `X-Forwarded-Proto` and `X-Forwarded-Host`. Only set `TRUSTED_IP_HEADER` if the proxy sets that header and clients cannot reach the application directly. Without a trusted address, apply connection and request rate limits at the proxy, particularly to public sign-in and pairing routes. Redact query strings for setup, reset, invite and subscription links.
 
-- **Cloudflare Tunnel**: route the host name to `http://127.0.0.1:3000`, or to the container on the Docker network. Cloudflare Access is no longer needed. If you keep it, the phones and the scripts must pass it too, so add a Bypass policy for them or remove the Access application.
+- **Cloudflare Tunnel** can route the host name to `http://127.0.0.1:3000` or to the container on the Docker network. Cloudflare Access is optional. With verification enabled in My Tesla, the web, phones, scripts and third-party calendars all need a valid Access assertion. An edge Bypass policy alone cannot satisfy this check. Confirm client compatibility before enabling it.
 - **Tailscale**: `tailscale serve --bg 3000` keeps the dashboard on your tailnet. Do not use `tailscale funnel`, which publishes it.
 
 ### Verify the Cloudflare Access token
 
-The check of [decision 0010](decisions/0010-verify-access-token.md) stays as an option for a dashboard that keeps Cloudflare Access in front. Set `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD`, and the app answers 403 to a request without a valid Access token, before its own sign-in. `/api/health` stays open for the container health check.
+The check of [decision 0010](decisions/0010-verify-access-token.md) stays as an option for a dashboard that keeps Cloudflare Access in front. Set `CF_ACCESS_TEAM_DOMAIN` and `CF_ACCESS_AUD`, and the app answers 403 to a request without a valid Access token, before its own sign-in. Verification requires a valid signature, issuer, audience and expiration. See [Cloudflare’s guidance](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/). `/api/health` stays open for the container health check.
 
 ## A lost password
 
 The app sends no email. A person with access to the server makes a reset link for one account instead:
 
 ```bash
-docker exec my-tesla node reset-password.mjs you@example.com
+docker compose exec -T dashboard node /app/reset-password.mjs you@example.com
 ```
 
 The command prints a link on the `SITE_URL` address. The link works once, for 30 minutes. It sets a new password and signs out every browser, phone, and script token of that account, then the person signs in again. The other accounts do not change. Without an email, or with an unknown one, the command lists the emails of the accounts.

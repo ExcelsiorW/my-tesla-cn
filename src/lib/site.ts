@@ -7,9 +7,9 @@ export class SiteUrlError extends Error {
 }
 
 export const siteDescription =
-  "A self-hosted, read-only dashboard for the car data that TeslaMate records.";
+  "Explore drives, charging costs and battery health on a self-hosted, read-only dashboard.";
 
-export const siteTagline = "A dashboard for your TeslaMate data";
+export const siteTagline = "Your drives, charging and battery health";
 
 function withScheme(value: string): string {
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(value) ? value : `https://${value}`;

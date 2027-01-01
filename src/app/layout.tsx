@@ -1,3 +1,5 @@
+import { LanguageProvider } from "@/components/language-provider";
+import { getLanguage } from "@/lib/web-locale";
 import type { Metadata, Viewport } from "next";
 import { Splash } from "@/components/splash";
 import { inter, rootMetadata } from "@/lib/root-metadata";
@@ -28,10 +30,13 @@ export async function generateViewport(): Promise<Viewport> {
 }
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const preferences = await getPreferences();
+  const [preferences, language] = await Promise.all([
+    getPreferences(),
+    getLanguage(),
+  ]);
   return (
     <html
-      lang="en"
+      lang={language}
       className={inter.variable}
       data-theme={
         preferences.theme === "system" ? undefined : preferences.theme
@@ -40,7 +45,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-dvh">
         {preferences.splash && <Splash />}
-        {children}
+        <LanguageProvider language={language}>{children}</LanguageProvider>
       </body>
     </html>
   );

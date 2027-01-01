@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import { Download, Gauge, PlugZap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
@@ -101,6 +103,8 @@ export function ActivityIsland({
   href: string;
   renderedAt: number;
 }) {
+  const t = useT();
+
   const label =
     activity && [activity.title, activity.value].filter(Boolean).join(", ");
 
@@ -145,7 +149,10 @@ export function ActivityIsland({
               >
                 <Link
                   href={href}
-                  aria-label={`${label}. Open the live status`}
+                  aria-label={t(
+                    "{0}. Open the live status",
+                    label ?? activity.title,
+                  )}
                   className="flex size-full items-center gap-2.5 rounded-[inherit] px-3 outline-none"
                 >
                   <Content activity={activity} renderedAt={renderedAt} />

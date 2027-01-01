@@ -1,6 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { accessKeys, readAccessConfig, verifyAccessToken } from "@/lib/access";
-import { isCalendarFeed, isPublicPath, sameSiteWrite } from "@/lib/auth/paths";
+import {
+  bearerToken,
+  isCalendarFeed,
+  isPublicPath,
+  sameSiteWrite,
+} from "@/lib/auth/paths";
 import {
   authStore,
   cookieNames,
@@ -50,6 +55,9 @@ export async function proxy(request: NextRequest) {
       ? NextResponse.redirect(new URL("/", request.url))
       : NextResponse.next();
   }
+  if (!api && bearerToken(request.headers.get("authorization"))) {
+    return refused(false, 401, "Sign in to My Tesla.");
+  }
 
   if (authStore().userCount() === 0) {
     if (path === "/login") {
@@ -85,7 +93,11 @@ export async function proxy(request: NextRequest) {
     web &&
     api &&
     !readOnly.has(request.method) &&
-    !sameSiteWrite(request.headers, request.headers.get("host") ?? "")
+    !sameSiteWrite(
+      request.headers,
+      request.headers.get("host") ?? "",
+      isSecureRequest(request.headers),
+    )
   ) {
     return refused(true, 403, "This request came from another site.");
   }

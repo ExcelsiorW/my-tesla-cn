@@ -14,7 +14,7 @@ type FeedListener = (carId: number) => void;
 
 type Feed = {
   client: MqttClient;
-  connected: boolean;
+  connection: AbortController | null;
   values: Map<number, LiveValues>;
   stamps: Map<number, LiveStamps>;
   listeners: Map<number, Set<Listener>>;
@@ -39,7 +39,7 @@ function startFeed(config: MqttConfig): Feed {
   });
   const feed: Feed = {
     client,
-    connected: false,
+    connection: null,
     values: new Map(),
     stamps: new Map(),
     listeners: new Map(),
@@ -55,17 +55,25 @@ function startFeed(config: MqttConfig): Feed {
     });
   });
   client.on("connect", () => {
-    feed.connected = true;
+    feed.values.clear();
+    feed.stamps.clear();
+    feed.connection = new AbortController();
   });
   client.on("close", () => {
-    feed.connected = false;
+    feed.connection?.abort();
+    feed.connection = null;
   });
   client.on("error", (error) => {
     console.error(`MQTT: ${error.message}`);
   });
   client.on("message", (topic, payload) => {
-    const parsed = parseTopic(topic, config.namespace);
+    const parsed = parseTopic(topic, config.namespace, payload.byteLength);
     if (!parsed) return;
+    const listeners = feed.listeners.get(parsed.carId);
+    if (parsed.refreshOnly) {
+      listeners?.forEach((listener) => listener());
+      return;
+    }
     const current = feed.values.get(parsed.carId) ?? {};
     const next = withMessage(current, parsed.key, payload.toString("utf8"));
     if (next === current) return;
@@ -74,7 +82,7 @@ function startFeed(config: MqttConfig): Feed {
       ...feed.stamps.get(parsed.carId),
       [parsed.key]: Date.now(),
     });
-    feed.listeners.get(parsed.carId)?.forEach((listener) => listener());
+    listeners?.forEach((listener) => listener());
     feed.feedListeners.forEach((listener) => listener(parsed.carId));
   });
   return feed;
@@ -91,6 +99,7 @@ function currentFeed(): Feed | null {
 
 export async function mqttValues(carId: number): Promise<{
   connected: boolean;
+  connection: AbortSignal | null;
   values: LiveValues;
   stamps: LiveStamps;
 } | null> {
@@ -98,7 +107,8 @@ export async function mqttValues(carId: number): Promise<{
   if (!feed) return null;
   await feed.ready;
   return {
-    connected: feed.connected,
+    connected: feed.connection !== null,
+    connection: feed.connection?.signal ?? null,
     values: feed.values.get(carId) ?? {},
     stamps: feed.stamps.get(carId) ?? {},
   };
@@ -114,7 +124,9 @@ export function watchMqtt(
   listeners.add(listener);
   feed.listeners.set(carId, listeners);
   return () => {
-    listeners.delete(listener);
+    if (listeners.delete(listener) && !listeners.size) {
+      feed.listeners.delete(carId);
+    }
   };
 }
 

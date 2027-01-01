@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Map as MapIcon } from "lucide-react";
@@ -29,11 +30,13 @@ import {
 } from "@/lib/trip";
 import { recentTrips } from "@/lib/trip-data";
 import { cn } from "@/lib/utils";
-import { getFormatter } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Drives" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Drives") };
+}
 
 function DriveConsumption({
   assessment,
@@ -58,7 +61,9 @@ function DriveConsumption({
 export default async function DrivesPage({
   params,
 }: PageProps<"/cars/[carId]/drives">) {
-  const [car, f] = await Promise.all([requireCar(params), getFormatter()]);
+  const t = await getT();
+
+  const [car, f] = await Promise.all([requireCar(params), getWebFormatter()]);
   const trips = (await recentTrips(car)).map((trip) => ({
     trip,
     summary: tripSummary(trip),
@@ -73,11 +78,15 @@ export default async function DrivesPage({
   return (
     <PageTransition>
       <SectionHeader
-        title="Drives"
+        title={t("Drives")}
         summary={
           trips.length
             ? [
-                `${trips.length} recent ${trips.length === 1 ? "trip" : "trips"}`,
+                t(
+                  "{0} recent {1}",
+                  trips.length,
+                  t(trips.length === 1 ? "trip" : "trips"),
+                ),
                 f.distance(totalKm),
               ]
             : undefined
@@ -91,7 +100,7 @@ export default async function DrivesPage({
                 className="inline-flex h-9 items-center gap-2 rounded bg-card px-3 text-sm font-medium transition-tesla hover:bg-accent"
               >
                 <MapIcon aria-hidden className="size-4" />
-                Report
+                {t("Report")}
               </Link>
               <DownloadLink
                 href={`/api/cars/${car.id}/drives.csv`}
@@ -102,9 +111,10 @@ export default async function DrivesPage({
         }
       />
       {trips.length === 0 ? (
-        <EmptyState title="No drives yet">
-          A drive shows here after the car drives. TeslaMate records only from
-          the moment you sign in.
+        <EmptyState title={t("No drives yet")}>
+          {t(
+            "A drive shows here after the car drives. TeslaMate records only from the moment you sign in.",
+          )}
         </EmptyState>
       ) : (
         <div className="space-y-8">
@@ -142,7 +152,10 @@ export default async function DrivesPage({
                           </p>
                           <p className="truncate text-sm text-muted-foreground">
                             <DotList
-                              parts={[tripOrigin(trip), stopsText(summary)]}
+                              parts={[
+                                tripOrigin(trip, f.t),
+                                stopsText(summary, f.t),
+                              ]}
                             />
                           </p>
                           <TripStrip segments={tripSegments(trip)} />

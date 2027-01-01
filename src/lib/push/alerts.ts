@@ -2,19 +2,22 @@ import "server-only";
 import { isDemoMode } from "../demo/mode";
 import { readMqttConfig } from "../live/config";
 import { mqttValues, watchFeed } from "../live/subscriber";
-import { liveView } from "../live/view";
-import { authStore } from "../auth/session";
-import { readDevices, removeDevices } from "./device-store";
+import { deliverBatches } from "./delivery";
+import {
+  activeSessions,
+  readDevices,
+  readRegistrations,
+  removeDevices,
+} from "./device-store";
 import {
   alertMessages,
-  deadTokens,
+  type PushDevice,
   type PushMessage,
   type PushTicket,
 } from "./devices";
-import { watchStep, type CarAlert, type CarWatch } from "./events";
+import { checkAlerts, type CarAlert, type ConnectedWatch } from "./events";
 
 const expoPushUrl = "https://exp.host/--/api/v2/push/send";
-const batchSize = 100;
 const tickMs = 60_000;
 const alertsKey = Symbol.for("my-tesla.push-alerts");
 
@@ -24,33 +27,39 @@ export function pushEnabled(): boolean {
   return !isDemoMode() && readMqttConfig(process.env) !== null;
 }
 
-async function sendPush(messages: PushMessage[]): Promise<PushTicket[]> {
+async function send(
+  messages: PushMessage[],
+): Promise<PushTicket[] | undefined> {
   const accessToken = process.env.EXPO_ACCESS_TOKEN?.trim();
-  const tickets: PushTicket[] = [];
-  for (let start = 0; start < messages.length; start += batchSize) {
-    const response = await fetch(expoPushUrl, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-      },
-      body: JSON.stringify(messages.slice(start, start + batchSize)),
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) {
-      throw new Error(`the Expo push service answered ${response.status}`);
-    }
-    const { data } = (await response.json()) as { data?: PushTicket[] };
-    tickets.push(...(data ?? []));
+  const response = await fetch(expoPushUrl, {
+    method: "POST",
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+    },
+    body: JSON.stringify(messages),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) {
+    throw new Error(`the Expo push service answered ${response.status}`);
   }
-  return tickets;
+  const { data } = (await response.json()) as { data?: PushTicket[] };
+  return data;
 }
 
-export async function deliver(messages: PushMessage[]): Promise<void> {
-  if (!messages.length) return;
-  const dead = deadTokens(messages, await sendPush(messages));
-  if (dead.length) await removeDevices(dead);
+export function deliver(
+  messages: PushMessage[],
+  devices: PushDevice[],
+  connection?: AbortSignal,
+): Promise<boolean> {
+  return deliverBatches(messages, devices, {
+    connection,
+    activeSessions,
+    readRegistrations,
+    send,
+    removeDevices,
+  });
 }
 
 function logError(error: unknown): void {
@@ -59,15 +68,14 @@ function logError(error: unknown): void {
   );
 }
 
-async function sendAlerts(carId: number, alerts: CarAlert[]): Promise<void> {
+async function sendAlerts(
+  carId: number,
+  alerts: CarAlert[],
+  connection: AbortSignal,
+): Promise<void> {
   try {
-    const now = Date.now();
-    const signedIn = (await readDevices()).filter(
-      (device) =>
-        device.sessionId !== null &&
-        authStore().sessionActive(device.sessionId, now),
-    );
-    await deliver(alertMessages(signedIn, carId, alerts));
+    const signedIn = await readDevices();
+    await deliver(alertMessages(signedIn, carId, alerts), signedIn, connection);
   } catch (error) {
     logError(error);
   }
@@ -86,20 +94,17 @@ export function startPushAlerts(): void {
   const store = globalThis as AlertsStore;
   if (store[alertsKey] || !canStart()) return;
   store[alertsKey] = true;
-  const watches = new Map<number, CarWatch>();
+  const watches = new Map<number, ConnectedWatch>();
   const check = async (carId: number) => {
     const feed = await mqttValues(carId);
-    if (!feed) return;
-    const now = Date.now();
-    const car = feed.values.display_name?.trim() || `Car ${carId}`;
-    const { watch, alerts } = watchStep(
-      car,
-      watches.get(carId) ?? null,
-      liveView(feed.values, feed.stamps, now),
-      now,
-    );
+    const step = checkAlerts(carId, watches.get(carId), feed, Date.now());
+    if (!step) {
+      watches.delete(carId);
+      return;
+    }
+    const { watch, alerts } = step;
     watches.set(carId, watch);
-    if (alerts.length) await sendAlerts(carId, alerts);
+    if (alerts.length) await sendAlerts(carId, alerts, watch.connection);
   };
   const run = (carId: number) => void check(carId).catch(logError);
   watchFeed(run);

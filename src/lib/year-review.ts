@@ -34,8 +34,12 @@ export function busiest<T extends { distanceKm: number }>(
   );
 }
 
-export function monthName(at: Date, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-US", { month: "long", timeZone }).format(
+export function monthName(
+  at: Date,
+  timeZone: string,
+  language = "en-US",
+): string {
+  return new Intl.DateTimeFormat(language, { month: "long", timeZone }).format(
     at,
   );
 }

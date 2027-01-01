@@ -5,7 +5,7 @@ import { carImage } from "@/lib/car-image";
 import { lockHistory } from "@/lib/history/recorder";
 import { dayWindow, localDayKey, periodStart } from "@/lib/insights";
 import { getLive } from "@/lib/live/live";
-import { visitedPlaces } from "@/lib/places-data";
+import { visitedPlaceCount } from "@/lib/places-data";
 import { carSnapshot, recentCharges, recentDrives } from "@/lib/queries";
 import { driveTotals, recentTireLeaks } from "@/lib/stats-data";
 import { dayRecords } from "@/lib/timeline-data";
@@ -18,6 +18,7 @@ export async function GET(
   if (!context) return appNotFound();
   const { car, f, preferences, showMaps, now } = context;
   const show = preferences.overview;
+  const needRecent = show.recent || (show.location && showMaps);
   const window = dayWindow(localDayKey(now, f.timeZone), f.timeZone);
   const from = periodStart(preferences.period, now);
   const [
@@ -27,13 +28,13 @@ export async function GET(
     today,
     live,
     leaks,
-    capacity,
+    { capacity, usableKwhNew },
     driven,
-    visited,
+    visitedCount,
   ] = await Promise.all([
     carSnapshot(car.id),
-    recentDrives(car, 1),
-    recentCharges(car.id, 1),
+    needRecent ? recentDrives(car, 1) : [],
+    needRecent ? recentCharges(car.id, 1) : [],
     show.today
       ? dayRecords(car.id, window.start, window.end)
       : Promise.resolve(null),
@@ -41,9 +42,9 @@ export async function GET(
     show.tires ? recentTireLeaks(car.id, f.timeZone) : Promise.resolve([]),
     capacityHistory(car.id),
     driveTotals(car.id, from),
-    visitedPlaces(car.id, from),
+    visitedPlaceCount(car.id, from),
   ]);
-  const render = carImage(car);
+  const render = show.render ? carImage(car) : null;
   return appJson(
     overviewPage(
       {
@@ -60,8 +61,9 @@ export async function GET(
         show,
         showMaps,
         capacity,
+        usableKwhNew,
         driven,
-        visited,
+        visitedCount,
         period: preferences.period,
       },
       f,

@@ -1,6 +1,6 @@
 # API
 
-The app has six read-only `GET` endpoints for scripts, widgets, home automation, and the [mobile app](mobile.md), and one endpoint for push alerts. Each call needs an account: a script sends a token, the mobile app sends its phone token, and a browser sends its session cookie. Read [Accounts and sign-in](authentication.md) first.
+The dashboard exposes read-only car data and a separate set of endpoints for the [mobile app](mobile.md) and push alerts. Outside demo mode the browser uses a session cookie. Phones and scripts send a bearer token to API routes. A cookie-authenticated write to the API must come from the same origin. See [Accounts and sign-in](authentication.md).
 
 | Endpoint | Gives |
 |---|---|
@@ -65,7 +65,9 @@ A calendar app cannot send a header, so the feed takes a token in its address:
 1. Open Settings for a car, then **Calendar**, choose what the calendar shows (drives and charges, drives only, or charges only), and press **Make a calendar link**.
 2. Press **Subscribe in the calendar app**, or copy the `https` link into the calendar app, for example Google Calendar, **From URL**.
 
-The choice travels in the link as `show=drives` or `show=charges`; without it the feed holds both, so one account can subscribe to a drives calendar and a charges calendar. The link holds a token for the feed of that account. It works only for `calendar.ics`, never as a bearer token for the other endpoints, and the events use the Settings of the account. Anyone with the link sees the drives and charges, and proxies and calendar services may log it, so keep it private. **Account** lists each link as **Calendar** with its last use, and signs it out. A new password signs out every calendar link too. A browser that is signed in can also open the feed without a token.
+Each new token authorizes exactly the selected car and event selection. `show=drives` selects drives, `show=charges` selects charges and omitting `show` selects both. Changing the selection or car invalidates the request. Duplicate parameters return 404. The link only works for `calendar.ics`. It uses the account’s Settings. A signed-in browser can still open a feed without a link token.
+
+Keep the entire URL private. Proxies and calendar services can store it. In **Account → Sessions and phones**, find the calendar entry for that car and choose **Sign out**. Changing a password invalidates them all. Older links still cover the account’s cars and event types. [Replace old subscriptions](upgrading.md#security-update) to limit them.
 
 ## Push alerts
 
@@ -78,9 +80,13 @@ The choice travels in the link as `show=drives` or `show=charges`; without it th
 | `DELETE` | `{ "token": "ExponentPushToken[...]" }` | Removes the phone. Answers 204. |
 | `POST` | `{ "token": "ExponentPushToken[...]" }` | Sends a test alert to a saved phone. Answers 204. |
 
-`enabled` is `false` without `MQTT_URL` and in demo mode, and `PUT` and `POST` then answer 409. An unknown event or a token in another form gives 400.
+`enabled` is `false` without `MQTT_URL` and in demo mode. `PUT` and `POST` then answer 409. Registering a push token held by another active session also returns 409. A test push returns 404 if that session has no matching registration, 401 for an expired session and 502 if Expo rejects the message. Invalid tokens or events return 400.
 
 ## App API
+
+The battery row of `overview` and the `battery` hero use the same [capacity estimate](decisions/0050-battery-health.md) over the car's full history, regardless of the selected period. The health detail gives the sample count or the number of charges still needed. Capacity now names its reference in the detail. A `caption` after the progress block gives the last qualifying date and, when the recent readings differ at display precision, their range. The yearly recap compares records within that year only.
+
+JSON writes for pairing, Settings and push registration require `Content-Type: application/json`. Each body can contain up to 4,096 UTF-8 bytes, including the JSON syntax. The reader also checks requests without `Content-Length`. A malformed or oversized body yields the endpoint’s normal 400 response after any authorization or availability checks.
 
 The [mobile app](mobile.md) reads its screens from `/api/app/cars/{carId}/…`. Unlike the endpoints above, these answers are formatted for the person who asks: the server applies the units, the number style, the date and clock format, the currency, the time zone, the place names, and the map setting from Settings, as it does for the pages. Each answer uses the Settings of the signed-in account. An answer leaves out a stat without a value, such as "—", unless its `detail` gives the reason.
 
@@ -108,10 +114,10 @@ The app signs in through these endpoints, which need no session:
 | Endpoint | Method | Use |
 |---|---|---|
 | `/api/app/pair` | `POST` `{ "code": "…", "name": "Ege's iPhone", "platform": "ios" }` | Trades the one-time code of the QR code for a phone token that waits for approval. Answers 201 `{ token, status: "pending", user: { name } }`, 400 for a used or expired code, and 429 after too many tries. |
-| `/api/app/pair/status` | `GET` with the phone token | `{ status: "pending" }` until the person allows the phone on the web, then `{ status: "active", user }`. 401 once the pairing is denied or expired. |
+| `/api/app/pair/status` | `GET` with the phone token | `{ status: "pending" }` until the person allows the phone on the web, then `{ status: "active", user }`. 401 for a denied or expired pairing, a script token or a calendar token. |
 | `/api/app/me` | `GET`, `DELETE` with the phone token | The signed-in account, and sign-out of the phone |
 
-With maps on in Settings, the answers hold the positions for the maps of the app: the car on the Overview, the route of a drive, the legs of a trip with its start, stops, and end, the place of a charge, the places of the Places page with their weight, every road driven, and the routes of a report. With maps off, these fields are `null`, and the map panels say so. The map theme is a setting of `/api/app/settings`.
+With maps on in Settings, the answers hold the positions for the maps of the app: the car on the Overview, the route of a drive, the legs of a trip with its start, stops, and end, the place of a charge, the places of the Places page with their weight, every road driven, and the routes of a report. With maps off, these fields are `null`, and the map panels say so. The map theme is a setting of `/api/app/settings`. The server omits the basemap key by returning `null` when maps are hidden. Hiding a map affects the presentation. Explicit GPX exports and `summary.json?location=1` still include location data.
 
 The lists of `drives`, `charges`, and `report` give their days in `sections`. Each day gives `title`, the date, and `total`, the parts of the day total in the units of the person, for example `["4 trips", "64 km"]` or `["+18.9 kWh"]`. The total of a report day counts only its rows, so a charge inside a trip does not add to the energy part. A server before this change omits `total`, and the app then shows only the date.
 

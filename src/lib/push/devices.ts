@@ -1,3 +1,4 @@
+import type { Session } from "../auth/store";
 import {
   eventTitle,
   isCarEventId,
@@ -10,6 +11,7 @@ export type PushDevice = {
   events: CarEventId[];
   updatedAt: string;
   sessionId: string | null;
+  registrationId?: string;
 };
 
 export type PushMessage = {
@@ -54,25 +56,74 @@ export function parseDevices(input: unknown): PushDevice[] {
   const { devices } = input;
   if (!Array.isArray(devices)) return [];
   return devices.flatMap((entry: unknown) => {
-    const stored = entry as { updatedAt?: unknown; sessionId?: unknown } | null;
+    const stored = entry as Partial<PushDevice> | null;
     const device = parseDevice(
       entry,
       new Date(0),
       typeof stored?.sessionId === "string" ? stored.sessionId : null,
     );
     if (!device) return [];
-    return typeof stored?.updatedAt === "string"
-      ? [{ ...device, updatedAt: stored.updatedAt }]
-      : [device];
+    if (typeof stored?.updatedAt === "string")
+      device.updatedAt = stored.updatedAt;
+    if (typeof stored?.registrationId === "string") {
+      device.registrationId = stored.registrationId;
+    }
+    return [device];
   });
 }
 
 export function withDevice(
   devices: PushDevice[],
+  session: Pick<Session, "id" | "kind" | "platform">,
+  change: PushDevice | string,
+): PushDevice[] | null {
+  const token = typeof change === "string" ? change : change.token;
+  if (
+    devices.some(
+      (entry) => entry.token === token && entry.sessionId !== session.id,
+    )
+  ) {
+    return null;
+  }
+  const replacePhone =
+    typeof change !== "string" &&
+    change.events.length > 0 &&
+    session.kind === "device" &&
+    ["ios", "android", "phone"].includes(session.platform ?? "");
+  const others = devices.filter(
+    (entry) =>
+      entry.token !== token &&
+      (!replacePhone || entry.sessionId !== session.id),
+  );
+  if (typeof change === "string" || !change.events.length) {
+    return others.length === devices.length ? devices : others;
+  }
+  return [...others, { ...change, sessionId: session.id }];
+}
+
+export function sameRegistration(
   device: PushDevice,
+  snapshot: PushDevice | undefined,
+): boolean {
+  return (
+    snapshot?.token === device.token &&
+    snapshot.sessionId === device.sessionId &&
+    snapshot.updatedAt === device.updatedAt &&
+    snapshot.registrationId === device.registrationId &&
+    snapshot.events.length === device.events.length &&
+    snapshot.events.every((event) => device.events.includes(event))
+  );
+}
+
+export function withoutRejectedDevices(
+  devices: PushDevice[],
+  rejected: PushDevice[],
 ): PushDevice[] {
-  const others = devices.filter((entry) => entry.token !== device.token);
-  return device.events.length ? [...others, device] : others;
+  const snapshots = new Map(rejected.map((entry) => [entry.token, entry]));
+  const kept = devices.filter(
+    (entry) => !sameRegistration(entry, snapshots.get(entry.token)),
+  );
+  return kept.length === devices.length ? devices : kept;
 }
 
 export function alertUrl(event: CarEventId): string {

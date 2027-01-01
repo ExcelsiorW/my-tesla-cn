@@ -16,6 +16,8 @@ export function StatsTotals({
   charges: ChargeTotals;
   f: Formatter;
 }) {
+  const t = f.t;
+
   const { whPerKm, distanceTotal, costPer100 } = statsTotals(
     drives,
     charges.cost,
@@ -26,25 +28,26 @@ export function StatsTotals({
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Metric
           size="lg"
-          label="Distance"
+          label={t("Distance")}
           value={f.number(distanceTotal)}
           unit={f.units.distance}
-          detail={`${drives.drives} ${drives.drives === 1 ? "drive" : "drives"}`}
+          detail={`${drives.drives} ${t(drives.drives === 1 ? "drive" : "drives")}`}
         />
         <Metric
           size="lg"
-          label="Driving time"
+          fitDuration
+          label={t("Driving time")}
           value={f.duration(drives.minutes)}
         />
         <Metric
           size="lg"
-          label="Energy used"
+          label={t("Energy used")}
           value={f.number(drives.usedKwh)}
           unit="kWh"
         />
         <Metric
           size="lg"
-          label="Efficiency"
+          label={t("Efficiency")}
           value={f.efficiencyNumber(whPerKm)}
           unit={f.units.efficiency}
           assessment={assessConsumption(
@@ -58,22 +61,22 @@ export function StatsTotals({
 
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Metric
-          label="Charged"
+          label={t("Charged")}
           value={f.number(charges.addedKwh)}
           unit="kWh"
-          detail={`${charges.sessions} ${charges.sessions === 1 ? "session" : "sessions"}`}
+          detail={`${charges.sessions} ${t(charges.sessions === 1 ? "session" : "sessions")}`}
         />
         <Metric
-          label="Charging cost"
+          label={t("Charging cost")}
           value={f.cost(charges.cost)}
           detail={
             costPer100 === null
               ? undefined
-              : `${f.cost(costPer100)} per 100 ${f.units.distance}`
+              : t("{0} per 100 {1}", f.cost(costPer100), f.units.distance)
           }
         />
         <Metric
-          label="Top speed"
+          label={t("Top speed")}
           value={
             drives.speedMaxKmh === null
               ? "—"
@@ -82,7 +85,7 @@ export function StatsTotals({
           unit={f.units.speed}
         />
         <Metric
-          label="Longest drive"
+          label={t("Longest drive")}
           value={
             drives.longestKm === null
               ? "—"

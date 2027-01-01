@@ -1,5 +1,7 @@
 "use client";
 
+import { useT, useLanguage } from "@/components/language-provider";
+
 import { useEffect, useState } from "react";
 import { durationText } from "@/lib/format";
 
@@ -12,6 +14,9 @@ export function ChargeCountdown({
   fullAt: number;
   renderedAt: number;
 }) {
+  const t = useT();
+  const language = useLanguage();
+
   const [now, setNow] = useState(renderedAt);
 
   useEffect(() => {
@@ -22,7 +27,9 @@ export function ChargeCountdown({
   const minutes = (fullAt - Math.max(now, renderedAt)) / 60_000;
   return (
     <span className="tabular">
-      {minutes < 1 ? "Almost done" : `${durationText(minutes)} left`}
+      {minutes < 1
+        ? t("Almost done")
+        : t("{0} left", durationText(minutes, language))}
     </span>
   );
 }

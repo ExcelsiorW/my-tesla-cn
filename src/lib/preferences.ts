@@ -9,6 +9,12 @@ function options<const T extends string>(
   return list;
 }
 
+export const languageOptions = options([
+  { id: "auto", label: "Browser language" },
+  { id: "zh-CN", label: "简体中文" },
+  { id: "en", label: "English" },
+]);
+
 export const distanceOptions = options([
   { id: "km", label: "Kilometers" },
   { id: "mi", label: "Miles" },
@@ -139,6 +145,7 @@ type TabKey = Ids<typeof tabKeys>;
 type OverviewKey = Ids<typeof overviewKeys>;
 
 export type Preferences = {
+  webLanguage: Ids<typeof languageOptions>;
   distance: Ids<typeof distanceOptions>;
   temperature: Ids<typeof temperatureOptions>;
   pressure: Ids<typeof pressureOptions>;
@@ -170,6 +177,7 @@ export const autoTimeZone = "auto";
 export const autoCar = "auto";
 
 export const defaultPreferences: Preferences = {
+  webLanguage: "auto",
   distance: "km",
   temperature: "c",
   pressure: "bar",
@@ -211,6 +219,7 @@ export const defaultPreferences: Preferences = {
 };
 
 const choices = {
+  webLanguage: languageOptions,
   distance: distanceOptions,
   temperature: temperatureOptions,
   pressure: pressureOptions,

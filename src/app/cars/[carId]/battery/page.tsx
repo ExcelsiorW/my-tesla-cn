@@ -1,3 +1,4 @@
+import { getT, getWebFormatter } from "@/lib/web-locale";
 import type { Metadata } from "next";
 import type { AxisFormat } from "@/components/charts/axis-format";
 import { niceDomain } from "@/components/charts/nice-domain";
@@ -14,13 +15,11 @@ import {
   chargeTotals,
   idlePeriods,
   levelTime,
-  longChargeKwh,
   projectedRanges,
   stateTimes,
 } from "@/lib/battery-data";
 import {
   assessAsleep,
-  assessBatteryHealth,
   assessChargingEfficiency,
   assessIdleLoss,
   assessIdlePower,
@@ -32,14 +31,13 @@ import { carPath } from "@/lib/car-slug";
 import type { Formatter } from "@/lib/format";
 import {
   batteryFigures,
+  batteryHealthDetails,
   chargeAdvice,
   idleWatts,
   levelChargeHistogram,
-  missingChargesText,
 } from "@/lib/battery-figures";
 import {
   drainRate,
-  healthCharges,
   levelShares,
   periodStart,
   periods,
@@ -53,11 +51,14 @@ import {
   stateShares,
 } from "@/lib/trends";
 import { cn } from "@/lib/utils";
-import { getFormatter, getPreferences } from "@/lib/viewer";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
-export const metadata: Metadata = { title: "Battery" };
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getT();
+  return { title: t("Battery") };
+}
 
 const colors = {
   capacity: "var(--chart-1)",
@@ -70,27 +71,34 @@ const colors = {
 
 function HealthBar({
   now,
-  best,
+  reference,
+  health,
+  caption,
   f,
 }: {
   now: number;
-  best: number;
+  reference: number;
+  health: number;
+  caption: string | null;
   f: Formatter;
 }) {
+  const t = f.t;
+
   return (
     <div>
       <div className="relative h-2 overflow-hidden rounded-full bg-muted">
         <div
           className="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-700 ease-tesla starting:w-0!"
-          style={{ width: `${Math.min(100, (now / best) * 100)}%` }}
+          style={{ width: `${health}%` }}
         />
       </div>
       <div className="mt-2 flex justify-between text-xs text-subtle tabular">
         <span>0 kWh</span>
         <span>
-          {f.number(now, 1)} of {f.number(best, 1)} kWh
+          {f.number(now, 1)} {t("of")} {f.number(reference, 1)} kWh
         </span>
       </div>
+      {caption && <p className="mt-1 text-xs text-subtle tabular">{caption}</p>}
     </div>
   );
 }
@@ -140,6 +148,8 @@ function RangeCurve({
   xLabel: string;
   f: Formatter;
 }) {
+  const t = f.t;
+
   return (
     <div>
       <h3 className="mb-2 text-xs text-subtle">{title}</h3>
@@ -153,7 +163,7 @@ function RangeCurve({
           series={[
             {
               key: "range",
-              label: "Range",
+              label: t("Range"),
               color: colors.range,
               unit: f.units.distance,
             },
@@ -162,7 +172,7 @@ function RangeCurve({
           height={150}
         />
       ) : (
-        <PanelNote>No record yet.</PanelNote>
+        <PanelNote>{t("No record yet.")}</PanelNote>
       )}
     </div>
   );
@@ -177,6 +187,8 @@ function IdleRow({
   f: Formatter;
   now: Date;
 }) {
+  const t = f.t;
+
   const watts = idleWatts(period);
   const power = assessIdlePower(watts, f);
   return (
@@ -188,7 +200,8 @@ function IdleRow({
         </span>
         <span className="block text-xs text-subtle sm:hidden">
           {f.duration(period.durationS / 60)} ·{" "}
-          {Math.round(period.standby * 100)}% asleep
+          {Math.round(period.standby * 100)}
+          {t("% asleep")}
         </span>
       </th>
       <td className="hidden py-3 pr-4 text-right text-muted-foreground sm:table-cell">
@@ -219,10 +232,12 @@ export default async function BatteryPage({
   params,
   searchParams,
 }: PageProps<"/cars/[carId]/battery">) {
+  const t = await getT();
+
   const [car, query, f, preferences] = await Promise.all([
     requireCar(params),
     searchParams,
-    getFormatter(),
+    getWebFormatter(),
     getPreferences(),
   ]);
   const now = new Date();
@@ -232,13 +247,12 @@ export default async function BatteryPage({
   );
   const from = periodStart(period, now);
   const [
-    capacity,
+    { capacity, minimumKwh, usableKwhNew },
     latest,
     totals,
     levels,
     charges,
     idle,
-    minimumKwh,
     levelTrend,
     ranges,
     states,
@@ -249,7 +263,6 @@ export default async function BatteryPage({
     levelTime(car.id, from),
     chargeLevels(car.id, from),
     idlePeriods(car.id, from),
-    longChargeKwh(car.id),
     chargeLevelTrend(car.id, from),
     projectedRanges(car.id, from),
     stateTimes(car.id, from, now),
@@ -263,13 +276,19 @@ export default async function BatteryPage({
     cycles,
     efficiency,
     totalCharged,
-  } = batteryFigures(capacity, latest, totals);
+  } = batteryFigures(capacity, latest, totals, usableKwhNew);
+  const details = batteryHealthDetails(
+    estimate,
+    minimumKwh,
+    capacity.at(-1)?.odometerKm ?? null,
+    f,
+  );
   const shares = levelShares(
     levels.map((row) => ({ level: row.level, weightMs: row.seconds * 1000 })),
   );
   const trackedHours = levels.reduce((sum, row) => sum + row.seconds, 0) / 3600;
   const histogram = levelChargeHistogram(charges);
-  const advice = chargeAdvice(car.lfpBattery, charges, now);
+  const advice = chargeAdvice(car.lfpBattery, charges, now, t);
   const drain = drainRate(idle);
   const capacitySeries = capacity.map((point) => ({
     at: point.at.getTime(),
@@ -288,71 +307,63 @@ export default async function BatteryPage({
       <div className="pt-6 md:pt-10">
         <p className="text-sm text-muted-foreground">{car.name}</p>
         <h1 className="mt-1 text-[32px] leading-[1.2] font-medium md:text-[40px]">
-          Battery
+          {t("Battery")}
         </h1>
       </div>
 
       <dl className="mt-10 grid grid-cols-2 gap-x-6 gap-y-8 md:grid-cols-4">
         <Metric
           size="lg"
-          label="Health"
+          label={t("Health")}
           value={health === null ? "—" : f.number(health, 1)}
           unit="%"
-          assessment={assessBatteryHealth(
-            health,
-            capacity.at(-1)?.odometerKm ?? null,
-            f,
-          )}
-          detail={
-            health === null
-              ? missingChargesText(
-                  estimate?.missingCharges ?? healthCharges,
-                  minimumKwh,
-                  f,
-                )
-              : `From ${capacity.length} charges`
-          }
+          assessment={details.assessment}
+          detail={<span className="whitespace-normal">{details.detail}</span>}
         />
         <Metric
           size="lg"
-          label="Capacity now"
+          label={t("Capacity now")}
           value={estimate ? f.number(estimate.nowKwh, 1) : "—"}
           unit="kWh"
-          detail={
-            estimate ? `Best ${f.number(estimate.bestKwh, 1)} kWh` : undefined
-          }
+          detail={details.referenceDetail}
         />
         <Metric
           size="lg"
-          label="Range at 100%"
+          label={t("Range at 100%")}
           value={
             rangeNow === null
               ? "—"
               : f.number(Math.round(f.distanceValue(rangeNow) ?? 0))
           }
           unit={f.units.distance}
-          detail={bestRange ? `Best ${f.distance(bestRange)}` : undefined}
+          detail={bestRange ? t("Best {0}", f.distance(bestRange)) : undefined}
         />
         <Metric
           size="lg"
-          label="Charge cycles"
+          label={t("Charge cycles")}
           value={cycles === null ? "—" : f.number(cycles, 1)}
-          detail={`${f.number(totals.addedKwh)} kWh added`}
+          detail={t("{0} kWh added", f.number(totals.addedKwh))}
         />
       </dl>
 
       {estimate && health !== null && (
         <div className="mt-10">
-          <HealthBar now={estimate.nowKwh} best={estimate.bestKwh} f={f} />
+          <HealthBar
+            now={estimate.nowKwh}
+            reference={estimate.referenceKwh}
+            health={health}
+            caption={details.caption}
+            f={f}
+          />
         </div>
       )}
 
       <div className="mt-12 grid grid-cols-1 gap-4">
         <Panel
-          title="Capacity (kWh)"
+          title={t("Capacity (kWh)")}
           action={
             <span className="text-xs text-subtle">
-              Estimated after each long charge
+              {t("Estimated after each long charge")}
             </span>
           }
         >
@@ -365,7 +376,7 @@ export default async function BatteryPage({
               series={[
                 {
                   key: "kwh",
-                  label: "Capacity",
+                  label: t("Capacity"),
                   color: colors.capacity,
                   unit: "kWh",
                   digits: 1,
@@ -376,12 +387,12 @@ export default async function BatteryPage({
               height={260}
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <Panel title={`Range at 100% (${f.units.distance})`}>
+          <Panel title={t("Range at 100% ({0})", f.units.distance)}>
             {capacitySeries.length > 1 ? (
               <SeriesChart
                 data={capacitySeries}
@@ -391,7 +402,7 @@ export default async function BatteryPage({
                 series={[
                   {
                     key: "range",
-                    label: "Range",
+                    label: t("Range"),
                     color: colors.range,
                     unit: f.units.distance,
                   },
@@ -399,21 +410,21 @@ export default async function BatteryPage({
                 yDomain={niceDomain(capacitySeries.map((point) => point.range))}
               />
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
-          <Panel title="Charging energy">
+          <Panel title={t("Charging energy")}>
             {totals.sessions ? (
               <div className="flex h-full flex-col justify-between gap-8">
                 <dl className="grid grid-cols-2 gap-x-6 gap-y-6">
                   <Metric
-                    label="Added"
+                    label={t("Added")}
                     value={f.number(totals.addedKwh)}
                     unit="kWh"
-                    detail={`${totals.sessions} ${totals.sessions === 1 ? "session" : "sessions"}`}
+                    detail={`${totals.sessions} ${t(totals.sessions === 1 ? "session" : "sessions")}`}
                   />
                   <Metric
-                    label="Efficiency"
+                    label={t("Efficiency")}
                     value={
                       efficiency === null ? "—" : Math.round(efficiency * 100)
                     }
@@ -421,8 +432,9 @@ export default async function BatteryPage({
                     assessment={assessChargingEfficiency(
                       efficiency === null ? null : efficiency * 100,
                       totals.dcKwh > totals.acKwh,
+                      t,
                     )}
-                    detail={`${f.number(totals.usedKwh)} kWh from chargers`}
+                    detail={t("Input {0} kWh", f.number(totals.usedKwh))}
                   />
                 </dl>
                 <ul className="space-y-4">
@@ -433,14 +445,14 @@ export default async function BatteryPage({
                     tone="bg-charge"
                   />
                   <ShareRow
-                    label="DC fast"
+                    label={t("DC fast")}
                     share={totalCharged ? totals.dcKwh / totalCharged : 0}
                     detail={`${f.number(totals.dcKwh)} kWh`}
                   />
                 </ul>
               </div>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
         </div>
@@ -448,16 +460,18 @@ export default async function BatteryPage({
 
       <div className="mt-14 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-medium">Habits</h2>
+          <h2 className="text-2xl font-medium">{t("Habits")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {period === "all" ? "All records" : `Last ${periodLabel}`}
+            {period === "all"
+              ? t("All records")
+              : t("Last {0}", t(periodLabel))}
           </p>
         </div>
         <PeriodLinks base={carPath(car, "/battery")} active={period} />
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4">
-        <Panel title="Charge level (%)">
+        <Panel title={t("Charge level (%)")}>
           {levelSeries.rows.length > 1 ? (
             <SeriesChart
               data={levelSeries.rows}
@@ -467,7 +481,7 @@ export default async function BatteryPage({
               series={[
                 {
                   key: "level",
-                  label: "Battery",
+                  label: t("Battery"),
                   color: colors.level,
                   unit: "%",
                   kind: "area",
@@ -476,7 +490,7 @@ export default async function BatteryPage({
                   ? [
                       {
                         key: "usable",
-                        label: "Usable",
+                        label: t("Usable"),
                         color: colors.usable,
                         unit: "%",
                       },
@@ -487,17 +501,17 @@ export default async function BatteryPage({
               yFormat="percent"
             />
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel
-            title="Time at each level"
+            title={t("Time at each level")}
             action={
               trackedHours ? (
                 <span className="text-xs text-subtle tabular">
-                  {f.number(trackedHours)} h recorded
+                  {t("{0} h recorded", f.number(trackedHours))}
                 </span>
               ) : undefined
             }
@@ -507,21 +521,21 @@ export default async function BatteryPage({
                 {[...shares].reverse().map((band) => (
                   <ShareRow
                     key={band.id}
-                    label={band.label}
+                    label={t(band.label)}
                     share={band.share}
                   />
                 ))}
               </ul>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
           <Panel
-            title="Time in each state"
+            title={t("Time in each state")}
             action={
               stateTime.hours ? (
                 <span className="text-xs text-subtle tabular">
-                  {f.number(stateTime.hours)} h recorded
+                  {t("{0} h recorded", f.number(stateTime.hours))}
                 </span>
               ) : undefined
             }
@@ -532,29 +546,29 @@ export default async function BatteryPage({
                   {stateTime.states.map((row) => (
                     <ShareRow
                       key={row.state}
-                      label={row.label}
+                      label={t(row.label)}
                       share={row.share}
                       detail={f.span(row.seconds / 60)}
                     />
                   ))}
                 </ul>
                 <p className="mt-4 text-xs text-subtle">
-                  Online includes driving and charging.
+                  {t("Online includes driving and charging.")}
                 </p>
               </>
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
           </Panel>
         </div>
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           <Panel
-            title="Charge start and end levels"
+            title={t("Charge start and end levels")}
             action={
               charges.length ? (
                 <span className="text-xs text-subtle tabular">
-                  {charges.length} charges
+                  {charges.length} {t("charges")}
                 </span>
               ) : undefined
             }
@@ -568,13 +582,13 @@ export default async function BatteryPage({
                 series={[
                   {
                     key: "start",
-                    label: "Start",
+                    label: t("Start"),
                     color: colors.start,
                     kind: "bar",
                   },
                   {
                     key: "end",
-                    label: "End",
+                    label: t("End"),
                     color: colors.end,
                     kind: "bar",
                   },
@@ -583,24 +597,25 @@ export default async function BatteryPage({
                 wholeY
               />
             ) : (
-              <PanelNote>No record yet.</PanelNote>
+              <PanelNote>{t("No record yet.")}</PanelNote>
             )}
             <div className="mt-4 space-y-1 text-xs text-subtle">
               <p>{advice.advice}</p>
               {advice.detail && <p>{advice.detail}</p>}
               <p>
-                TeslaMate sets the battery type in its car settings, under LFP
-                battery.
+                {t(
+                  "TeslaMate sets the battery type in its car settings, under LFP battery.",
+                )}
               </p>
             </div>
           </Panel>
           <Panel
-            title={`Projected range (${f.units.distance})`}
-            action={<span className="text-xs text-subtle">At 100%</span>}
+            title={t("Projected range ({0})", f.units.distance)}
+            action={<span className="text-xs text-subtle">{t("At 100%")}</span>}
           >
             <div className="space-y-6">
               <RangeCurve
-                title={`By outside temperature (${f.units.temperature})`}
+                title={t("By outside temperature ({0})", f.units.temperature)}
                 data={rangeByOutside}
                 xKey="temperature"
                 xFormat="number"
@@ -608,7 +623,7 @@ export default async function BatteryPage({
                 f={f}
               />
               <RangeCurve
-                title="By battery level (%)"
+                title={t("By battery level (%)")}
                 data={rangeByBattery}
                 xKey="level"
                 xFormat="percent"
@@ -620,10 +635,10 @@ export default async function BatteryPage({
         </div>
 
         <Panel
-          title="Idle drain"
+          title={t("Idle drain")}
           action={
             <span className="text-xs text-subtle">
-              Parked for 6 hours or more
+              {t("Parked for 6 hours or more")}
             </span>
           }
         >
@@ -631,56 +646,56 @@ export default async function BatteryPage({
             <>
               <dl className="grid grid-cols-2 gap-x-6 gap-y-6 md:grid-cols-4">
                 <Metric
-                  label="Range lost"
+                  label={t("Range lost")}
                   value={f.number(f.distanceValue(drain.kmPerDay) ?? 0, 1)}
-                  unit={`${f.units.distance}/day`}
+                  unit={`${f.units.distance}/${t("day")}`}
                 />
                 <Metric
-                  label="Battery lost"
+                  label={t("Battery lost")}
                   value={f.number(drain.levelPerDay, 1)}
-                  unit="%/day"
+                  unit={`%/${t("day")}`}
                   assessment={assessIdleLoss(drain.levelPerDay, f)}
                 />
                 <Metric
-                  label="Average power"
+                  label={t("Average power")}
                   value={drain.watts === null ? "—" : Math.round(drain.watts)}
                   unit="W"
                   assessment={assessIdlePower(drain.watts, f)}
                 />
                 <Metric
-                  label="Asleep"
+                  label={t("Asleep")}
                   value={Math.round(drain.standby * 100)}
                   unit="%"
-                  assessment={assessAsleep(drain.standby)}
-                  detail={`of ${f.number(drain.hours)} h parked`}
+                  assessment={assessAsleep(drain.standby, t)}
+                  detail={t("of {0} h parked", f.number(drain.hours))}
                 />
               </dl>
               <table className="mt-8 w-full text-sm tabular">
                 <thead>
                   <tr className="text-left text-xs text-subtle">
                     <th scope="col" className="pr-4 pb-2 font-normal">
-                      Parked
+                      {t("Parked")}
                     </th>
                     <th
                       scope="col"
                       className="hidden pr-4 pb-2 text-right font-normal sm:table-cell"
                     >
-                      Duration
+                      {t("Duration")}
                     </th>
                     <th
                       scope="col"
                       className="hidden pr-4 pb-2 text-right font-normal sm:table-cell"
                     >
-                      Asleep
+                      {t("Asleep")}
                     </th>
                     <th
                       scope="col"
                       className="pr-4 pb-2 text-right font-normal"
                     >
-                      Range lost
+                      {t("Range lost")}
                     </th>
                     <th scope="col" className="pb-2 text-right font-normal">
-                      Power
+                      {t("Power")}
                     </th>
                   </tr>
                 </thead>
@@ -697,7 +712,7 @@ export default async function BatteryPage({
               </table>
             </>
           ) : (
-            <PanelNote>No record yet.</PanelNote>
+            <PanelNote>{t("No record yet.")}</PanelNote>
           )}
         </Panel>
       </div>

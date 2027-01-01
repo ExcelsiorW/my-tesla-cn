@@ -16,6 +16,7 @@ import {
   tripTotals,
 } from "./trip";
 import type { TripLegRow } from "./trip-legs-sql";
+import { unknownPlace } from "./vehicle";
 
 const zone = "America/Phoenix";
 const now = new Date(Date.UTC(2026, 9, 2, 3, 0));
@@ -422,6 +423,16 @@ describe("tripDestination", () => {
     expect(tripDestination(errands)).toEqual({
       place: "Market",
       roundTrip: true,
+    });
+  });
+
+  test("two undisclosed endpoints do not establish a round trip", () => {
+    const [road] = roadTrips();
+    expect(
+      tripDestination({ ...road, from: unknownPlace, to: unknownPlace }),
+    ).toEqual({
+      place: unknownPlace,
+      roundTrip: false,
     });
   });
 

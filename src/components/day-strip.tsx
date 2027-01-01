@@ -1,3 +1,4 @@
+import { getT } from "@/lib/web-locale";
 import type { TimelineSegment } from "@/lib/insights";
 import { type DayLegendEntry, dayKindLabels } from "@/lib/timeline-view";
 import { cn } from "@/lib/utils";
@@ -10,7 +11,7 @@ const tones: Record<TimelineSegment["kind"], string> = {
   offline: "bg-warning",
 };
 
-export function DayStrip({
+export async function DayStrip({
   segments,
   start,
   end,
@@ -25,6 +26,7 @@ export function DayStrip({
   hourLabels: string[];
   size?: "sm" | "lg";
 }) {
+  const t = await getT();
   const total = end.getTime() - start.getTime();
   const percent = (value: number) => `${(value / total) * 100}%`;
   const nowOffset = now.getTime() - start.getTime();
@@ -42,7 +44,7 @@ export function DayStrip({
           return (
             <span
               key={`${segment.kind}-${segment.start.getTime()}`}
-              title={dayKindLabels[segment.kind]}
+              title={t(dayKindLabels[segment.kind])}
               className={cn(
                 "absolute inset-y-0 origin-left transition-tesla",
                 tones[segment.kind],
@@ -68,7 +70,12 @@ export function DayStrip({
   );
 }
 
-export function DayStripLegend({ entries }: { entries: DayLegendEntry[] }) {
+export async function DayStripLegend({
+  entries,
+}: {
+  entries: DayLegendEntry[];
+}) {
+  const t = await getT();
   return (
     <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
       {entries.map(({ kind, label }) => (
@@ -80,7 +87,7 @@ export function DayStripLegend({ entries }: { entries: DayLegendEntry[] }) {
                 : cn("size-2 rounded-full", tones[kind])
             }
           />
-          {label}
+          {t(label)}
         </span>
       ))}
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "@/components/language-provider";
+
 import Link from "next/link";
 import { useActionState } from "react";
 import { passwordLength } from "@/lib/auth/password-rules";
@@ -9,6 +11,8 @@ import { FormMessage, SubmitButton, TextField } from "./fields";
 const initial: FormResult = { error: null };
 
 export function ResetForm({ token, email }: { token: string; email: string }) {
+  const t = useT();
+
   const [state, action] = useActionState(resetPassword, initial);
   if (state.done) {
     return (
@@ -18,7 +22,7 @@ export function ResetForm({ token, email }: { token: string; email: string }) {
           href="/login"
           className="inline-flex h-11 w-full items-center justify-center rounded bg-primary px-5 text-sm font-medium text-primary-foreground transition-tesla hover:bg-primary/90"
         >
-          Sign in
+          {t("Sign in")}
         </Link>
       </div>
     );
@@ -27,7 +31,7 @@ export function ResetForm({ token, email }: { token: string; email: string }) {
     <form action={action} className="space-y-5">
       <input type="hidden" name="token" value={token} />
       <TextField
-        label="Email"
+        label={t("Email")}
         name="email"
         type="email"
         autoComplete="username"
@@ -35,7 +39,7 @@ export function ResetForm({ token, email }: { token: string; email: string }) {
         readOnly
       />
       <TextField
-        label="New password"
+        label={t("New password")}
         name="password"
         type="password"
         autoComplete="new-password"
@@ -43,17 +47,20 @@ export function ResetForm({ token, email }: { token: string; email: string }) {
         maxLength={passwordLength.max}
         required
         autoFocus
-        hint={`At least ${passwordLength.min} characters. Every session and phone of this account signs out.`}
+        hint={t(
+          "At least {0} characters. Every session and phone of this account signs out.",
+          passwordLength.min,
+        )}
       />
       <TextField
-        label="New password again"
+        label={t("New password again")}
         name="confirm"
         type="password"
         autoComplete="new-password"
         required
       />
       <FormMessage error={state.error} />
-      <SubmitButton>Set the new password</SubmitButton>
+      <SubmitButton>{t("Set the new password")}</SubmitButton>
     </form>
   );
 }

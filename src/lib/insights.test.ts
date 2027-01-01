@@ -180,30 +180,107 @@ describe("battery", () => {
     expect(median([])).toBeNull();
   });
 
-  test("compares the recent charges with the best one for health", () => {
-    const points = [60, 60.4, 59.8, 59.9, 59.2, 58.8, 58.9, 59].map(
-      (kwh, index) => ({ at: new Date(2026, 0, index + 1), kwh }),
-    );
-    const capacity = batteryCapacity(points);
-    expect(capacity?.bestKwh).toBe(60.4);
-    expect(capacity?.nowKwh).toBe(59);
-    expect(capacity?.healthPercent).toBeCloseTo(97.68, 2);
-    expect(capacity?.missingCharges).toBe(0);
+  function readings(values: number[]) {
+    return values.map((kwh, index) => ({
+      kwh,
+      at: new Date(Date.UTC(2026, 0, index + 1)),
+      usableLevel: 80,
+      limited: false,
+    }));
+  }
+
+  test("anchors to early records and ignores later peaks and a single early outlier", () => {
+    const points = readings([
+      300, 81, 81, 80, 80, 80, 80, 80, 79, 78, 500, 74, 73, 72, 71, 70,
+    ]).reverse();
+    const estimate = batteryCapacity(points);
+    expect(estimate).toMatchObject({
+      bestKwh: 500,
+      referenceKwh: 80,
+      reference: "initial",
+      sampleCount: 16,
+      recentCount: 5,
+      recentLowKwh: 70,
+      recentHighKwh: 74,
+      lastAt: points[0].at,
+      nowKwh: 71,
+      healthPercent: 88.75,
+      missingCharges: 0,
+    });
+    expect(points[0].kwh).toBe(70);
+    expect(batteryCapacity(points.slice(-10))?.referenceKwh).toBe(80);
+    expect(batteryCapacity(points.slice(-9))?.reference).toBe("provisional");
   });
 
-  test("gives the capacity before there are enough charges for health", () => {
-    const points = [61.5, 61.8].map((kwh, index) => ({
-      at: new Date(2026, 9, index + 2),
-      kwh,
-    }));
-    expect(batteryCapacity(points)).toEqual({
+  test("uses the per-car usable capacity, caps health, and rejects invalid settings", () => {
+    const points = readings([85, 80, 75]);
+    expect(batteryCapacity(points, 100)).toMatchObject({
+      reference: "configured",
+      referenceKwh: 100,
+      nowKwh: 80,
+      healthPercent: 80,
+    });
+    expect(batteryCapacity(points, 79)).toMatchObject({
+      nowKwh: 80,
+      referenceKwh: 79,
+      healthPercent: 100,
+    });
+    for (const value of [null, 0, -3, Infinity, NaN]) {
+      expect(batteryCapacity(points, value)).toMatchObject({
+        reference: "provisional",
+        referenceKwh: 80,
+        healthPercent: 100,
+      });
+    }
+  });
+
+  test("weights recent readings by end level and halves a restricted reading", () => {
+    const points = readings([76, 75, 74, 73, 72]);
+    points[3].usableLevel = 60;
+    expect(batteryCapacity(points)?.nowKwh).toBe(73);
+    points[4].limited = true;
+    expect(batteryCapacity(points)?.nowKwh).toBe(74);
+    points[4].limited = false;
+    points[4].usableLevel = 40;
+    expect(batteryCapacity(points)?.nowKwh).toBe(74);
+    points[4].usableLevel = 48;
+    expect(batteryCapacity(points)?.nowKwh).toBe(73.5);
+  });
+
+  test("one unusually strong observation cannot control the whole window", () => {
+    const points = readings([76, 75, 74, 73, 200]);
+    for (const point of points.slice(0, 4)) {
+      point.usableLevel = 35;
+      point.limited = true;
+    }
+    points[4].usableLevel = 100;
+    expect(batteryCapacity(points)?.nowKwh).toBe(75);
+    points[4].kwh = 1;
+    expect(batteryCapacity(points)?.nowKwh).toBe(74);
+  });
+
+  test("shows capacity from the first charge and waits for three valid samples", () => {
+    const points = readings([61.5, 61.8]);
+    expect(batteryCapacity(points.slice(0, 1))?.missingCharges).toBe(2);
+    expect(batteryCapacity(points)).toMatchObject({
       nowKwh: 61.65,
       bestKwh: 61.8,
+      referenceKwh: 61.65,
       healthPercent: null,
       missingCharges: 1,
     });
+    const invalid = [
+      ...readings([0, -1, NaN, Infinity]),
+      { ...points[0], at: new Date(NaN) },
+      ...[0, 101, NaN].map((usableLevel) => ({ ...points[0], usableLevel })),
+    ];
     expect(batteryCapacity([])).toBeNull();
-    expect(batteryCapacity([{ at: new Date(0), kwh: 0 }])).toBeNull();
+    expect(batteryCapacity(invalid)).toBeNull();
+    expect(batteryCapacity([...invalid, ...points], 75)).toMatchObject({
+      sampleCount: 2,
+      healthPercent: null,
+      missingCharges: 1,
+    });
   });
 
   test("counts levels in buckets of ten points", () => {
