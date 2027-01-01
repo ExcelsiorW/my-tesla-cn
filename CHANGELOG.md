@@ -10,6 +10,7 @@ This repository modifies [woosal1337/my-tesla at `5fcdbcd`](https://github.com/w
 
 | Date | 本仓库改动 | Changes in this repository |
 |---|---|---|
+| 2027-01-01 | 首页标语说明 TeslaMate 的用途，功能列表补充实时车况和手机应用，写明有效充电门槛与全部语言选项，演示说明标注无需 Tesla 账号。 | README taglines explain what TeslaMate is; feature lists add live status and the native apps, define a qualifying charge and list every language option; the demo notes that no Tesla account is needed. |
 | 2027-01-01 | 中文网页的车辆概览和切车菜单显示中文车漆名，手机上用「Model 3+」等简称，宽屏上显示完整版本。 | Added Chinese paint and trim names to Overview and the car switcher. The Chinese phone layout uses short labels such as “Model 3+”. |
 | 2027-01-01 | 公开中英文版本，更新安装命令和源码链接，将静态站点部署改为手动触发。 | Published the bilingual edition, updated installation and source links, and made static site deployment manual. |
 | 2027-01-01 | 网页地图跟随界面语言显示中文地名，保留自定义地点和历史地址。 | Web maps now prefer Chinese labels in Simplified Chinese mode. Saved addresses and geofences remain unchanged. |

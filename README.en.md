@@ -2,7 +2,7 @@
 
 <p align="center"><a href="README.md">简体中文</a> · <strong>English</strong></p>
 
-<p align="center">A self-hosted dashboard for trips, charging costs and battery health, in English and Simplified Chinese.</p>
+<p align="center">A self-hosted dashboard for <a href="https://github.com/teslamate-org/teslamate">TeslaMate</a>, the open-source Tesla data logger — trips, charging costs and battery health, in English and Simplified Chinese.</p>
 
 <p align="center">
   <a href="#quick-start">Demo</a> ·
@@ -27,13 +27,15 @@
 - **Drives** — Review each day’s routes and stops, or pick a date range for a report. Export a drive as a GPX track or download drives and charges as CSV files.
 - **Maps** — View the car’s location, frequently visited places and routes. In Simplified Chinese, both light and dark maps prefer Chinese place and street names.
 - **Charging** — Check how much energy each session added and what it cost. Compare AC and DC costs or see how power changed during a fast charge.
-- **Battery** — After three qualifying charges, the dashboard shows a [battery health estimate](docs/decisions/0050-battery-health.md). If you haven’t set the usable capacity when new, the estimate compares the battery with your earliest records.
+- **Battery** — After three qualifying charges (each adding at least 100 km of rated range), the dashboard shows a [battery health estimate](docs/decisions/0050-battery-health.md). If you haven’t set the usable capacity when new, the estimate compares the battery with your earliest records.
+- **Live status** — Optionally connect the [MQTT feed](docs/live-status.md) to watch lock, openings, charging, climate, software and driving state on Overview as it happens.
+- **Mobile apps** — Native [iOS and Android apps](docs/mobile.md) pair with a QR code and send push alerts, with the same drives, charging and battery data. The apps are in English.
 
-The dashboard follows your browser language by default. Choose English or Simplified Chinese under **Settings → Language → Web language**. In Simplified Chinese, the dashboard uses local paint names and short model names on phones. The native iOS and Android apps are in English.
+The dashboard follows your browser language by default. Choose Simplified Chinese, English or browser default under **Settings → Language → Web language**. In Simplified Chinese, the dashboard uses local paint names and short model names on phones.
 
 ## Quick start
 
-You’ll need Git and Docker. The demo has two cars and 60 days of simulated data. It skips sign-in, so keep real databases, credentials and production volumes separate.
+You’ll need Git and Docker. The demo has two cars and 60 days of simulated data — no Tesla account, database or MQTT required. It skips sign-in, so keep real databases, credentials and production volumes separate.
 
 ```sh
 git clone https://github.com/ExcelsiorW/my-tesla-cn.git

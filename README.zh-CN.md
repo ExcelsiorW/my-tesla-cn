@@ -2,7 +2,7 @@
 
 [中文首页](README.md) · [English](README.en.md) · [本仓库改动](CHANGELOG.md#unreleased) · [升级前安全检查](docs/security-review.zh-CN.md)
 
-My Tesla 通过只读账号读取 [TeslaMate](https://github.com/teslamate-org/teslamate) 已记录的行程、充电和电池数据。你可以在电脑或手机浏览器中切换简体中文与英文。原生 iOS、Android 应用和演示站介绍页仍使用英文。
+My Tesla 是 [TeslaMate](https://github.com/teslamate-org/teslamate)（开源的 Tesla 数据记录器）的自托管看板，通过只读账号读取它已记录的行程、充电和电池数据。你可以在电脑或手机浏览器中切换简体中文与英文。原生 iOS、Android 应用和演示站介绍页仍使用英文。
 
 本仓库由 [ExcelsiorW](https://github.com/ExcelsiorW/my-tesla-cn) 在 [woosal1337/my-tesla](https://github.com/woosal1337/my-tesla) 的 [`5fcdbcd`](https://github.com/woosal1337/my-tesla/commit/5fcdbcd94606ed3c50602cd48bb664ac8aa2bd66) 基础上修改，延续 [AGPL-3.0-or-later](LICENSE) 许可。上游的 `2.5.0` 镜像不包含这里的修改。请使用本仓库的源码构建。
 
