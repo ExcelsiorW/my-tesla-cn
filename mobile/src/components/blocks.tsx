@@ -1,5 +1,6 @@
 import { useT } from "@/i18n/provider";
 import type { AppBlock } from "@contract";
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { space } from "@/theme/tokens";
 import { toneColor } from "@/theme/tones";
@@ -11,9 +12,47 @@ import { Heatmap } from "./heatmap";
 import { PlacesMap, RouteMap } from "./map";
 import { Notice } from "./notice";
 import { Records } from "./records";
+import { SegmentedControl } from "./segmented-control";
 import { StatGrid } from "./stat";
 import { dottedLine } from "./summary-line";
 import { Text } from "./text";
+
+function ChartOptions({
+  block,
+}: {
+  block: Extract<AppBlock, { kind: "chart-options" }>;
+}) {
+  const [axis, setAxis] = useState<"date" | "distance">("date");
+  const [temperature, setTemperature] = useState<
+    "all" | "cold" | "warm" | "unknown"
+  >("all");
+  const chart = block.charts.find(
+    (item) => item.axis === axis && item.temperature === temperature,
+  )?.chart;
+  return (
+    <View style={styles.shares}>
+      <SegmentedControl
+        label={block.axisLabel}
+        size="compact"
+        items={block.axes}
+        value={axis}
+        onChange={setAxis}
+      />
+      <SegmentedControl
+        label={block.temperatureLabel}
+        size="compact"
+        items={block.temperatures}
+        value={temperature}
+        onChange={setTemperature}
+      />
+      {chart ? (
+        <Chart chart={chart} />
+      ) : (
+        <Text variant="caption">{block.empty}</Text>
+      )}
+    </View>
+  );
+}
 
 function Shares({
   rows,
@@ -218,6 +257,8 @@ export function Block({ block, stack }: { block: AppBlock; stack: TabStack }) {
       return <StatGrid stats={block.stats} />;
     case "chart":
       return <Chart chart={block.chart} />;
+    case "chart-options":
+      return <ChartOptions block={block} />;
     case "shares":
       return <Shares rows={block.rows} />;
     case "table":

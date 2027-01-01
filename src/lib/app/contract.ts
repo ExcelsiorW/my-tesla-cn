@@ -68,6 +68,7 @@ export type AppTarget =
   | { kind: "drive"; id: number }
   | { kind: "trip"; id: number }
   | { kind: "charge"; id: number }
+  | { kind: "ota"; id: number }
   | { kind: "day"; day: string };
 
 export type CarIdentity = {
@@ -193,11 +194,28 @@ export type AppRecord = {
   bar: { share: number; color: ShareColor } | null;
   target: AppTarget | null;
   links: { label: string; target: AppTarget }[];
+  spokenLabel?: string;
 };
 
 export type AppBlock =
   | { kind: "stats"; stats: AppStat[] }
   | { kind: "chart"; chart: AppChart }
+  | {
+      kind: "chart-options";
+      axisLabel: string;
+      temperatureLabel: string;
+      axes: { id: "date" | "distance"; label: string }[];
+      temperatures: {
+        id: "all" | "cold" | "warm" | "unknown";
+        label: string;
+      }[];
+      charts: {
+        axis: "date" | "distance";
+        temperature: "all" | "cold" | "warm" | "unknown";
+        chart: AppChart | null;
+      }[];
+      empty: string;
+    }
   | {
       kind: "shares";
       rows: {
@@ -247,6 +265,15 @@ export type InsightPage = {
   hero: AppStat[];
   heroBlocks: AppBlock[];
   sections: AppSection[];
+};
+
+export type OtaReportPage = {
+  title: string;
+  subtitle: string;
+  days: 7 | 14 | 30;
+  updated: string;
+  panels: AppPanel[];
+  note: string;
 };
 
 export type TimelinePage = {
@@ -549,4 +576,79 @@ export type BriefingPage = {
   report: BriefingCard;
   forecast: BriefingCard | null;
   parking: BriefingCard | null;
+};
+
+export type CommuteSettings = {
+  driveId: number;
+  days: number[];
+  reserve: number;
+  variants: { id: number; route: "A" | "B" }[];
+};
+
+export type CommuteSection = {
+  kind?: "roundTrips";
+  title: string;
+  note: string;
+  rows: { title: string; value: string; detail: string; label: string }[];
+};
+
+export type CommutePage = {
+  comparison?: { days: number; label: string; primaryCount: number };
+  sampleNote?: string;
+  settings: CommuteSettings | null;
+  routes: { id: number; title: string }[];
+  weekdays: string[];
+  updated: string;
+  sections: CommuteSection[];
+  drives: { id: number; title: string; label: string }[];
+};
+
+export type CustomAlertKind = "parking" | "commute" | "charging" | "connection";
+export type CustomAlertRule = {
+  id: string;
+  carId: number;
+  kind: CustomAlertKind;
+  enabled: boolean;
+  enabledAt: string | null;
+  deviceIds: string[];
+  quietStart: string | null;
+  quietEnd: string | null;
+  cooldownMinutes: number;
+  parkingMode: "historical" | "threshold";
+  parkingHours: number;
+  parkingLoss: number;
+};
+export type CustomAlertEvent = {
+  key: string;
+  kind: CustomAlertKind;
+  occurredAt: string;
+  detectedAt: string;
+  detail: string;
+  day: string | null;
+  driveId: number | null;
+};
+export type CustomAlertsPage = {
+  rules: CustomAlertRule[];
+  devices: { id: string; name: string; registered: boolean }[];
+  history: (CustomAlertEvent & {
+    ruleId: string;
+    deviceId: string;
+    status:
+      | "pending"
+      | "attempting"
+      | "sent"
+      | "failed"
+      | "covered"
+      | "recovered"
+      | "cooldown";
+  })[];
+  available: boolean;
+  reason: "demo" | "mqtt" | null;
+  timeZone: string;
+};
+export type CustomAlertPreview = {
+  events: CustomAlertEvent[];
+  notifications: number;
+  sampleCount: number;
+  insufficient: boolean;
 };

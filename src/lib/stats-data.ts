@@ -62,6 +62,7 @@ export type PressurePoint = {
 };
 
 export type SoftwareUpdate = {
+  id?: number;
   version: string;
   startAt: Date;
   endAt: Date | null;
@@ -334,6 +335,7 @@ export const softwareUpdates = cache(
     await connection();
     return database()<SoftwareUpdate[]>`
       select
+        id::int as id,
         split_part(version, ' ', 1) as version,
         start_date at time zone 'UTC' as "startAt",
         end_date at time zone 'UTC' as "endAt"

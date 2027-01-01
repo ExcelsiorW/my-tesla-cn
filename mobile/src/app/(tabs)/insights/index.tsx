@@ -35,6 +35,19 @@ function Insights({ initialKind }: { initialKind: InsightKind }) {
         value={kind}
         onChange={setKind}
       />
+      {kind === "places" ? (
+        <LinkRow
+          icon={icons.drive}
+          title={t("Commute analysis")}
+          subtitle={t("Frequent routes · set as commute")}
+          onPress={() =>
+            router.push({
+              pathname: "/insights/commute",
+              params: { period: period ?? "" },
+            })
+          }
+        />
+      ) : null}
       {kind === "stats" ? (
         <LinkRow
           icon={icons.year}

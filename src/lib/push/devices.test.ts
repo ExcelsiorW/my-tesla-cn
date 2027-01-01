@@ -41,6 +41,22 @@ describe("parseDevice", () => {
     ).toBe("s1");
   });
 
+  test("retains custom-only registrations independently of native alert choices", () => {
+    const saved = parseDevice(
+      { token, events: [], custom: true, language: "zh-CN" },
+      now,
+      "s1",
+    );
+    if (!saved) throw new Error("Expected a custom alert registration.");
+    expect(saved).toMatchObject({
+      events: [],
+      custom: true,
+      language: "zh-CN",
+      sessionId: "s1",
+    });
+    expect(parseDevices({ devices: [saved] })).toEqual([saved]);
+  });
+
   test("refuses unknown events and other tokens", () => {
     expect(parseDevice({ token, events: ["sentry"] }, now)).toBeNull();
     expect(parseDevice({ token: "abc", events: [] }, now)).toBeNull();
@@ -97,6 +113,17 @@ describe("withDevice", () => {
     const fresh = { ...updated, sessionId: phone.id };
     expect(withDevice([old], phone, updated)).toEqual([fresh]);
     expect(withDevice([fresh], phone, other)).toEqual([fresh]);
+  });
+
+  test("replaces a phone registration when only custom alerts are enabled", () => {
+    const old = { ...second, sessionId: phone.id };
+    const custom = { ...device([]), custom: true };
+    expect(withDevice([old], phone, custom)).toEqual([
+      { ...custom, sessionId: phone.id },
+    ]);
+    expect(
+      withDevice([{ ...custom, sessionId: phone.id }], phone, device([])),
+    ).toEqual([]);
   });
 
   test("still supports distinct registrations for a browser session", () => {

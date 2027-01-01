@@ -1,9 +1,13 @@
+import { isCommuteWindow } from "../../../shared/commute-window";
 import { appTranslate, type AppLanguage } from "@/i18n/language";
 import { chapterViews } from "../../../shared/recap-photos";
 import type {
   AppMe,
   BriefingPage,
   AppUser,
+  CustomAlertPreview,
+  CustomAlertsPage,
+  CommutePage,
   CarIdentity,
   CarList,
   ChargeDetail,
@@ -12,6 +16,7 @@ import type {
   DriveList,
   InsightPage,
   OverviewPage,
+  OtaReportPage,
   PairClaim,
   PairStatus,
   PushCatalog,
@@ -200,13 +205,183 @@ export const chargeDetail = (value: unknown) =>
       Array.isArray(shape.charts),
   );
 
+const chartAxes = ["date", "distance"];
+const chartTemperatures = ["all", "cold", "warm", "unknown"];
+const finite = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+function validChartAxis(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.domain) &&
+    value.domain.length === 2 &&
+    value.domain.every(finite) &&
+    Array.isArray(value.ticks) &&
+    value.ticks.every(
+      (tick: unknown) =>
+        isRecord(tick) && finite(tick.value) && typeof tick.label === "string",
+    )
+  );
+}
+function validOptionChart(value: unknown): boolean {
+  if (
+    !isRecord(value) ||
+    typeof value.title !== "string" ||
+    typeof value.locale !== "string" ||
+    (value.caption !== undefined && typeof value.caption !== "string") ||
+    !validChartAxis(value.x) ||
+    !validChartAxis(value.left) ||
+    (value.right !== null && !validChartAxis(value.right)) ||
+    !Array.isArray(value.series) ||
+    !Array.isArray(value.points)
+  )
+    return false;
+  const series = value.series;
+  return (
+    series.length > 0 &&
+    value.points.length >= 2 &&
+    series.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        typeof item.key === "string" &&
+        typeof item.label === "string" &&
+        typeof item.unit === "string" &&
+        ["chart1", "chart2", "chart3", "chart4", "chart5", "charge"].includes(
+          String(item.color),
+        ) &&
+        ["area", "line", "bar", "dot"].includes(String(item.kind)) &&
+        (item.axis === "left" ||
+          (item.axis === "right" && value.right !== null)) &&
+        finite(item.digits) &&
+        Number.isInteger(item.digits) &&
+        item.digits >= 0 &&
+        item.digits <= 10 &&
+        (item.dash === undefined ||
+          ["solid", "dashed", "dotted", "dashDot"].includes(String(item.dash))),
+    ) &&
+    value.points.every(
+      (point: unknown) =>
+        isRecord(point) &&
+        finite(point.x) &&
+        typeof point.label === "string" &&
+        Array.isArray(point.values) &&
+        point.values.length === series.length &&
+        point.values.every((n: unknown) => n === null || finite(n)),
+    )
+  );
+}
+function validChartOptions(value: Shape): boolean {
+  const choices = (items: unknown, ids: string[]) =>
+    Array.isArray(items) &&
+    items.length === ids.length &&
+    items.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        typeof item.id === "string" &&
+        ids.includes(item.id) &&
+        typeof item.label === "string",
+    ) &&
+    new Set(items.map((item) => item.id)).size === ids.length;
+  return (
+    typeof value.axisLabel === "string" &&
+    typeof value.temperatureLabel === "string" &&
+    typeof value.empty === "string" &&
+    choices(value.axes, chartAxes) &&
+    choices(value.temperatures, chartTemperatures) &&
+    Array.isArray(value.charts) &&
+    value.charts.length === chartAxes.length * chartTemperatures.length &&
+    value.charts.every(
+      (item: unknown) =>
+        isRecord(item) &&
+        typeof item.axis === "string" &&
+        chartAxes.includes(item.axis) &&
+        typeof item.temperature === "string" &&
+        chartTemperatures.includes(item.temperature) &&
+        (item.chart === null || validOptionChart(item.chart)),
+    ) &&
+    new Set(value.charts.map((item) => `${item.axis}:${item.temperature}`))
+      .size === value.charts.length
+  );
+}
+
 export const insightPage = (value: unknown) =>
   shaped<InsightPage>(
     value,
     (shape) =>
       typeof shape.title === "string" &&
       Array.isArray(shape.hero) &&
-      Array.isArray(shape.sections),
+      Array.isArray(shape.sections) &&
+      shape.sections.every(
+        (section: unknown) =>
+          isRecord(section) &&
+          Array.isArray(section.panels) &&
+          section.panels.every(
+            (panel: unknown) =>
+              isRecord(panel) &&
+              Array.isArray(panel.blocks) &&
+              panel.blocks.every(
+                (block: unknown) =>
+                  isRecord(block) &&
+                  (block.kind !== "chart-options" || validChartOptions(block)),
+              ),
+          ),
+      ),
+  );
+
+function isOtaTarget(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    (value.kind === "drive" || value.kind === "charge") &&
+    typeof value.id === "number" &&
+    Number.isSafeInteger(value.id) &&
+    value.id > 0
+  );
+}
+
+export const otaReportPage = (value: unknown) =>
+  shaped<OtaReportPage>(
+    value,
+    (shape) =>
+      typeof shape.title === "string" &&
+      typeof shape.subtitle === "string" &&
+      (shape.days === 7 || shape.days === 14 || shape.days === 30) &&
+      typeof shape.updated === "string" &&
+      typeof shape.note === "string" &&
+      Array.isArray(shape.panels) &&
+      shape.panels.every(
+        (panel) =>
+          isRecord(panel) &&
+          typeof panel.title === "string" &&
+          Array.isArray(panel.blocks) &&
+          panel.blocks.every(
+            (block: unknown) =>
+              isRecord(block) &&
+              ((block.kind === "note" && typeof block.text === "string") ||
+                (block.kind === "records" &&
+                  Array.isArray(block.rows) &&
+                  block.rows.every(
+                    (row: unknown) =>
+                      isRecord(row) &&
+                      typeof row.key === "string" &&
+                      typeof row.title === "string" &&
+                      (row.target === null || isOtaTarget(row.target)) &&
+                      (row.detail === null || typeof row.detail === "string") &&
+                      (row.note === null || typeof row.note === "string") &&
+                      (row.value === null || typeof row.value === "string") &&
+                      row.rank === null &&
+                      row.badge === null &&
+                      row.bar === null &&
+                      (row.spokenLabel === undefined ||
+                        typeof row.spokenLabel === "string") &&
+                      Array.isArray(row.links) &&
+                      row.links.every(
+                        (link: unknown) =>
+                          isRecord(link) &&
+                          typeof link.label === "string" &&
+                          isOtaTarget(link.target),
+                      ),
+                  ))),
+          ),
+      ),
   );
 
 export const settingsPage = (value: unknown) =>
@@ -470,3 +645,182 @@ export function briefingPage(value: unknown) {
     );
   });
 }
+
+export function commutePage(value: unknown) {
+  const id = (n: unknown) =>
+    typeof n === "number" && Number.isSafeInteger(n) && n > 0;
+  const choice = (r: unknown) =>
+    isRecord(r) && id(r.id) && typeof r.title === "string";
+  return shaped<CommutePage>(
+    value,
+    ({
+      settings,
+      weekdays,
+      updated,
+      routes,
+      sections,
+      drives,
+      sampleNote,
+      comparison,
+    }) =>
+      (sampleNote === undefined || typeof sampleNote === "string") &&
+      (settings === null ||
+        (isRecord(settings) &&
+          id(settings.driveId) &&
+          Array.isArray(settings.days) &&
+          settings.days.length > 0 &&
+          settings.days.length <= 7 &&
+          settings.days.every((d) => Number.isInteger(d) && d >= 0 && d < 7) &&
+          (settings.reserve === 0 ||
+            settings.reserve === 10 ||
+            settings.reserve === 20) &&
+          Array.isArray(settings.variants) &&
+          settings.variants.length <= 100 &&
+          settings.variants.every(
+            (v) =>
+              isRecord(v) && id(v.id) && (v.route === "A" || v.route === "B"),
+          ))) &&
+      Array.isArray(weekdays) &&
+      weekdays.length === 7 &&
+      weekdays.every((d) => typeof d === "string") &&
+      typeof updated === "string" &&
+      Array.isArray(routes) &&
+      routes.every(choice) &&
+      Array.isArray(drives) &&
+      drives.length <= 100 &&
+      drives.every((d) => choice(d) && typeof d.label === "string") &&
+      Array.isArray(sections) &&
+      (comparison === undefined ||
+        (isRecord(comparison) &&
+          isCommuteWindow(comparison.days) &&
+          typeof comparison.label === "string" &&
+          typeof comparison.primaryCount === "number" &&
+          Number.isInteger(comparison.primaryCount) &&
+          comparison.primaryCount >= (sections.length ? 1 : 0) &&
+          comparison.primaryCount <= sections.length)) &&
+      sections.every(
+        (s) =>
+          isRecord(s) &&
+          (s.kind === undefined || s.kind === "roundTrips") &&
+          typeof s.title === "string" &&
+          typeof s.note === "string" &&
+          Array.isArray(s.rows) &&
+          s.rows.every(
+            (r) =>
+              isRecord(r) &&
+              typeof r.title === "string" &&
+              typeof r.value === "string" &&
+              typeof r.detail === "string" &&
+              typeof r.label === "string",
+          ),
+      ),
+  );
+}
+
+const knownAlertKinds = new Set([
+  "parking",
+  "commute",
+  "charging",
+  "connection",
+]);
+const knownAlertStates = new Set([
+  "pending",
+  "attempting",
+  "sent",
+  "failed",
+  "covered",
+  "recovered",
+  "cooldown",
+]);
+const alertId = (value: unknown) =>
+  typeof value === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const alertTime = (value: unknown) =>
+  value === null ||
+  (typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value));
+const alertStamp = (value: unknown) =>
+  typeof value === "string" && Number.isFinite(Date.parse(value));
+function alertEvent(value: unknown) {
+  return (
+    isRecord(value) &&
+    typeof value.key === "string" &&
+    typeof value.kind === "string" &&
+    knownAlertKinds.has(value.kind) &&
+    alertStamp(value.occurredAt) &&
+    alertStamp(value.detectedAt) &&
+    typeof value.detail === "string" &&
+    (value.day === null ||
+      (typeof value.day === "string" &&
+        /^\d{4}-\d{2}-\d{2}$/.test(value.day))) &&
+    (value.driveId === null ||
+      (typeof value.driveId === "number" &&
+        Number.isSafeInteger(value.driveId) &&
+        value.driveId > 0))
+  );
+}
+function alertRule(value: unknown) {
+  return (
+    isRecord(value) &&
+    alertId(value.id) &&
+    typeof value.carId === "number" &&
+    Number.isSafeInteger(value.carId) &&
+    value.carId > 0 &&
+    typeof value.kind === "string" &&
+    knownAlertKinds.has(value.kind) &&
+    typeof value.enabled === "boolean" &&
+    (value.enabledAt === null || alertStamp(value.enabledAt)) &&
+    Array.isArray(value.deviceIds) &&
+    value.deviceIds.every(alertId) &&
+    alertTime(value.quietStart) &&
+    alertTime(value.quietEnd) &&
+    (value.parkingMode === "historical" || value.parkingMode === "threshold") &&
+    Number.isInteger(value.cooldownMinutes) &&
+    Number.isFinite(value.parkingHours) &&
+    Number.isFinite(value.parkingLoss)
+  );
+}
+function validAlertZone(zone: unknown) {
+  if (typeof zone !== "string" || !zone) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+export const customAlertsPage = (value: unknown) =>
+  shaped<CustomAlertsPage>(
+    value,
+    (s) =>
+      typeof s.available === "boolean" &&
+      (s.reason === null || s.reason === "demo" || s.reason === "mqtt") &&
+      validAlertZone(s.timeZone) &&
+      Array.isArray(s.rules) &&
+      s.rules.every(alertRule) &&
+      Array.isArray(s.devices) &&
+      s.devices.every(
+        (d) =>
+          isRecord(d) &&
+          alertId(d.id) &&
+          typeof d.name === "string" &&
+          typeof d.registered === "boolean",
+      ) &&
+      Array.isArray(s.history) &&
+      s.history.every(
+        (e) =>
+          alertEvent(e) &&
+          alertId(e.ruleId) &&
+          alertId(e.deviceId) &&
+          knownAlertStates.has(e.status),
+      ),
+  );
+
+export const customAlertPreview = (value: unknown) =>
+  shaped<CustomAlertPreview>(
+    value,
+    (s) =>
+      Array.isArray(s.events) &&
+      s.events.every(alertEvent) &&
+      Number.isSafeInteger(s.notifications) &&
+      Number.isSafeInteger(s.sampleCount) &&
+      typeof s.insufficient === "boolean",
+  );

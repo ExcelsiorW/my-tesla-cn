@@ -8,6 +8,8 @@ import { request } from "@/api/client";
 import { pushCatalog } from "@/api/responses";
 import type { Connection } from "@/connection/server";
 import { useCar } from "@/car/car-provider";
+import { connectionIsActive } from "@/connection/active";
+import { alertRoute } from "./route";
 import { useConnection } from "@/connection/connection-provider";
 import { keychainKeys } from "@/connection/install";
 import { useLanguage } from "@/i18n/provider";
@@ -36,11 +38,27 @@ async function registerDevice(
   chosen: string[],
   ask: boolean,
   language: AppLanguage,
+  custom: boolean,
 ): Promise<void> {
-  const asking = ask && chosen.length > 0;
+  const asking = ask && (chosen.length > 0 || custom);
+  await createChannels(
+    events.filter((event) => chosen.includes(event.id)),
+    custom,
+    language,
+  );
   const token = await pushToken(asking);
   if (!token) {
-    if (!asking) return;
+    if (!asking) {
+      const previous = await SecureStore.getItemAsync(keychainKeys.alertToken);
+      if (previous) {
+        await request(connection, "/api/push", {
+          method: "DELETE",
+          body: { token: previous },
+        });
+        await SecureStore.deleteItemAsync(keychainKeys.alertToken);
+      }
+      return;
+    }
     throw new PushSetupError(
       appTranslate(
         language,
@@ -48,19 +66,20 @@ async function registerDevice(
       ),
     );
   }
-  if (!chosen.length) {
+  if (!chosen.length && !custom) {
     await request(connection, "/api/push", {
       method: "DELETE",
       body: { token },
     });
+    await SecureStore.deleteItemAsync(keychainKeys.alertToken);
     return;
   }
-  await createChannels(events.filter((event) => chosen.includes(event.id)));
   await request(connection, "/api/push", {
     method: "PUT",
-    body: { token, events: chosen, language },
+    body: { token, events: chosen, language, custom },
     language,
   });
+  await SecureStore.setItemAsync(keychainKeys.alertToken, token);
 }
 
 const queueRegistration = serialQueue();
@@ -71,11 +90,24 @@ export function useAlertChoices(events: readonly PushEvent[]) {
   const queryClient = useQueryClient();
   const { language } = useLanguage();
   const choices = useQuery({ queryKey: choicesKey, queryFn: readChoices });
+  const custom = useQuery({
+    queryKey: ["custom-alert-registration", connection.url],
+    queryFn: async () =>
+      (await SecureStore.getItemAsync(keychainKeys.customAlerts)) === "true",
+  });
   const update = useMutation({
     mutationFn: async (chosen: string[]) => {
       await queueRegistration(async () => {
         if (retiredConnections.has(connection)) return;
-        await registerDevice(connection, events, chosen, true, language);
+        await registerDevice(
+          connection,
+          events,
+          chosen,
+          true,
+          language,
+          (await SecureStore.getItemAsync(keychainKeys.customAlerts)) ===
+            "true",
+        );
         await SecureStore.setItemAsync(
           keychainKeys.alerts,
           JSON.stringify(chosen),
@@ -98,14 +130,55 @@ export function useAlertChoices(events: readonly PushEvent[]) {
       });
     },
   });
-  return { chosen: choices.data ?? [], update, test };
+  const updateCustom = useMutation({
+    mutationFn: async (enabled: boolean) => {
+      await queueRegistration(async () => {
+        if (retiredConnections.has(connection)) return;
+        await registerDevice(
+          connection,
+          events,
+          await readChoices(),
+          enabled,
+          language,
+          enabled,
+        );
+        await SecureStore.setItemAsync(
+          keychainKeys.customAlerts,
+          String(enabled),
+        );
+      });
+      return enabled;
+    },
+    onSuccess: (enabled) =>
+      queryClient.setQueryData(
+        ["custom-alert-registration", connection.url],
+        enabled,
+      ),
+  });
+  return {
+    chosen: choices.data ?? [],
+    update,
+    test,
+    custom: custom.data ?? false,
+    updateCustom,
+  };
 }
 
 export async function unregisterAlerts(connection: Connection): Promise<void> {
   retiredConnections.add(connection);
   await queueRegistration(async () => {
     await SecureStore.deleteItemAsync(keychainKeys.alerts).catch(() => null);
-    const token = await pushToken(false).catch(() => null);
+    await SecureStore.deleteItemAsync(keychainKeys.customAlerts).catch(
+      () => null,
+    );
+    const token =
+      (await pushToken(false).catch(() => null)) ??
+      (await SecureStore.getItemAsync(keychainKeys.alertToken).catch(
+        () => null,
+      ));
+    await SecureStore.deleteItemAsync(keychainKeys.alertToken).catch(
+      () => null,
+    );
     if (token) {
       await request(connection, "/api/push", {
         method: "DELETE",
@@ -116,9 +189,11 @@ export async function unregisterAlerts(connection: Connection): Promise<void> {
 }
 
 export async function forgetAlertChoices(): Promise<void> {
-  await queueRegistration(() =>
-    SecureStore.deleteItemAsync(keychainKeys.alerts),
-  );
+  await queueRegistration(async () => {
+    await SecureStore.deleteItemAsync(keychainKeys.alerts);
+    await SecureStore.deleteItemAsync(keychainKeys.customAlerts);
+    await SecureStore.deleteItemAsync(keychainKeys.alertToken);
+  });
 }
 
 export function useAlertRefresh(): void {
@@ -129,7 +204,13 @@ export function useAlertRefresh(): void {
     void queueRegistration(async () => {
       if (stopped || retiredConnections.has(connection)) return;
       const chosen = await readChoices();
-      if (stopped || retiredConnections.has(connection) || !chosen.length)
+      const custom =
+        (await SecureStore.getItemAsync(keychainKeys.customAlerts)) === "true";
+      if (
+        stopped ||
+        retiredConnections.has(connection) ||
+        (!chosen.length && !custom)
+      )
         return;
       const catalog = pushCatalog(
         await request(connection, "/api/push", { language }),
@@ -139,7 +220,14 @@ export function useAlertRefresh(): void {
       const known = chosen.filter((id) =>
         catalog.events.some((event) => event.id === id),
       );
-      await registerDevice(connection, catalog.events, known, false, language);
+      await registerDevice(
+        connection,
+        catalog.events,
+        known,
+        false,
+        language,
+        custom,
+      );
     }).catch(() => null);
     return () => {
       stopped = true;
@@ -147,27 +235,32 @@ export function useAlertRefresh(): void {
   }, [connection, language]);
 }
 
-const alertRoutes = { "/": "/", "/charging": "/charging" } as const;
-
-function alertRoute(url: unknown) {
-  return typeof url === "string" && Object.hasOwn(alertRoutes, url)
-    ? alertRoutes[url as keyof typeof alertRoutes]
-    : null;
-}
-
 export function useAlertRouting(): void {
   const router = useRouter();
-  const { choose } = useCar();
+  const { choose, cars } = useCar();
+  const connection = useConnection();
   const handled = useRef<string | null>(null);
   const response = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    const request = response?.notification.request;
-    if (!request || handled.current === request.identifier) return;
-    handled.current = request.identifier;
+    const notification = response?.notification.request;
+    if (!notification || handled.current === notification.identifier) return;
+    handled.current = notification.identifier;
     Notifications.clearLastNotificationResponse();
-    const { carId, url } = request.content.data ?? {};
-    if (typeof carId === "number") choose(carId);
-    const route = alertRoute(url);
-    if (route) router.navigate(route);
-  }, [response, router, choose]);
+    const { carId, url, day, driveId, event } = notification.content.data ?? {};
+    const route = alertRoute(url, day, driveId);
+    if (!route || !connection.token) return;
+    if (
+      event !== "test" &&
+      (typeof carId !== "number" || !cars.some((car) => car.id === carId))
+    )
+      return;
+    void request(connection, "/api/app/me")
+      .then(() => {
+        if (!connectionIsActive(connection)) return;
+        if (typeof carId === "number" && cars.some((car) => car.id === carId))
+          choose(carId);
+        router.navigate(route);
+      })
+      .catch(() => undefined);
+  }, [response, router, choose, cars, connection]);
 }

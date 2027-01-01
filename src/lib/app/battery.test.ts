@@ -23,6 +23,51 @@ const empty: BatteryInput = {
 };
 
 describe("batteryPage", () => {
+  test("supplies the same independent chart filters and context in both languages", () => {
+    const points = [10, 12, 20, 22].map((outsideC, index) => ({
+      at: new Date(Date.UTC(2026, 9, 1 + index)),
+      kwh: 60 - index,
+      usableLevel: 80,
+      limited: false,
+      rangeKm: 400,
+      odometerKm: index * 5000,
+      outsideC,
+    }));
+    const input = {
+      ...empty,
+      capacity: points,
+      usableKwhNew: 60,
+      chargingContext: { dcKwh: 20, knownKwh: 50, unknownKwh: 10 },
+    };
+    const english = batteryPage(input, "7d", f, now);
+    const chinese = batteryPage(
+      input,
+      "all",
+      createFormatter(defaultPreferences, "Europe/Istanbul", "zh-CN"),
+      now,
+    );
+    expect(english.hero[0]?.value.text).toBe(chinese.hero[0]?.value.text);
+    const options = (page: typeof english) =>
+      page.sections
+        .flatMap((section) => section.panels.flatMap((panel) => panel.blocks))
+        .find((block) => block.kind === "chart-options");
+    const en = options(english);
+    const zh = options(chinese);
+    if (en?.kind !== "chart-options" || zh?.kind !== "chart-options")
+      throw new Error("Missing chart choices");
+    expect(
+      en.charts.find(
+        (item) => item.axis === "distance" && item.temperature === "cold",
+      )?.chart?.points,
+    ).toHaveLength(2);
+    expect(zh.axes.map((item) => item.label)).toEqual(["日期", "总里程"]);
+    expect(JSON.stringify(english.sections)).toContain(
+      "40.0% of classified energy",
+    );
+    expect(JSON.stringify(chinese.sections)).toContain(
+      "直流快充占已分类充电电量的 40.0%",
+    );
+  });
   test("says how many long charges the health estimate needs", () => {
     const page = batteryPage(empty, "30d", f, now);
     expect(page.hero[0]).toMatchObject({
@@ -146,6 +191,63 @@ describe("batteryPage", () => {
       limited: false,
     }),
   );
+
+  test("lists only weighted charges newest first and keeps the full history", () => {
+    const charges = capacity.map((point, index) => ({
+      ...point,
+      chargeId: index + 1,
+      limited: index === 14,
+    }));
+    for (const language of ["zh-CN", "en"] as const) {
+      const formatter = createFormatter(
+        defaultPreferences,
+        "Asia/Shanghai",
+        language,
+      );
+      const page = batteryPage(
+        { ...empty, capacity: charges },
+        "all",
+        formatter,
+        now,
+      );
+      const blocks = page.sections[0]!.panels[0]!.blocks;
+      const list = blocks.find((block) => block.kind === "records");
+      if (list?.kind !== "records") throw new Error("Missing charges");
+      expect(list.rows.map((row) => row.target)).toEqual(
+        [16, 15, 14, 13, 12].map((id) => ({ kind: "charge", id })),
+      );
+      expect(list.rows[1]!.detail).toContain("160.0");
+      expect(JSON.stringify(blocks)).toContain(
+        language === "zh-CN"
+          ? "只有最近 5 次有效充电"
+          : "5 most recent qualifying charges",
+      );
+      expect(page.hero[0]!.detail).toContain("16");
+      const chart = page.sections[0]!.panels[1]!.blocks.find(
+        (block) => block.kind === "chart-options",
+      );
+      if (chart?.kind !== "chart-options") throw new Error("Missing history");
+      expect(
+        chart.charts.find((c) => c.axis === "date" && c.temperature === "all")
+          ?.chart?.points,
+      ).toHaveLength(16);
+    }
+  });
+
+  test("does not claim to hide records when every charge participates", () => {
+    for (const count of [0, 1, 3, 5]) {
+      const page = batteryPage(
+        { ...empty, capacity: capacity.slice(0, count) },
+        "all",
+        f,
+        now,
+      );
+      const blocks = page.sections[0]!.panels[0]!.blocks;
+      const list = blocks.find((block) => block.kind === "records");
+      expect(list?.kind === "records" ? list.rows.length : 0).toBe(count);
+      expect(JSON.stringify(blocks)).not.toContain("zero weight");
+    }
+  });
 
   test("compares with early records without grading against a new car", () => {
     const page = batteryPage({ ...empty, capacity }, "7d", f, now);

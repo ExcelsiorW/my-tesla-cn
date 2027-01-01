@@ -10,6 +10,11 @@ This repository modifies [woosal1337/my-tesla at `5fcdbcd`](https://github.com/w
 
 | Date | 本仓库改动 | Changes in this repository |
 |---|---|---|
+| 2027-01-01 | 通勤分析支持自选最近 1 至 365 天，默认近 30 天。优先展示往返次数和出发时段，其余对比可展开查看。 | Commute reports default to 30 days and accept any window from 1 to 365 days. Additional comparisons expand below round trips and departure times. |
+| 2027-01-01 | 通勤分析开头说明筛选规则，隐藏不足 5 次的分组和空卡片。 | Commute reports explain the sample threshold at the top and hide groups with fewer than five drives and empty sections. |
+| 2027-01-01 | 电池明细只列出参与当前容量估算的有效充电，保留累计次数和历史趋势。软件更新记录改为显示「安装耗时」。 | The battery sample list shows only charges used for the current capacity estimate. Counts and trends retain the full history. Software update history labels the elapsed installation time. |
+| 2027-01-01 | 在网页和手机应用中加入电池健康度依据、OTA 更新对比、通勤分析和自定义提醒。 | Added battery estimate details, firmware comparisons, commute analysis and custom alert rules on the web and in the phone app. |
+| 2027-01-01 | 新增 [v3.2 深度分析功能规划草案](docs/v3.2.zh-CN.md)，记录四项拟议功能和验收条件。 | Documented four proposed features and their acceptance criteria in the [v3.2 draft](docs/v3.2.zh-CN.md). |
 | 2027-01-01 | 更新网页与手机端锁文件，修复本次依赖审计报告的问题。 | Updated both lockfiles to address the [dependency audit findings](docs/security-review.zh-CN.md#2027-01-01-依赖复查). |
 | 2027-01-01 | 同步 Expo SDK 58 推荐的 22 项手机端依赖，另统一 `@expo/log-box` 至 58.0.16，消除重复原生模块。需重新构建手机应用。 | Aligned 22 native app dependencies with [Expo SDK 58](research/mobile-ui.md#sdk-58-dependency-update-2027-01-01), including React Native 0.88.2 and Expo Router 58.1.2. Aligned `@expo/log-box` to 58.0.16 to remove the duplicate native module. Rebuild the phone clients. |
 | 2027-01-01 | V3.0 新增今日简报、周报和月报、个性化续航预测、驻车异常掉电分析及手机应用简体中文支持。 | Added daily, weekly and monthly [driving reports](docs/decisions/0053-calendar-briefings.md), [personalized range and parking analysis](docs/decisions/0052-personalized-range-and-parking.md), and Simplified Chinese in the native apps. |

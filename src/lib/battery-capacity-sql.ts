@@ -8,6 +8,9 @@ import type { RangeKind } from "./range-columns";
 export type BatteryCapacityPoint = CapacityPoint & {
   rangeKm: number;
   odometerKm: number | null;
+  chargeId?: number;
+  addedKwh?: number;
+  outsideC?: number | null;
 };
 
 type CapacitySettings = {
@@ -26,9 +29,11 @@ export async function capacityHistoryQuery(
   const rows = await sql<CapacityRow[]>`
     with completed as materialized (
       select id, position_id, start_date, end_date, charge_energy_added,
-        duration_min, end_battery_level, start_rated_range_km, end_rated_range_km
+        duration_min, end_battery_level, start_rated_range_km, end_rated_range_km,
+        outside_temp_avg
       from ${sessions} s
-      where end_date is not null and charge_energy_added > 0
+      where end_date is not null and end_date <= (now() at time zone 'UTC')
+        and charge_energy_added > 0
     ), rates as (
       select round(charge_energy_added /
           nullif(end_rated_range_km - start_rated_range_km, 0), 3) as rate
@@ -49,6 +54,9 @@ export async function capacityHistoryQuery(
       (v.kwh_per_km * 100)::float8 as "minimumKwh",
       v.new_kwh as "usableKwhNew",
       r.end_date at time zone 'UTC' as at,
+      r.id::int as "chargeId",
+      r.charge_energy_added::float8 as "addedKwh",
+      r.outside_temp_avg::float8 as "outsideC",
       (r.rated_battery_range_km * v.kwh_per_km * 100
         / r.usable_battery_level)::float8 as kwh,
       (r.preferred_range_km * 100.0
@@ -58,7 +66,8 @@ export async function capacityHistoryQuery(
       p.odometer::float8 as "odometerKm"
     from vehicle v
     left join lateral (
-      select cp.id, cp.position_id, cp.end_date, c.*
+      select cp.id, cp.position_id, cp.end_date, cp.charge_energy_added,
+        cp.outside_temp_avg, c.*
       from completed cp
       join lateral (${lastUsableCharge(sql, kind)}) c on true
       where cp.charge_energy_added >= v.kwh_per_km * 100

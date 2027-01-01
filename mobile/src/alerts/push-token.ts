@@ -10,7 +10,7 @@ import {
 import { Platform } from "react-native";
 import type { PushEvent } from "@contract";
 import { readLanguage } from "@/i18n/provider";
-import { appTranslate } from "@/i18n/language";
+import { appTranslate, type AppLanguage } from "@/i18n/language";
 import { palettes } from "@/theme/palette";
 
 export class PushSetupError extends Error {
@@ -19,10 +19,26 @@ export class PushSetupError extends Error {
 
 export async function createChannels(
   events: readonly PushEvent[],
+  custom: boolean,
+  language: AppLanguage,
 ): Promise<void> {
   if (Platform.OS !== "android") return;
   await Promise.all(
-    events.map((event) =>
+    [
+      ...events,
+      ...(custom
+        ? [
+            {
+              id: "custom",
+              title: appTranslate(language, "Custom alerts"),
+              description: appTranslate(
+                language,
+                "Receive custom alerts on this phone",
+              ),
+            },
+          ]
+        : []),
+    ].map((event) =>
       setNotificationChannelAsync(event.id, {
         name: event.title,
         description: event.description,

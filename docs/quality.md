@@ -109,3 +109,17 @@ The [Cloudflare workflow](../.github/workflows/deploy-cloudflare.yml) builds and
 Give CI only its required permissions.
 Pin third-party actions to full commit hashes and record their selected releases in the stack research.
 Read [GitHub's action security guide](https://docs.github.com/en/actions/reference/security/secure-use) for action pins.
+
+## Analysis checks with generated data · 2027-01-01
+
+The built-in generator produced 204 drives, 36 charges and 17,444 positions for 100 days ending 2026-12-30 at 12:00 UTC, seed 20261001. For car 2 and its second update, use the normal query results and repeat the comparison retaining every second and every fourth observation of each type. Counts below are matched pairs in the order driving, drain, sleep, DC charging. The later window ends at the observation cutoff even when 30 days are requested.
+
+| Records retained | 7 days | 14 days | 30 days |
+|---|---|---|---|
+| All | 8 / 6 / 6 / 0 | 23 / 19 / 19 / 1 | 37 / 29 / 29 / 1 |
+| Half | 4 / 3 / 3 / 0 | 10 / 8 / 8 / 0 | 17 / 15 / 15 / 0 |
+| Quarter | 1 / 1 / 1 / 0 | 4 / 4 / 4 / 0 | 9 / 7 / 7 / 0 |
+
+Keep 14 days as the default and offer 30 days for sparse histories. DC charging remained below its independent minimum in this example. These synthetic counts do not estimate coverage across owners.
+
+In the same local PGlite database, after a warm-up, the median of five reads was 34 ms for the 132 matching drives on the most frequent route and 112 ms for 145 parking observations. The test covers SQL execution and row conversion. Real deployment latency depends on the database, record density and number of rules.

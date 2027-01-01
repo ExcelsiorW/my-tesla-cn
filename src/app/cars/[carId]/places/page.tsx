@@ -203,7 +203,12 @@ export default async function PlacesPage({
         title={t("Frequent routes")}
         className="mt-4"
         action={
-          <span className="text-xs text-subtle">{t("3 drives or more")}</span>
+          <Link
+            className="text-sm underline underline-offset-4"
+            href={carPath(car, `/places/commute?period=${period}`)}
+          >
+            {t("Commute analysis")}
+          </Link>
         }
       >
         {routes.length ? (
@@ -243,6 +248,15 @@ export default async function PlacesPage({
                     className="underline underline-offset-2 transition-tesla hover:text-foreground"
                   >
                     {t("Slowest")} {f.duration(route.slowestMin)}
+                  </Link>
+                  <Link
+                    className="underline underline-offset-2 transition-tesla hover:text-foreground"
+                    href={carPath(
+                      car,
+                      `/places/commute?period=${period}&drive=${route.fastestId}`,
+                    )}
+                  >
+                    {t("Set as commute")}
                   </Link>
                   <span>
                     {t("Last drive")} {f.dayInline(route.lastAt, now)}

@@ -12,6 +12,8 @@
 **/*.sqlite*
 **/preferences.json*
 **/push-devices.json*
+**/commutes.json*
+**/custom-alerts.json*
 **/*.key
 **/*.pem
 **/*.p8

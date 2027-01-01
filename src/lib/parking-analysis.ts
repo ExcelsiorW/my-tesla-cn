@@ -7,6 +7,7 @@ export type ParkingObservation = {
   asleepS: number;
   offlineS: number;
   onlineS: number;
+  outsideC?: number | null;
 };
 
 export type SentryObservation = {

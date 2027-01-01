@@ -47,6 +47,7 @@ import {
   Toggle,
 } from "./controls";
 import { CalendarLinkPanel } from "./calendar-link";
+import { CustomAlerts } from "./custom-alerts";
 import { PairingCodePanel } from "./pairing-code";
 import { SourceSection } from "./source-section";
 
@@ -61,6 +62,7 @@ const sections = [
   { id: "tabs", label: "Tabs" },
   { id: "overview", label: "Overview" },
   { id: "mobile", label: "Mobile app" },
+  { id: "alerts", label: "Alerts" },
   { id: "calendar", label: "Calendar" },
   { id: "source", label: "Source code" },
 ];
@@ -631,6 +633,10 @@ export function SettingsForm({
             ) : (
               <PairingCodePanel carId={car.id} carName={car.name} />
             )}
+          </SettingsSection>
+
+          <SettingsSection id="alerts" title={t("Alerts")}>
+            <CustomAlerts key={car.id} carId={car.id} />
           </SettingsSection>
 
           <SettingsSection

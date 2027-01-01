@@ -1,0 +1,23 @@
+# 0055: Battery evidence and software update comparisons
+
+Date: 2027-01-01
+
+## Battery evidence
+
+Keep the current capacity and health calculation in [0050](0050-battery-health.md) unchanged for the overview, battery, monthly report, native app and local command. The evidence view exposes the selected reference, sample count, latest sample, individual estimates, recent weights and coverage. Fewer than three samples is insufficient. Five recent samples with at least three not downweighted is adequate; all other cases are limited. Coverage is not a measurement-accuracy rating. A sample receives half weight once for heating or reduced usable charge, and a single sample with at least half the total weight makes the estimator use the ordinary median. Earlier samples have zero weight in the current estimate.
+
+Each historical point reconstructs the rated-energy conversion mode and the eligible set from completed sessions through that point. Later sessions do not calibrate earlier points. The same median and reference rules then apply to that set. At an exact threshold, a small floating-point tolerance preserves the decimal comparison made by PostgreSQL. Historical points use the TeslaMate new-capacity setting and fallback car efficiency currently available; TeslaMate does not retain a history of changes to these settings. Corrected or recovered sessions can change an earlier point. The current estimate may differ from the last plotted point if subsequent sessions change the conversion mode.
+
+The 90-day comparison uses the latest estimate on or before the boundary. Both ends need health, a non-provisional identical reference and a new qualifying sample. The distance rate needs nondecreasing, complete odometers over at least 10,000 km. Date and odometer chart controls do not alter the current estimate. The temperature control filters the displayed points at 15 °C, but each estimate retains all eligible preceding samples. DC energy is the share among classified sessions ending between the first and last dates of the full history, before temperature filtering. Unknown charger classifications are excluded from the denominator and their energy is shown separately. Temperature and charging share are context, not causal explanations.
+
+Historical reconstruction scans earlier sessions for each point. It is bounded by the database statement timeout for reads, but the calculation itself grows with the square of the number of sessions; installations with very large histories should be profiled. The readings contain no location data. They are transient and are not added to the app response or logs.
+
+## Update reports
+
+Read one car's update and its adjacent installations. The owner can select 7, 14 or 30 days, clipped at adjacent versions and the present; records crossing an installation boundary are excluded. An unfinished installation has no after window. A metric requires five matched drives, five matched parking periods or three matched DC charges, independently. Each matching maximizes the number of pairs, then minimizes the total temperature-distance cost. A record appears at most once per metric. Counts distinguish missing fields, boundary exclusions and unmatched records.
+
+Drive endpoints use existing geofences or approximately 500 m cells and must match in the same direction; outside temperatures differ by at most 5 °C. These are approximate matching keys, not proof of an identical road, and are not returned in the report. Energy is calculated from the configured efficiency range and car efficiency, and the result aggregates energy and distance. Parking pairs differ in duration by at most 20% of the shorter stay. Loss uses the median daily level change; sleep uses total asleep time divided by total matched parking time only for periods with complete state coverage. Offline and unknown time are shown separately.
+
+DC power uses the widest shared recorded level interval of at least five percentage points, with nondecreasing energy and levels and no reading gap over five minutes. Each pair may have a different interval. Aggregate energy divided by elapsed time gives the displayed mean. Missing interval endpoints do not produce a power estimate. The comparison does not control for load, weather, driving style or other changes, and cannot establish a firmware effect.
+
+The drive and DC queries cap candidates at 2,000 per window query; parking analysis considers a bounded recent activity history. Dense histories can therefore omit older candidates. Matching and interval selection can be expensive with unusually dense data and should be profiled before increasing these limits. No data, credentials or locations from a real car are needed for the synthetic tests.

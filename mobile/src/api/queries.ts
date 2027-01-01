@@ -1,4 +1,6 @@
 import type {
+  CustomAlertRule,
+  CommuteSettings,
   BriefingPeriod,
   PeriodId,
   SettingItem,
@@ -29,6 +31,9 @@ import {
 } from "./query-keys";
 import {
   briefingPage,
+  customAlertsPage,
+  customAlertPreview,
+  commutePage,
   carList,
   chargeDetail,
   chargeList,
@@ -36,6 +41,7 @@ import {
   driveList,
   insightPage,
   overviewPage,
+  otaReportPage,
   appMe,
   pushCatalog,
   recapPage,
@@ -251,6 +257,19 @@ export function useInsight(
   });
 }
 
+export function useOtaReport(
+  carId: number,
+  updateId: number,
+  days: 7 | 14 | 30,
+) {
+  return useAppQuery({
+    key: ["ota", carId, updateId, days],
+    path: `/api/app/cars/${carId}/updates/${updateId}?days=${days}`,
+    read: otaReportPage,
+    keepPrevious: true,
+  });
+}
+
 const settingsMutation = ["settings"];
 
 export function useSettings() {
@@ -360,5 +379,90 @@ export function useBriefing(
     path: `/api/app/cars/${carId}/briefing?${query}`,
     read: briefingPage,
     keepPrevious: true,
+  });
+}
+
+export function useCommute(carId: number, period: string, days: number) {
+  return useAppQuery({
+    key: ["commute", carId, period, days],
+    path: `/api/app/cars/${carId}/commute?period=${encodeURIComponent(period)}&days=${days}`,
+    read: commutePage,
+  });
+}
+
+export function useCommuteChange(carId: number) {
+  const connection = useConnection();
+  const client = useQueryClient();
+  const { language } = useLanguage();
+  return useMutation({
+    mutationFn: async (settings: CommuteSettings | null) => {
+      const result = await request(
+        connection,
+        `/api/app/cars/${carId}/commute`,
+        { method: "PUT", body: settings, language },
+      );
+      if (
+        !result ||
+        typeof result !== "object" ||
+        !("ok" in result) ||
+        result.ok !== true
+      )
+        throw new ApiError(
+          appTranslate(language, "Could not save the commute. Try again."),
+        );
+    },
+    onSuccess: async () => {
+      if (connectionIsActive(connection))
+        await client.invalidateQueries({
+          queryKey: [connection.url, "commute", carId],
+        });
+    },
+  });
+}
+
+export function useCustomAlerts(carId: number) {
+  return useAppQuery({
+    key: ["custom-alerts", carId],
+    path: `/api/app/cars/${carId}/alerts`,
+    read: customAlertsPage,
+  });
+}
+
+type AlertAction =
+  | { action: "save" | "preview"; rule: CustomAlertRule }
+  | { action: "delete"; id: string };
+
+export function useAlertAction(carId: number) {
+  const connection = useConnection();
+  const client = useQueryClient();
+  const { language } = useLanguage();
+  return useMutation({
+    mutationFn: async (action: AlertAction) => {
+      const deleting = action.action === "delete";
+      const result = await request(
+        connection,
+        `/api/app/cars/${carId}/alerts`,
+        {
+          method: deleting ? "DELETE" : "POST",
+          body: deleting ? { id: action.id } : action,
+          language,
+        },
+      );
+      const data =
+        action.action === "preview"
+          ? customAlertPreview(result)
+          : customAlertsPage(result);
+      if (!data)
+        throw new ApiError(
+          appTranslate(language, "The server is not a My Tesla server."),
+        );
+      return data;
+    },
+    onSuccess: async (data) => {
+      if (!connectionIsActive(connection) || !("rules" in data)) return;
+      const key = ["custom-alerts", carId];
+      client.setQueryData(appQueryKey(connection.url, key, language), data);
+      await client.invalidateQueries({ queryKey: [connection.url, ...key] });
+    },
   });
 }

@@ -54,6 +54,41 @@ function sharesOf(panel: AppPanel | undefined) {
   return block?.kind === "shares" ? block.rows : [];
 }
 
+test("software history labels the elapsed install time only for completed updates", () => {
+  const input = {
+    ...emptyStats,
+    updates: [
+      { id: 2, version: "2.0", startAt: now, endAt: null },
+      {
+        id: 1,
+        version: "1.0",
+        startAt: new Date("2026-10-16T10:00:00Z"),
+        endAt: new Date("2026-10-16T10:52:00Z"),
+      },
+    ],
+  };
+  for (const language of ["zh-CN", "en"] as const) {
+    const format = createFormatter(
+      defaultPreferences,
+      "Asia/Shanghai",
+      language,
+    );
+    const page = statsPage(input, car, defaultPreferences, "30d", format, now);
+    const rows = page.sections.flatMap((section) =>
+      section.panels.flatMap((panel) =>
+        panel.blocks.flatMap((block) =>
+          block.kind === "records" ? block.rows : [],
+        ),
+      ),
+    );
+    const update = (id: number) =>
+      rows.find((row) => row.target?.kind === "ota" && row.target.id === id);
+    const label = language === "zh-CN" ? "安装耗时" : "Installed in";
+    expect(update(1)?.detail).toContain(`${label} ${format.duration(52)}`);
+    expect(update(2)?.detail).toBe(format.day(now, now));
+  }
+});
+
 describe("statsPage share bars", () => {
   test("draws the temperature bars as the share of the distance", () => {
     const panel = panelOf(

@@ -485,7 +485,7 @@ export function statsPage(
                     detail: `${f.day(update.startAt, now)}${
                       update.endAt
                         ? f.t(
-                            " · {0} to install",
+                            " · Installed in {0}",
                             f.duration(
                               (update.endAt.getTime() -
                                 update.startAt.getTime()) /
@@ -496,7 +496,7 @@ export function statsPage(
                     }`,
                     note: null,
                     bar: null,
-                    target: null,
+                    target: update.id ? { kind: "ota", id: update.id } : null,
                     links: [],
                   }),
                 ),

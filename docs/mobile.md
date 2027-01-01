@@ -111,7 +111,13 @@ iOS keeps the Keychain entries of an app when a person deletes the app. Android 
 
 The operating system controls the language of its permission dialogs. The iOS camera explanation includes English and Simplified Chinese resources and follows the system language. A native rebuild is required to include them.
 
+## Detailed insights
+
+Open **Insights → Battery** for charge evidence or **Insights → Stats** to select a software update. **Insights → Places → Commute analysis** lets you mark an outbound route, choose days and reserve, and assign route A or B to individual drives. Tap a drive to check it before assigning a route. The server formats both directions using your account settings. After saving, select a comparison period or use **Other** to enter 1–365 days. The default is 30 days including today. Expand **More comparisons** to see additional qualifying groups.
+
 ## Push alerts
+
+The six existing event switches are independent of **Receive custom alerts on this phone**. Turn on this switch, allow notifications, then open **Custom alerts**. Pick a car and create a rule. Parked drain and commute energy can replay 30 days of records without sending anything. Charging stops and MQTT outages use live data. New rules start off. Select recipients and save again with the rule enabled. Quiet hours use the account time zone and can cross midnight.
 
 The server watches the TeslaMate MQTT feed and sends an alert when an event happens. It needs `MQTT_URL`. Read [Live status](live-status.md).
 

@@ -1,6 +1,7 @@
 import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type postgres from "postgres";
+import { commuteQuery, usableLevelQuery } from "./commute-sql";
 import { demoSchema } from "./demo/schema";
 import { frequentRoutesQuery } from "./frequent-routes-sql";
 import type { RangeKind } from "./range-columns";
@@ -42,7 +43,8 @@ const positions = `
     (3, 1, '2026-10-02 06:54', 33.4502, -112.0736),
     (4, 1, '2026-10-05 06:45', 33.4498, -112.0740),
     (5, 1, '2026-10-03 09:00', 33.415, -111.831),
-    (6, 2, '2026-10-01 06:10', 33.4205, -111.94)
+    (6, 2, '2026-10-01 06:10', 33.4205, -111.94),
+    (7, 2, '2026-10-01 06:40', 33.4500, -112.0738)
 `;
 
 type DriveSeed = {
@@ -165,7 +167,7 @@ const seeds: DriveSeed[] = [
     km: 24,
     min: 31,
     from: otherHome,
-    to: office,
+    to: [7, 10, null],
   },
   {
     id: 15,
@@ -174,7 +176,7 @@ const seeds: DriveSeed[] = [
     km: 24,
     min: 32,
     from: otherHome,
-    to: office,
+    to: [7, 10, null],
   },
   {
     id: 16,
@@ -183,12 +185,15 @@ const seeds: DriveSeed[] = [
     km: 24,
     min: 33,
     from: otherHome,
-    to: office,
+    to: [7, 10, null],
   },
 ];
 
 function driveTuple(seed: DriveSeed) {
-  const end = seed.end === null ? "null" : `'${seed.end ?? seed.start}'`;
+  const end =
+    seed.end === null
+      ? "null"
+      : `'${seed.start}'::timestamp + interval '${seed.min} minutes'`;
   const rated = seed.rated ?? [300, 276];
   const ideal = seed.ideal ?? [330, 300];
   return `(${[
@@ -297,4 +302,26 @@ describe("frequentRoutesQuery", () => {
     const rows = await routes(2);
     expect(rows.map((row) => row.drives)).toEqual([3]);
   });
+});
+
+test("an old anchor identifies both directions only within the selected car", async () => {
+  const options = {
+    carId: 1,
+    anchor: 13,
+    since,
+    now: new Date("2026-10-06T09:00Z"),
+    timeZone: "Europe/Berlin",
+    kind: "rated" as const,
+  };
+  const drives = await commuteQuery(sql, options);
+  expect(drives.map((d) => d.id)).toEqual([13, 1, 5, 2, 6, 3, 7, 4]);
+  expect(drives[2].direction).toBe("return");
+  expect(drives[1].kwh).toBeCloseTo(3.6);
+  expect(drives.at(-1)?.kwh).toBeNull();
+  expect(await commuteQuery(sql, { ...options, carId: 2 })).toHaveLength(0);
+  expect(await usableLevelQuery(sql, 1, options.now)).toHaveLength(0);
+  await db.exec(
+    "update positions set usable_battery_level=case when car_id=1 then 0 else 99 end",
+  );
+  expect((await usableLevelQuery(sql, 1, options.now))[0].level).toBe(0);
 });

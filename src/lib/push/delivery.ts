@@ -14,6 +14,7 @@ type Delivery = {
   readRegistrations: () => Promise<PushDevice[]>;
   send: (batch: PushMessage[]) => Promise<PushTicket[] | undefined>;
   removeDevices: (rejected: PushDevice[]) => Promise<void>;
+  onAccepted?: (message: PushMessage) => void;
 };
 
 function byToken(devices: PushDevice[]) {
@@ -59,6 +60,9 @@ export async function deliverBatches(
       ) {
         throw new Error("the Expo push service returned invalid tickets");
       }
+      batch.forEach((message, index) => {
+        if (tickets[index]?.status === "ok") delivery.onAccepted?.(message);
+      });
       sent = true;
       if (tickets.some((ticket) => ticket.status === "error")) failed = true;
       for (const token of deadTokens(batch, tickets)) dead.add(token);

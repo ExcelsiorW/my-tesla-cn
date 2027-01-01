@@ -22,6 +22,10 @@
 *.sqlite-shm
 *.sqlite-journal
 push-devices.json
+commutes.json
+commutes.json.*.tmp
+custom-alerts.json
+custom-alerts.json.*.tmp
 push-devices.json.*.tmp
 preferences.json
 preferences.json.*.tmp

@@ -4,7 +4,8 @@ import type { DayRecords } from "./timeline-data";
 import type { RangeKind } from "./range-columns";
 import { capacityHistoryQuery } from "./battery-capacity-sql";
 import { connection } from "next/server";
-import { capacityHistory } from "./battery-data";
+import { batteryHistoryReadings, capacityHistory } from "./battery-data";
+import { batteryHistoricalEstimates } from "./battery-history";
 import { briefingQuery } from "./briefing-sql";
 import { briefingPeriod, type ReportWindow } from "./briefing-period";
 import { reportCard, reportPage, todayLine } from "./briefing";
@@ -107,6 +108,16 @@ export async function overviewBrief(
   };
 }
 
+async function monthlyEstimates(carId: number, now: Date) {
+  const [readings, history] = await Promise.all([
+    batteryHistoryReadings(carId),
+    capacityHistory(carId),
+  ]);
+  return batteryHistoricalEstimates(readings, history.usableKwhNew, now).map(
+    ({ estimate }) => estimate,
+  );
+}
+
 export async function loadBriefing(
   carId: number,
   now: Date,
@@ -151,7 +162,7 @@ export async function loadBriefing(
             live && preferences.overview.live,
           )
         : null,
-      dates.period === "month" ? capacityHistory(carId) : null,
+      dates.period === "month" ? monthlyEstimates(carId, now) : null,
     ]);
   const report = reportCard(dates, current, prior, yearAgo, f);
   if (!live && parking)

@@ -597,9 +597,18 @@ export default async function StatsPage({
                         }
                       />
                       <p className="flex items-baseline justify-between gap-4">
-                        <span className="font-medium tabular">
-                          {update.version}
-                        </span>
+                        {update.id ? (
+                          <Link
+                            className="font-medium tabular underline"
+                            href={carPath(car, `/stats/updates/${update.id}`)}
+                          >
+                            {update.version}
+                          </Link>
+                        ) : (
+                          <span className="font-medium tabular">
+                            {update.version}
+                          </span>
+                        )}
                         <span className="text-xs text-subtle">
                           {index === 0 ? t("Current · ") : ""}
                           {days} {t(days === 1 ? "day" : "days")}
@@ -609,7 +618,7 @@ export default async function StatsPage({
                         {f.day(update.startAt, now)}
                         {update.endAt
                           ? t(
-                              " · {0} to install",
+                              " · Installed in {0}",
                               f.duration(
                                 (update.endAt.getTime() -
                                   update.startAt.getTime()) /

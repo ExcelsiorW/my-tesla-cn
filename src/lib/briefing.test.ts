@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { batteryHistoricalEstimates } from "./battery-history";
 import { briefingPeriod } from "./briefing-period";
 import { reportTotals, reportCard, reportPage, todayLine } from "./briefing";
 import {
@@ -234,21 +235,27 @@ test("calendar highlights require comparable capacity estimates and no future re
     session("2026-12-13", 59),
     session("2027-01-10", 57),
   ];
+  const estimates = (reference: number | null) =>
+    batteryHistoricalEstimates(
+      capacity.map((row, id) => ({
+        ...row,
+        id,
+        addedKwh: 25,
+        outsideC: 10,
+        odometerKm: id * 1000,
+        rate: id === 6 ? 0.11 : null,
+        fallbackRate: 0.2,
+        ratedRangeKm: row.kwh * 4,
+        rangeKm: row.kwh * 4,
+      })),
+      reference,
+      new Date("2027-01-12"),
+    ).map(({ estimate }) => estimate);
   const empty = parkingAnalysis([], { now });
-  expect(
-    periodObservations(
-      dates.current,
-      empty,
-      { capacity, usableKwhNew: null },
-      f,
-    ),
-  ).toEqual([]);
-  const notes = periodObservations(
-    dates.current,
-    empty,
-    { capacity, usableKwhNew: 60 },
-    f,
+  expect(periodObservations(dates.current, empty, estimates(null), f)).toEqual(
+    [],
   );
+  const notes = periodObservations(dates.current, empty, estimates(60), f);
   expect(notes.join(" ")).toContain("100.0% → 98.3%");
   const report = reportCard(dates, [row], [], [], f);
   expect(report.notes.join(" ")).toContain("最省电");

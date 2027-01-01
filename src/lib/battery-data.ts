@@ -2,6 +2,8 @@ import "server-only";
 import { connection } from "next/server";
 import { cache } from "react";
 import { capacityHistoryQuery } from "./battery-capacity-sql";
+import { batteryChargingContextQuery } from "./battery-context-sql";
+import { batteryHistoryReadingsQuery } from "./battery-history-sql";
 import { chargeSessions } from "./charge-sessions";
 import { database } from "./database";
 import type { IdlePeriod } from "./insights";
@@ -32,6 +34,18 @@ export type BatteryNow = {
 export const capacityHistory = cache(async (carId: number) => {
   await connection();
   return capacityHistoryQuery(database(), carId, await getRangeKind());
+});
+
+export const batteryChargingContext = cache(
+  async (carId: number, from: Date, to: Date) => {
+    await connection();
+    return batteryChargingContextQuery(database(), carId, from, to);
+  },
+);
+
+export const batteryHistoryReadings = cache(async (carId: number) => {
+  await connection();
+  return batteryHistoryReadingsQuery(database(), carId, await getRangeKind());
 });
 
 export const batteryNow = cache(async (carId: number): Promise<BatteryNow> => {

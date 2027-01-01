@@ -185,8 +185,9 @@ function SettingGroups({ page }: { page: SettingsPage }) {
 
 function AlertSwitches({ events }: { events: readonly PushEvent[] }) {
   const t = useT();
-  const { chosen, update, test } = useAlertChoices(events);
-  const busy = update.isPending || test.isPending;
+  const { chosen, update, test, custom, updateCustom } =
+    useAlertChoices(events);
+  const busy = update.isPending || test.isPending || updateCustom.isPending;
   const toggle = (id: string, on: boolean) =>
     update.mutate(
       on ? [...chosen, id] : chosen.filter((entry) => entry !== id),
@@ -203,9 +204,16 @@ function AlertSwitches({ events }: { events: readonly PushEvent[] }) {
           onChange={(on) => toggle(event.id, on)}
         />
       ))}
-      {update.error || test.error ? (
+      <SwitchRow
+        label={t("Receive custom alerts on this phone")}
+        detail={t("Choose this phone in each rule you want to receive.")}
+        value={custom}
+        disabled={busy}
+        onChange={(on) => updateCustom.mutate(on)}
+      />
+      {update.error || test.error || updateCustom.error ? (
         <Text variant="label" tone="destructive">
-          {(update.error ?? test.error)?.message}
+          {(update.error ?? test.error ?? updateCustom.error)?.message}
         </Text>
       ) : null}
       {test.isSuccess ? (
@@ -215,7 +223,7 @@ function AlertSwitches({ events }: { events: readonly PushEvent[] }) {
         label={t("Send a test alert")}
         kind="secondary"
         busy={test.isPending}
-        disabled={!chosen.length}
+        disabled={busy || (!chosen.length && !custom)}
         onPress={() => test.mutate()}
       />
     </>
@@ -274,6 +282,7 @@ function ServerPanel() {
 export default function SettingsScreen() {
   const t = useT();
   const settings = useSettings();
+  const router = useRouter();
   const refresh = useRefresh(settings);
   return (
     <Screen refreshing={refresh.refreshing} onRefresh={refresh.onRefresh}>
@@ -284,6 +293,11 @@ export default function SettingsScreen() {
       </QueryView>
       <Panel title={t("Alerts")}>
         <Alerts />
+        <Button
+          kind="secondary"
+          label={t("Custom alerts")}
+          onPress={() => router.push("/settings/alerts")}
+        />
       </Panel>
       <ServerPanel />
     </Screen>

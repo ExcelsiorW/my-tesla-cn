@@ -10,6 +10,7 @@ import { dottedLine } from "./summary-line";
 import { Text } from "./text";
 
 function recordLabel(row: AppRecord): string {
+  if (row.spokenLabel) return row.spokenLabel;
   return [
     row.rank === null ? null : `${row.rank}.`,
     row.title,

@@ -8,6 +8,7 @@ The dashboard shows a location history. This page lists every place that data go
 - The saved Settings stay in `PREFERENCES_FILE` on your server.
 - The accounts stay in `auth.sqlite` next to it: name, email, and an Argon2id hash of the password. For each session, phone, and script token it keeps a hash of the token, the phone name and system, the network address of the sign-in, and the time of the last use. Signed-out sessions are deleted.
 - With [Live status](live-status.md), the server keeps the latest displayed MQTT fields in memory, excluding the raw coordinate topics and route geometry, and never publishes to the broker. It saves one history in `history.sqlite`, next to the Settings file: each change of the lock state and of Sentry Mode, with its time, for 366 days. Delete the file to clear it.
+- Commute selections in `commutes.json` include drive IDs, day choices, reserve and optional route labels. `custom-alerts.json` holds per-account, per-car rules, recipient session IDs and alert history. Treat event times and vehicle readings as private. Neither file stores coordinates or tracks.
 - With push alerts, the server keeps the push token and the chosen events of each phone in `push-devices.json`, next to the Settings file. Revoking a session stops future sends when the server checks that session. An alert already handed to Expo can still arrive.
 - The demo and the main app send no visitor events. The container sets `NEXT_TELEMETRY_DISABLED=1` to stop Next.js from sending build data.
 
@@ -18,7 +19,7 @@ Treat the data directory and its backups as private. The initial setup URL in th
 | Service | When | What the service can see | How to stop it |
 |---|---|---|---|
 | GitHub API | The dynamic demo landing page requests the public star count, cached for reuse | The server IP address and repository name | Leave demo mode off |
-| Expo push service (`exp.host`), then Apple Push Notification service or Firebase Cloud Messaging | Only after a phone turns on an alert in the [mobile app](mobile.md), and only with the MQTT feed | The push token of the phone, the alert title, and a sentence with the car name and a value, such as "Rika reached 80%." or a software version. Never a position. | Turn off the alerts in the app, or press Disconnect |
+| Expo push service (`exp.host`), then Apple Push Notification service or Firebase Cloud Messaging | Only after a phone turns on an alert in the [mobile app](mobile.md), and only with the MQTT feed | The push token of the phone, the alert title, and a sentence with the car name and a value, such as "Rika reached 80%." or a software version. Custom notifications can include vehicle and drive IDs, the relevant day, readings and event times. They omit route names, coordinates and grid identifiers. | Turn off the alerts in the app, or press Disconnect |
 
 ## What the browser and mobile app request from outside services
 

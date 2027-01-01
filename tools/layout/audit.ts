@@ -109,6 +109,11 @@ async function pagesToCheck(browser: Browser): Promise<string[]> {
     /\/drives\/trip\/\d+$/,
   );
   const charge = await firstLink(page, `${car}/charging`, /\/charging\/\d+$/);
+  const update = await firstLink(
+    page,
+    `${car}/stats`,
+    /\/stats\/updates\/\d+$/,
+  );
   await context.close();
   return [
     car,
@@ -121,12 +126,14 @@ async function pagesToCheck(browser: Browser): Promise<string[]> {
     `${car}/charging/insights`,
     `${car}/battery`,
     `${car}/stats`,
+    update,
     `${car}/stats/briefing`,
     `${car}/stats/briefing?period=week`,
     `${car}/stats/briefing?period=month`,
     `${car}/stats/year`,
     `${car}/stats/recap`,
     `${car}/places`,
+    `${car}/places/commute`,
     `${car}/timeline`,
     `${car}/settings`,
   ].filter((path): path is string => path !== null);

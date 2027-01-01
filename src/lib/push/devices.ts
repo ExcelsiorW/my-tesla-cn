@@ -15,16 +15,23 @@ export type PushDevice = {
   sessionId: string | null;
   registrationId?: string;
   language?: AppLanguage;
+  custom?: boolean;
 };
 
 export type PushMessage = {
   to: string;
   title: string;
   body: string;
-  data: { event: CarEventId | "test"; carId: number | null; url: string };
+  data: {
+    event: CarEventId | "test" | "custom";
+    carId: number | null;
+    url: string;
+    day?: string;
+    driveId?: number;
+  };
   sound: "default";
   priority: "high";
-  channelId?: CarEventId;
+  channelId?: CarEventId | "custom";
 };
 
 export type PushTicket =
@@ -43,7 +50,7 @@ export function parseDevice(
   sessionId: string | null = null,
 ): PushDevice | null {
   if (!input || typeof input !== "object") return null;
-  const { token, events, language } = input as Record<string, unknown>;
+  const { token, events, language, custom } = input as Record<string, unknown>;
   if (!isPushToken(token) || !Array.isArray(events)) return null;
   if (!events.every(isCarEventId)) return null;
   return {
@@ -52,6 +59,7 @@ export function parseDevice(
     updatedAt: now.toISOString(),
     sessionId,
     ...(language === "zh-CN" ? { language: "zh-CN" as const } : {}),
+    ...(custom === true ? { custom: true } : {}),
   };
 }
 
@@ -91,7 +99,7 @@ export function withDevice(
   }
   const replacePhone =
     typeof change !== "string" &&
-    change.events.length > 0 &&
+    (change.events.length > 0 || change.custom === true) &&
     session.kind === "device" &&
     ["ios", "android", "phone"].includes(session.platform ?? "");
   const others = devices.filter(
@@ -99,7 +107,7 @@ export function withDevice(
       entry.token !== token &&
       (!replacePhone || entry.sessionId !== session.id),
   );
-  if (typeof change === "string" || !change.events.length) {
+  if (typeof change === "string" || (!change.events.length && !change.custom)) {
     return others.length === devices.length ? devices : others;
   }
   return [...others, { ...change, sessionId: session.id }];
@@ -115,6 +123,7 @@ export function sameRegistration(
     snapshot.updatedAt === device.updatedAt &&
     snapshot.registrationId === device.registrationId &&
     snapshot.language === device.language &&
+    snapshot.custom === device.custom &&
     snapshot.events.length === device.events.length &&
     snapshot.events.every((event) => device.events.includes(event))
   );

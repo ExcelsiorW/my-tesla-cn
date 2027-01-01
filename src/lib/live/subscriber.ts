@@ -11,6 +11,11 @@ import type { LiveStamps } from "./view";
 
 type Listener = () => void;
 type FeedListener = (carId: number) => void;
+type BatteryListener = (
+  carId: number,
+  value: string,
+  connection: AbortSignal | null,
+) => void;
 
 type Feed = {
   client: MqttClient;
@@ -19,7 +24,9 @@ type Feed = {
   stamps: Map<number, LiveStamps>;
   listeners: Map<number, Set<Listener>>;
   feedListeners: Set<FeedListener>;
+  batteryListeners: Set<BatteryListener>;
   ready: Promise<void>;
+  disconnectedAt: number | null;
 };
 
 const feedKey = Symbol.for("my-tesla.mqtt-feed");
@@ -44,7 +51,9 @@ function startFeed(config: MqttConfig): Feed {
     stamps: new Map(),
     listeners: new Map(),
     feedListeners: new Set(),
+    batteryListeners: new Set(),
     ready: Promise.resolve(),
+    disconnectedAt: Date.now(),
   };
   feed.ready = new Promise((resolve) => {
     setTimeout(resolve, firstValuesTimeoutMs);
@@ -58,10 +67,12 @@ function startFeed(config: MqttConfig): Feed {
     feed.values.clear();
     feed.stamps.clear();
     feed.connection = new AbortController();
+    feed.disconnectedAt = null;
   });
   client.on("close", () => {
     feed.connection?.abort();
     feed.connection = null;
+    feed.disconnectedAt ??= Date.now();
   });
   client.on("error", (error) => {
     console.error(`MQTT: ${error.message}`);
@@ -71,6 +82,14 @@ function startFeed(config: MqttConfig): Feed {
     if (!parsed) return;
     const listeners = feed.listeners.get(parsed.carId);
     if (parsed.refreshOnly) {
+      if (parsed.key === "battery_level")
+        feed.batteryListeners.forEach((listener) =>
+          listener(
+            parsed.carId,
+            payload.toString("utf8"),
+            feed.connection?.signal ?? null,
+          ),
+        );
       listeners?.forEach((listener) => listener());
       return;
     }
@@ -132,4 +151,17 @@ export function watchMqtt(
 
 export function watchFeed(listener: FeedListener): void {
   currentFeed()?.feedListeners.add(listener);
+}
+
+export async function mqttConnectionStatus(): Promise<{
+  disconnectedAt: number | null;
+}> {
+  const feed = currentFeed();
+  if (!feed) return { disconnectedAt: null };
+  await feed.ready;
+  return { disconnectedAt: feed.disconnectedAt };
+}
+
+export function watchBattery(listener: BatteryListener): void {
+  currentFeed()?.batteryListeners.add(listener);
 }

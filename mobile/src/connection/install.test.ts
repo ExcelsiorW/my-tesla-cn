@@ -25,6 +25,8 @@ describe("keychainKeys", () => {
       connection: "connection",
       car: "car",
       alerts: "alert-events",
+      customAlerts: "custom-alerts",
+      alertToken: "alert-token",
     });
   });
 });

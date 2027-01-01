@@ -1,5 +1,6 @@
 import { getT, getWebFormatter } from "@/lib/web-locale";
 import type { Metadata } from "next";
+import Link from "next/link";
 import type { AxisFormat } from "@/components/charts/axis-format";
 import { niceDomain } from "@/components/charts/nice-domain";
 import { SeriesChart } from "@/components/charts/series-chart";
@@ -7,8 +8,11 @@ import { Metric } from "@/components/metric";
 import { PageTransition } from "@/components/page-transition";
 import { Panel, PanelNote } from "@/components/panel";
 import { PeriodLinks } from "@/components/period-links";
+import { SegmentedLinks } from "@/components/segmented-links";
 import {
   batteryNow,
+  batteryChargingContext,
+  batteryHistoryReadings,
   capacityHistory,
   chargeLevelTrend,
   chargeLevels,
@@ -36,6 +40,15 @@ import {
   idleWatts,
   levelChargeHistogram,
 } from "@/lib/battery-figures";
+import { batteryEvidence } from "@/lib/battery-evidence";
+import { batteryHistoricalEstimates } from "@/lib/battery-history";
+import {
+  batteryChartChoices,
+  batteryChartRows,
+  batteryEvidenceView,
+  type BatteryAxis,
+  type BatteryTemperature,
+} from "@/lib/battery-evidence-view";
 import {
   drainRate,
   levelShares,
@@ -240,6 +253,7 @@ export default async function BatteryPage({
     getWebFormatter(),
     getPreferences(),
   ]);
+
   const now = new Date();
   const period = readPeriod(
     typeof query.period === "string" ? query.period : undefined,
@@ -248,6 +262,7 @@ export default async function BatteryPage({
   const from = periodStart(period, now);
   const [
     { capacity, minimumKwh, usableKwhNew },
+    historyReadings,
     latest,
     totals,
     levels,
@@ -258,6 +273,7 @@ export default async function BatteryPage({
     states,
   ] = await Promise.all([
     capacityHistory(car.id),
+    batteryHistoryReadings(car.id),
     batteryNow(car.id),
     chargeTotals(car.id),
     levelTime(car.id, from),
@@ -267,6 +283,18 @@ export default async function BatteryPage({
     projectedRanges(car.id, from),
     stateTimes(car.id, from, now),
   ]);
+
+  const historical = batteryHistoricalEstimates(
+    historyReadings,
+    usableKwhNew,
+    now,
+  );
+  const first = historical[0]?.point;
+  const last = historical.at(-1)?.point;
+  const chargingContext =
+    first && last
+      ? await batteryChargingContext(car.id, first.at, last.at)
+      : null;
 
   const {
     estimate,
@@ -290,9 +318,30 @@ export default async function BatteryPage({
   const histogram = levelChargeHistogram(charges);
   const advice = chargeAdvice(car.lfpBattery, charges, now, t);
   const drain = drainRate(idle);
+  const evidence = batteryEvidence(capacity, usableKwhNew, now, historical);
+  const evidenceView = batteryEvidenceView(evidence, f, chargingContext);
+  const chartChoices = batteryChartChoices(f);
+  const axis: BatteryAxis = query.axis === "distance" ? "distance" : "date";
+  const temperature: BatteryTemperature =
+    query.temperature === "cold" ||
+    query.temperature === "warm" ||
+    query.temperature === "unknown"
+      ? query.temperature
+      : "all";
+  const chartRows = batteryChartRows(evidence, f, axis, temperature);
+  const chartHref = (
+    nextAxis: BatteryAxis,
+    nextTemperature: BatteryTemperature,
+  ) => {
+    const params = new URLSearchParams({
+      period,
+      axis: nextAxis,
+      temperature: nextTemperature,
+    });
+    return `?${params.toString()}`;
+  };
   const capacitySeries = capacity.map((point) => ({
     at: point.at.getTime(),
-    kwh: Math.round(point.kwh * 10) / 10,
     range: Math.round(f.distanceValue(point.rangeKm) ?? 0),
   }));
   const periodLabel =
@@ -358,20 +407,73 @@ export default async function BatteryPage({
         </div>
       )}
 
+      <details className="mt-8 rounded-xl bg-card p-5 md:p-6">
+        <summary className="cursor-pointer text-sm font-medium">
+          {t("Why is this the estimate?")}
+        </summary>
+        <div className="mt-4 space-y-2 text-sm text-muted-foreground">
+          {evidenceView.notes.map((note) => (
+            <p key={note}>{note}</p>
+          ))}
+          <h2 className="pt-4 font-medium text-foreground">
+            {t("Qualifying charges")}
+          </h2>
+          {evidenceView.sampleNote && <p>{evidenceView.sampleNote}</p>}
+          <ol className="divide-y divide-border">
+            {evidenceView.samples.map((sample, index) => (
+              <li key={sample.id ?? index} className="py-3">
+                {sample.id ? (
+                  <Link
+                    className="font-medium text-foreground underline"
+                    href={carPath(car, `/charging/${sample.id}`)}
+                  >
+                    {sample.title}
+                  </Link>
+                ) : (
+                  <span className="font-medium text-foreground">
+                    {sample.title}
+                  </span>
+                )}
+                <span className="ml-3 tabular">{sample.value}</span>
+                <p>{sample.detail}</p>
+                {sample.note && <p>{sample.note}</p>}
+              </li>
+            ))}
+          </ol>
+        </div>
+      </details>
+
       <div className="mt-12 grid grid-cols-1 gap-4">
-        <Panel
-          title={t("Capacity (kWh)")}
-          action={
-            <span className="text-xs text-subtle">
-              {t("Estimated after each long charge")}
-            </span>
-          }
-        >
-          {capacitySeries.length > 1 ? (
+        <Panel title={t("Capacity (kWh)")}>
+          <div className="mb-4 flex flex-wrap gap-3">
+            <SegmentedLinks
+              label={t("Horizontal axis")}
+              active={axis}
+              items={chartChoices.axes.map((choice) => ({
+                ...choice,
+                href: chartHref(choice.id, temperature),
+              }))}
+            />
+            <SegmentedLinks
+              label={t("Outside temperature")}
+              active={temperature}
+              items={chartChoices.temperatures.map((choice) => ({
+                ...choice,
+                href: chartHref(axis, choice.id),
+              }))}
+            />
+          </div>
+          <p className="mb-3 text-xs text-subtle">
+            {t(
+              "Temperature filters estimated points; each estimate still uses all qualifying charges available at that time.",
+            )}
+          </p>
+          {chartRows.length > 1 ? (
             <SeriesChart
-              data={capacitySeries}
-              xKey="at"
-              xFormat="day"
+              data={chartRows}
+              xKey="x"
+              xFormat={axis === "date" ? "day" : "number"}
+              xLabel={axis === "distance" ? f.units.distance : undefined}
               chartStyle={f.chartStyle}
               series={[
                 {
@@ -383,11 +485,15 @@ export default async function BatteryPage({
                   kind: "area",
                 },
               ]}
-              yDomain={niceDomain(capacitySeries.map((point) => point.kwh))}
+              yDomain={niceDomain(chartRows.map((point) => point.kwh))}
               height={260}
             />
           ) : (
-            <PanelNote>{t("No record yet.")}</PanelNote>
+            <PanelNote>
+              {t(
+                "Not enough matching records or odometer readings for this chart.",
+              )}
+            </PanelNote>
           )}
         </Panel>
 

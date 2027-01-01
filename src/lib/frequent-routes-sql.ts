@@ -25,7 +25,7 @@ export type FrequentRouteRow = {
   to: PlaceParts;
 };
 
-function cellKey(
+export function cellKey(
   sql: postgres.Sql,
   geofence: string,
   row: string,
@@ -52,23 +52,25 @@ function placeJson(sql: postgres.Sql, geofence: string, address: string) {
   )`;
 }
 
-export function frequentRoutesQuery(
+export function routeDrives(
   sql: postgres.Sql,
   options: {
     carId: number;
     since: Date;
     timeZone: string;
     kind: RangeKind;
-    limit: number;
+    anchor?: number;
   },
 ) {
   const startRange = sql(`d.start_${options.kind}_range_km`);
   const endRange = sql(`d.end_${options.kind}_range_km`);
-  return sql<FrequentRouteRow[]>`
-    with ends as (
+  return sql`
+    ends as (
       select
         d.id,
         d.start_date,
+        d.end_date,
+        d.outside_temp_avg,
         d.distance,
         d.duration_min,
         greatest(${startRange} - ${endRange}, 0) * car.efficiency as kwh,
@@ -87,11 +89,13 @@ export function frequentRoutesQuery(
       join cars car on car.id = d.car_id
       join positions sp on sp.id = d.start_position_id
       join positions ep on ep.id = d.end_position_id
-      where d.car_id = ${options.carId}
+      where sp.car_id = d.car_id and ep.car_id = d.car_id
+        and d.car_id = ${options.carId}
         and d.end_date is not null
         and d.duration_min > 0
         and d.distance >= ${shortestDriveKm}
-        and d.start_date >= (${options.since.toISOString()}::timestamptz at time zone 'UTC')
+        and (d.start_date >= (${options.since.toISOString()}::timestamptz at time zone 'UTC')
+          or d.id = ${options.anchor ?? null}::int)
     ),
     keyed as (
       select
@@ -101,7 +105,22 @@ export function frequentRoutesQuery(
         ${cellKey(sql, "e.end_geofence_id", "e.end_row", "e.end_lon")}
           as end_key
       from ends e
-    ),
+    )
+  `;
+}
+
+export function frequentRoutesQuery(
+  sql: postgres.Sql,
+  options: {
+    carId: number;
+    since: Date;
+    timeZone: string;
+    kind: RangeKind;
+    limit: number;
+  },
+) {
+  return sql<FrequentRouteRow[]>`
+    with ${routeDrives(sql, options)},
     place_names as (
       select
         x.key,

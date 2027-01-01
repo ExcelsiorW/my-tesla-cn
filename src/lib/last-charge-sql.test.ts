@@ -2,6 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type postgres from "postgres";
 import { capacityHistoryQuery } from "./battery-capacity-sql";
+import { batteryHistoryReadingsQuery } from "./battery-history-sql";
 import { demoSchema } from "./demo/schema";
 import { lastUsableCharge } from "./last-charge-sql";
 import type { RangeKind } from "./range-columns";
@@ -161,6 +162,17 @@ describe("capacityHistoryQuery", () => {
     const rated = await capacityHistoryQuery(sql, 2, "rated");
     expect(rated.capacity.map((p) => p.kwh)).toEqual([60, 57.75, 60]);
     expect(rated.capacity[0].rangeKm).toBe(400);
+  });
+
+  test("history includes smaller completed sessions when deriving each past rate", async () => {
+    const rows = await batteryHistoryReadingsQuery(sql, 2, "rated");
+    expect(rows.map((row) => row.id)).toEqual([4, 5, 6, 7]);
+    expect(rows.map((row) => row.rate)).toEqual([0.15, 0.15, 0.15, null]);
+    expect(rows[0]).toMatchObject({
+      ratedRangeKm: 320,
+      usableLevel: 80,
+      fallbackRate: 0.14,
+    });
   });
 
   test("reports the car threshold even before the first qualifying charge", async () => {

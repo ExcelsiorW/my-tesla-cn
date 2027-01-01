@@ -7,11 +7,12 @@ const maximumActivities = 2_000;
 
 export function parkingAnalysisQuery(
   sql: postgres.Sql,
-  options: { carId: number; now: Date },
+  options: { carId: number; now: Date; lookbackDays?: number },
 ) {
-  const since = new Date(options.now.getTime() - 90 * dayMs).toISOString();
+  const days = Math.min(120, Math.max(90, options.lookbackDays ?? 90));
+  const since = new Date(options.now.getTime() - days * dayMs).toISOString();
   const activitySince = new Date(
-    options.now.getTime() - 97 * dayMs,
+    options.now.getTime() - (days + 7) * dayMs,
   ).toISOString();
   const until = options.now.toISOString();
   const positionCondition = sql`
@@ -101,7 +102,13 @@ export function parkingAnalysisQuery(
       g.end_level::int as "endLevel",
       coalesce(s.asleep, 0)::float8 as "asleepS",
       coalesce(s.offline, 0)::float8 as "offlineS",
-      coalesce(s.online, 0)::float8 as "onlineS"
+      coalesce(s.online, 0)::float8 as "onlineS",
+      (select p.outside_temp::float8 from positions p
+        where p.car_id = ${options.carId} and p.outside_temp is not null
+          and p.date >= g.start_date - interval '15 minutes'
+          and p.date <= g.start_date + interval '15 minutes'
+        order by abs(extract(epoch from p.date - g.start_date)), p.id desc
+        limit 1) as "outsideC"
     from gaps g
     cross join lateral (
       with intersections as (

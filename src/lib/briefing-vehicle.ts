@@ -1,5 +1,6 @@
 import type { BriefingCard } from "./app/contract";
-import { batteryCapacity, type CapacityPoint } from "./insights";
+import { sameBatteryReference } from "./battery-history";
+import type { BatteryCapacity } from "./insights";
 import type { ReportWindow } from "./briefing-period";
 import { metric } from "./briefing";
 import type { Formatter } from "./format";
@@ -172,7 +173,7 @@ export function parkingCard(
 export function periodObservations(
   window: ReportWindow,
   parking: ParkingAnalysis,
-  history: { capacity: CapacityPoint[]; usableKwhNew: number | null } | null,
+  history: BatteryCapacity[] | null,
   f: Formatter,
 ): string[] {
   const notes: string[] = [];
@@ -191,10 +192,7 @@ export function periodObservations(
     );
   if (!history) return notes;
   const before = (date: Date) =>
-    batteryCapacity(
-      history.capacity.filter((point) => point.at < date),
-      history.usableKwhNew,
-    );
+    history.findLast((estimate) => estimate.lastAt < date);
   const start = before(window.start);
   const end = before(window.end);
   if (
@@ -202,8 +200,7 @@ export function periodObservations(
     end &&
     start.healthPercent !== null &&
     end.healthPercent !== null &&
-    start.reference !== "provisional" &&
-    start.referenceKwh === end.referenceKwh &&
+    sameBatteryReference(start, end) &&
     end.lastAt >= window.start
   ) {
     notes.push(

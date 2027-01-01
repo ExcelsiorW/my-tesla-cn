@@ -16,6 +16,7 @@ import {
   type PushTicket,
 } from "./devices";
 import { checkAlerts, type CarAlert, type ConnectedWatch } from "./events";
+import { recordNativeCharge } from "./native-delivery";
 
 const expoPushUrl = "https://exp.host/--/api/v2/push/send";
 const tickMs = 60_000;
@@ -52,9 +53,11 @@ export function deliver(
   messages: PushMessage[],
   devices: PushDevice[],
   connection?: AbortSignal,
+  onAccepted?: (message: PushMessage) => void,
 ): Promise<boolean> {
   return deliverBatches(messages, devices, {
     connection,
+    onAccepted,
     activeSessions,
     readRegistrations,
     send,
@@ -75,7 +78,16 @@ async function sendAlerts(
 ): Promise<void> {
   try {
     const signedIn = await readDevices();
-    await deliver(alertMessages(signedIn, carId, alerts), signedIn, connection);
+    await deliver(
+      alertMessages(signedIn, carId, alerts),
+      signedIn,
+      connection,
+      (message) => {
+        const device = signedIn.find((entry) => entry.token === message.to);
+        if (message.data.event === "charging-stopped" && device?.sessionId)
+          recordNativeCharge(carId, device.sessionId, Date.now());
+      },
+    );
   } catch (error) {
     logError(error);
   }

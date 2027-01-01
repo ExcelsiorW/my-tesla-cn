@@ -24,6 +24,7 @@
 
 ## What you can explore
 
+- **Detailed insights** — Inspect the charges behind a battery estimate, compare similar records across software updates and [analyze your commute](docs/decisions/0057-commute-analysis.md). [Custom alerts](docs/mobile.md#push-alerts) start disabled.
 - **Driving reports** — Open Overview or Stats to [compare days, weeks and months](docs/decisions/0053-calendar-briefings.md). Select a day to see its figures. Save an image on the web or share a summary from the phone.
 - **Personalized range and parked drain** — Estimate remaining distance from the last 90 days of driving. Compare parked losses with earlier stops and see sleep and offline time separately.
 - **Drives** — Review each day’s routes and stops, or pick a date range for a report. Export a drive as a GPX track or download drives and charges as CSV files.

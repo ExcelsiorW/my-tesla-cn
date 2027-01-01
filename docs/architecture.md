@@ -93,6 +93,10 @@ With `MQTT_URL` set, the server also starts a push watcher at boot. It compares 
 
 Account preferences affect queries and presentation. For example, hidden maps skip route queries. Web pages use `getWebFormatter()` and `getT()`. The app API uses `getFormatter()`. A Settings action writes the account's preferences and calls `updateTag()` so the next render reads the new values. The demo stores preferences in a cookie. TeslaMate stays read-only. See [decision 0004](decisions/0004-saved-settings.md).
 
+## Detailed analysis
+
+Battery evidence extends the shared capacity estimator. Each firmware comparison clips the requested window at adjacent installations and matches four independent sets of records. [Commute analysis](decisions/0057-commute-analysis.md) resolves the selected drive in the same SQL relation as frequent routes. The web and app use the same formatted results. The custom alert watcher runs alongside the existing push watcher and rechecks delivery eligibility. Commute and rule writes use the private, serialized JSON store in the dashboard data directory. TeslaMate access remains read-only.
+
 ## Runtime and deployment
 
 The `Dockerfile` builds a Next.js standalone server on `node:24-bookworm-slim`. It runs as an unprivileged user on port 3000, keeps the saved settings, `auth.sqlite`, and `history.sqlite` in `/data`, checks `/api/health`, and holds `reset-password.mjs` for a lost password. The container joins the Docker network of the TeslaMate database. A reverse proxy or a tunnel with HTTPS sits in front of it. [Installation](installation.md) gives the methods, and `.github/workflows/image.yml` publishes the image to GitHub Container Registry on each version tag.

@@ -5,6 +5,14 @@ import {
   assessIdlePower,
 } from "../assessment";
 import type { BatteryCapacityPoint } from "../battery-capacity-sql";
+import { batteryEvidence } from "../battery-evidence";
+import {
+  batteryChartChoices,
+  batteryChartRows,
+  batteryEvidenceView,
+} from "../battery-evidence-view";
+import type { BatteryChargingContext } from "../battery-context-sql";
+import type { batteryHistoricalEstimates } from "../battery-history";
 import type { BatteryNow, BatteryTotals } from "../battery-data";
 import {
   batteryFigures,
@@ -32,10 +40,13 @@ import {
 import { buildChart } from "./chart";
 import type { InsightPage, ShareColor } from "./contract";
 import { chartBlock, panel, periodChoices, periodLabel } from "./panels";
+import { spokenLabel } from "./spoken";
 import { appStat, appValue, noRecordCell, statsWithValue } from "./values";
 
 export type BatteryInput = {
   capacity: BatteryCapacityPoint[];
+  historical?: ReturnType<typeof batteryHistoricalEstimates>;
+  chargingContext?: BatteryChargingContext | null;
   latest: BatteryNow;
   totals: BatteryTotals;
   levels: { level: number; seconds: number }[];
@@ -91,9 +102,16 @@ export function batteryPage(
     capacity.at(-1)?.odometerKm ?? null,
     f,
   );
+  const evidence = batteryEvidence(
+    capacity,
+    input.usableKwhNew,
+    now,
+    input.historical,
+  );
+  const evidenceView = batteryEvidenceView(evidence, f, input.chargingContext);
+  const chartChoices = batteryChartChoices(f);
   const series = capacity.map((point) => ({
     at: point.at.getTime(),
-    kwh: Math.round(point.kwh * 10) / 10,
     range: Math.round(f.distanceValue(point.rangeKm) ?? 0),
   }));
   const shares = levelShares(
@@ -173,27 +191,89 @@ export function batteryPage(
         period: false,
         panels: [
           panel(
+            f.t("Why is this the estimate?"),
+            [
+              ...evidenceView.notes.map((text) => ({
+                kind: "note" as const,
+                text,
+              })),
+              evidenceView.sampleNote !== null && {
+                kind: "note",
+                role: "body",
+                text: evidenceView.sampleNote,
+              },
+              evidenceView.samples.length > 0 && {
+                kind: "records",
+                rows: evidenceView.samples.map((row, index) => ({
+                  key: String(row.id ?? index),
+                  rank: null,
+                  title: row.title,
+                  badge: null,
+                  value: row.value,
+                  detail: row.detail,
+                  note: row.note || null,
+                  bar: null,
+                  target: row.id ? { kind: "charge", id: row.id } : null,
+                  links: [],
+                  spokenLabel: spokenLabel(
+                    [row.title, row.value, row.detail, row.note],
+                    f.language,
+                  ),
+                })),
+              },
+            ],
+            null,
+            f.t,
+          ),
+          panel(
             f.t("Capacity (kWh)"),
             [
-              chartBlock(
-                buildChart({
-                  title: f.t("Capacity"),
-                  rows: series,
-                  xKey: "at",
-                  xFormat: "day",
-                  style,
-                  series: [
-                    {
-                      key: "kwh",
-                      label: f.t("Capacity"),
-                      unit: "kWh",
-                      color: "chart1",
-                      kind: "area",
-                      digits: 1,
-                    },
-                  ],
-                }),
-              ),
+              evidence.history.length > 1 && {
+                kind: "chart-options",
+                axisLabel: f.t("Horizontal axis"),
+                temperatureLabel: f.t("Outside temperature"),
+                ...chartChoices,
+                empty: f.t(
+                  "Not enough matching records or odometer readings for this chart.",
+                ),
+                charts: chartChoices.axes.flatMap((axis) =>
+                  chartChoices.temperatures.map((temperature) => ({
+                    axis: axis.id,
+                    temperature: temperature.id,
+                    chart: buildChart({
+                      title: f.t("Capacity"),
+                      rows: batteryChartRows(
+                        evidence,
+                        f,
+                        axis.id,
+                        temperature.id,
+                      ),
+                      xKey: "x",
+                      xFormat: axis.id === "date" ? "day" : "number",
+                      xUnit:
+                        axis.id === "distance" ? f.units.distance : undefined,
+                      style,
+                      series: [
+                        {
+                          key: "kwh",
+                          label: f.t("Capacity"),
+                          unit: "kWh",
+                          color: "chart1",
+                          kind: "area",
+                          digits: 1,
+                        },
+                      ],
+                    }),
+                  })),
+                ),
+              },
+              evidence.history.length > 1 && {
+                kind: "note",
+                role: "caption",
+                text: f.t(
+                  "Temperature filters estimated points; each estimate still uses all qualifying charges available at that time.",
+                ),
+              },
             ],
             f.t("Estimated after each long charge"),
             f.t,
