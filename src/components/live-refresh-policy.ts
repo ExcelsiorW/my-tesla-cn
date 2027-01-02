@@ -51,3 +51,30 @@ export function timelineRefreshSchedule(
   const intervalMs = refreshInterval(refresh);
   return intervalMs === null ? null : { intervalMs, rolloverAt };
 }
+
+export type LiveRefreshEnvironment = {
+  isVisible: () => boolean;
+  setInterval: (callback: () => void, ms: number) => unknown;
+  clearInterval: (handle: unknown) => void;
+  addVisibilityListener: (callback: () => void) => void;
+  removeVisibilityListener: (callback: () => void) => void;
+  refresh: () => void;
+};
+
+export function startLiveRefresh(
+  intervalMs: number,
+  state: LiveStreamState,
+  env: LiveRefreshEnvironment,
+): () => void {
+  const period = liveRefreshInterval(intervalMs, state);
+  if (period === null) return () => {};
+  const tick = () => {
+    if (env.isVisible()) env.refresh();
+  };
+  const timer = env.setInterval(tick, period);
+  env.addVisibilityListener(tick);
+  return () => {
+    env.clearInterval(timer);
+    env.removeVisibilityListener(tick);
+  };
+}

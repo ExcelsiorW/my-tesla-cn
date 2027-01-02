@@ -70,6 +70,12 @@ export async function request(
     stop(new ApiError(t(networkMessage)));
   }, options.timeoutMs ?? timeoutMs);
   const wait = <T>(work: Promise<T>) => Promise.race([work, interrupted]);
+  const interruptError = (error: unknown): Error => {
+    if (cancelled || external?.aborted) return abortError();
+    if (timedOut) return new ApiError(t(networkMessage));
+    if (error instanceof ApiError) return error;
+    return new ApiError(t(networkMessage));
+  };
   try {
     let response: Response;
     try {
@@ -92,10 +98,7 @@ export async function request(
         }),
       );
     } catch (error) {
-      if (cancelled || external?.aborted) throw abortError();
-      if (timedOut) throw new ApiError(t(networkMessage));
-      if (error instanceof ApiError) throw error;
-      throw new ApiError(t(networkMessage));
+      throw interruptError(error);
     }
     if (cancelled || external?.aborted) throw abortError();
     if (response.status === 401 && connection.token) {
@@ -104,36 +107,43 @@ export async function request(
       );
     }
     const contentType = response.headers.get("content-type");
-    let message: string | null = null;
-    let payload: unknown = null;
-    if (response.ok) {
-      if (response.status !== 204) {
-        try {
-          payload = await wait(response.json());
-        } catch (error) {
-          if (cancelled || external?.aborted) throw abortError();
-          if (timedOut) throw new ApiError(t(networkMessage));
-          throw error;
-        }
-      }
-    } else {
+    if (response.status === 204) return null;
+    if (!response.ok) {
+      let message: string | null = null;
       try {
         message = await wait(serverMessage(response));
-      } catch {
-        if (cancelled || external?.aborted) throw abortError();
-        if (timedOut) throw new ApiError(t(networkMessage));
-        message = null;
+      } catch (error) {
+        throw interruptError(error);
       }
+      if (cancelled || external?.aborted) throw abortError();
+      if (timedOut) throw new ApiError(t(networkMessage));
+      const problem = responseProblem(
+        response.status,
+        contentType,
+        message,
+        language,
+      );
+      if (problem) throw new ApiError(t(problem));
+      return null;
+    }
+    if (!contentType?.includes("application/json")) {
+      const problem = responseProblem(
+        response.status,
+        contentType,
+        null,
+        language,
+      );
+      if (problem) throw new ApiError(t(problem));
+    }
+    let payload: unknown;
+    try {
+      payload = await wait(response.json());
+    } catch (error) {
+      throw interruptError(error);
     }
     if (cancelled || external?.aborted) throw abortError();
-    const problem = responseProblem(
-      response.status,
-      contentType,
-      message,
-      language,
-    );
-    if (problem) throw new ApiError(t(problem));
-    return response.status === 204 ? null : payload;
+    if (timedOut) throw new ApiError(t(networkMessage));
+    return payload;
   } finally {
     clearTimeout(timer);
     external?.removeEventListener("abort", onAbort);

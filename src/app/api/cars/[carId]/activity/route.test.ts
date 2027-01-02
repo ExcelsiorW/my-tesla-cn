@@ -15,6 +15,7 @@ const state = {
     view: ReturnType<typeof liveView>;
   } | null,
   stored: null as unknown,
+  storedByUser: {} as Record<string, unknown>,
   liveCalls: 0,
   postgresCalls: 0,
   cookieValue: undefined as string | undefined,
@@ -54,7 +55,8 @@ mock.module("@/lib/live/live", () => ({
   },
 }));
 mock.module("@/lib/preferences-store", () => ({
-  readUserPreferences: async () => state.stored,
+  readUserPreferences: async (user: string) =>
+    user in state.storedByUser ? state.storedByUser[user] : state.stored,
 }));
 mock.module("@/lib/database", () => ({
   database: () => denyPostgres(),
@@ -98,6 +100,7 @@ beforeEach(() => {
   state.signedIn = null;
   state.live = null;
   state.stored = null;
+  state.storedByUser = {};
   state.liveCalls = 0;
   state.postgresCalls = 0;
   state.cookieValue = undefined;
@@ -149,6 +152,37 @@ describe("GET /api/cars/[carId]/activity", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).activity).toBeNull();
     expect(state.liveCalls).toBe(0);
+    expect(state.postgresCalls).toBe(0);
+  });
+
+  test("falls back to the owner preferences when the viewer has none", async () => {
+    state.signedIn = {
+      session: { id: "s1" },
+      user: { email: "driver@example.com", name: "Driver" },
+    };
+    state.storedByUser = { owner: { overview: { live: false } } };
+    state.live = liveFeed();
+    const response = await request();
+    expect(response.status).toBe(200);
+    expect((await response.json()).activity).toBeNull();
+    expect(state.liveCalls).toBe(0);
+    expect(state.postgresCalls).toBe(0);
+  });
+
+  test("keeps personal preferences ahead of the owner preferences", async () => {
+    state.signedIn = {
+      session: { id: "s1" },
+      user: { email: "driver@example.com", name: "Driver" },
+    };
+    state.storedByUser = {
+      "driver@example.com": { overview: { live: true } },
+      owner: { overview: { live: false } },
+    };
+    state.live = liveFeed();
+    const response = await request();
+    expect(response.status).toBe(200);
+    expect((await response.json()).activity).not.toBeNull();
+    expect(state.liveCalls).toBe(1);
     expect(state.postgresCalls).toBe(0);
   });
 

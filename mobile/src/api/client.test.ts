@@ -178,6 +178,78 @@ describe("mobile request cancellation and timeouts", () => {
     expect((error as Error).name).toBe("ApiError");
   });
 
+  test("keeps the proxy login ApiError for a 200 HTML page", async () => {
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        new Response("<html><body>Sign in to proxy</body></html>", {
+          status: 200,
+          headers: { "content-type": "text/html; charset=utf-8" },
+        }),
+      )) as unknown as typeof fetch;
+    const error = await failure(request(connection, "/api/cars.json"));
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as Error).name).toBe("ApiError");
+    expect((error as Error).message).toContain("login page");
+  });
+
+  test("maps a broken JSON body stream to ApiError", async () => {
+    const broken = new ReadableStream({
+      start(controller) {
+        controller.enqueue(new TextEncoder().encode('{"cars": ['));
+        controller.error(new TypeError("terminated"));
+      },
+    });
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        new Response(broken, {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        }),
+      )) as unknown as typeof fetch;
+    const error = await failure(request(connection, "/api/cars.json"));
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as Error).name).toBe("ApiError");
+    expect((error as Error).message).toContain("did not answer");
+  });
+
+  test("parses valid JSON, keeps cancellation and 401 order in races", async () => {
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        jsonResponse({ cars: [{ id: 1, name: "Demo", model: "Model 3" }] }),
+      )) as unknown as typeof fetch;
+    const controller = new AbortController();
+    expect(
+      await request(connection, "/api/cars.json", {
+        signal: controller.signal,
+      }),
+    ).toEqual({ cars: [{ id: 1, name: "Demo", model: "Model 3" }] });
+
+    const aborting = new AbortController();
+    globalThis.fetch = ((_input: unknown, init?: { signal?: AbortSignal }) =>
+      new Promise((_, reject) => {
+        init?.signal?.addEventListener("abort", () =>
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+        );
+      })) as unknown as typeof fetch;
+    const racing = request(connection, "/api/cars.json", {
+      signal: aborting.signal,
+      timeoutMs: 5,
+    });
+    aborting.abort();
+    expect(((await failure(racing)) as Error).name).toBe("AbortError");
+
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        jsonResponse({ error: "Sign in." }, 401),
+      )) as unknown as typeof fetch;
+    const signedOut = await failure(
+      request(connection, "/api/cars.json", {
+        signal: new AbortController().signal,
+      }),
+    );
+    expect(signedOut).toBeInstanceOf(SignedOutError);
+  });
+
   test("returns parsed JSON and handles empty responses", async () => {
     globalThis.fetch = (() =>
       Promise.resolve(jsonResponse({ cars: [] }))) as unknown as typeof fetch;

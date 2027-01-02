@@ -72,82 +72,83 @@ describe("edgesKey", () => {
   });
 });
 
+function bucketCache(carId: number) {
+  const cache = new Map<string, Promise<LevelTrendPoint[]>>();
+  return (from: Date) => {
+    const key = `${carId}:${cacheBucketKey(from)}`;
+    let entry = cache.get(key);
+    if (!entry) {
+      const since = cacheWindowSince(cacheBucketKey(from));
+      entry = (async () => [
+        ...(await chargeLevelTrendQuery(sql, carId, since)),
+      ])();
+      cache.set(key, entry);
+    }
+    return entry;
+  };
+}
+
 describe("minute snapshots for heavy position aggregations", () => {
-  test("serves the prewarmed snapshot for the same bucket and refreshes on the next minute", async () => {
-    const cache = new Map<string, Promise<LevelTrendPoint[]>>();
-    const load = (carId: number, from: Date) => {
-      const key = `${carId}:${cacheBucketKey(from)}`;
-      let entry = cache.get(key);
-      if (!entry) {
-        entry = (async () => [
-          ...(await chargeLevelTrendQuery(
-            sql,
-            carId,
-            cacheWindowSince(cacheBucketKey(from)),
-          )),
-        ])();
-        cache.set(key, entry);
-      }
-      return entry;
-    };
-    const first = await load(1, new Date("2026-10-01T00:00:10Z"));
+  test("keeps same-bucket updates hidden and shows new and corrected rows in the next window", async () => {
+    const load = bucketCache(1);
+    const first = await load(new Date("2026-10-01T00:00:10Z"));
     expect(first.map((row) => row.level)).toEqual([80, 60]);
     await db.exec(`
       insert into positions
         (id, car_id, date, latitude, longitude, battery_level,
          usable_battery_level, ideal_battery_range_km, rated_battery_range_km,
          outside_temp) values
-        (3, 1, '2026-10-01 00:00:45', 10, 20, 20, 20, 100, 90, 5);
+        (3, 1, '2026-10-01 00:02:10', 10, 20, 50, 50, 250, 230, 15),
+        (4, 1, '2026-10-01 00:02:20', 10, 20, 40, 40, 200, 180, 15);
     `);
-    const sameBucket = await load(1, new Date("2026-10-01T00:00:55Z"));
-    expect(sameBucket).toBe(first);
-    const freshQuery = await chargeLevelTrendQuery(
+    const sameFirst = await load(new Date("2026-10-01T00:00:55Z"));
+    expect(sameFirst).toBe(first);
+    expect(sameFirst.map((row) => row.level)).toEqual([80, 60]);
+    const freshFirst = await chargeLevelTrendQuery(
       sql,
       1,
       cacheWindowSince(cacheBucketKey(new Date("2026-10-01T00:00:55Z"))),
     );
-    expect(freshQuery.map((row) => row.level)).toEqual([80, 60, 20]);
+    expect(freshFirst.map((row) => row.level)).toEqual([80, 60, 50, 40]);
+
+    const second = await load(new Date("2026-10-01T00:01:05Z"));
+    expect(second.map((row) => row.level)).toEqual([50, 40]);
     await db.exec(`
+      update positions set battery_level = 45, usable_battery_level = 45
+        where id = 4;
       insert into positions
         (id, car_id, date, latitude, longitude, battery_level,
          usable_battery_level, ideal_battery_range_km, rated_battery_range_km,
          outside_temp) values
-        (4, 1, '2026-10-01 00:01:10', 10, 20, 50, 50, 250, 230, 15);
+        (5, 1, '2026-10-01 00:02:30', 10, 20, 30, 30, 150, 130, 15);
     `);
-    const prewarmed = await load(1, new Date("2026-10-01T00:01:05Z"));
-    expect(prewarmed.map((row) => row.level)).toEqual([50]);
-    await db.exec("update positions set battery_level = 55 where id = 4");
-    const sameUpdatedBucket = await load(1, new Date("2026-10-01T00:01:40Z"));
-    expect(sameUpdatedBucket).toBe(prewarmed);
-    expect(sameUpdatedBucket.map((row) => row.level)).toEqual([50]);
-    await db.exec(`
-      insert into positions
-        (id, car_id, date, latitude, longitude, battery_level,
-         usable_battery_level, ideal_battery_range_km, rated_battery_range_km,
-         outside_temp) values
-        (5, 1, '2026-10-01 00:02:10', 10, 20, 70, 70, 350, 330, 25);
-    `);
-    const nextMinute = await load(1, new Date("2026-10-01T00:02:00Z"));
-    expect(nextMinute.map((row) => row.level)).toEqual([70]);
-    expect(nextMinute).not.toBe(prewarmed);
+    const sameSecond = await load(new Date("2026-10-01T00:01:40Z"));
+    expect(sameSecond).toBe(second);
+    expect(sameSecond.map((row) => row.level)).toEqual([50, 40]);
+    const freshSecond = await chargeLevelTrendQuery(
+      sql,
+      1,
+      cacheWindowSince(cacheBucketKey(new Date("2026-10-01T00:01:40Z"))),
+    );
+    expect(freshSecond.map((row) => row.level)).toEqual([50, 45, 30]);
+
+    const next = await load(new Date("2026-10-01T00:02:00Z"));
+    expect(next.map((row) => row.level)).toEqual([50, 45, 30]);
+    expect(next).not.toBe(second);
   });
 
-  test("keeps empty results and separates range kinds", async () => {
-    expect([
-      ...(await chargeLevelTrendQuery(
-        sql,
-        2,
-        cacheWindowSince(cacheBucketKey(new Date("2026-10-01T00:00:00Z"))),
-      )),
-    ]).toEqual([]);
+  test("keeps empty results, cars and range kinds apart", async () => {
+    expect([...(await chargeLevelTrendQuery(sql, 2, new Date(0)))]).toEqual([]);
     const since = cacheWindowSince(
-      cacheBucketKey(new Date("2026-10-01T00:00:00Z")),
+      cacheBucketKey(new Date("2026-10-01T00:02:00Z")),
     );
     const rated = await projectedRangesQuery(sql, 1, since, "rated");
     const ideal = await projectedRangesQuery(sql, 1, since, "ideal");
     expect(rated.byTemperature.length).toBeGreaterThan(0);
-    expect(rated.byTemperature[0].rangeKm).not.toBe(
-      ideal.byTemperature[0].rangeKm,
+    expect(rated.byTemperature[0]?.rangeKm).not.toBe(
+      ideal.byTemperature[0]?.rangeKm,
     );
+    const rows = await chargeLevelTrendQuery(sql, 1, since);
+    expect(rows.map((row) => row.level)).toEqual([50, 45, 30]);
   });
 });

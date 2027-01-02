@@ -18,9 +18,13 @@ async function livePreference(viewer: string | null): Promise<boolean> {
       readPreferencesCookie(jar.get(preferencesCookieName)?.value),
     ).overview.live;
   }
-  if (!viewer) return true;
-  const stored = await readUserPreferences(viewer).catch(() => null);
-  return parsePreferences(stored).overview.live;
+  if (viewer) {
+    for (const key of [viewer, "owner"]) {
+      const stored = await readUserPreferences(key).catch(() => null);
+      if (stored !== null) return parsePreferences(stored).overview.live;
+    }
+  }
+  return parsePreferences(null).overview.live;
 }
 
 export async function GET(

@@ -93,15 +93,18 @@ export async function overviewBrief(
   inputs: OverviewBriefInputs = {},
 ) {
   const { t } = f;
+  const capacity =
+    inputs.capacityKwh !== undefined
+      ? inputs.capacityKwh
+      : existing
+        ? nowKwh(existing)
+        : getRangeKind().then((kind) => overviewCapacity(carId, kind));
   const forecast = await prediction(
     carId,
     snapshot,
     now,
     10,
-    inputs.capacityKwh ??
-      (existing
-        ? nowKwh(existing)
-        : getRangeKind().then((kind) => overviewCapacity(carId, kind))),
+    capacity,
     inputs.drives,
   );
   const parts: string[] = [];

@@ -3,8 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import {
-  liveRefreshInterval,
   liveRefreshRolloverDelay,
+  startLiveRefresh,
 } from "./live-refresh-policy";
 import { useLiveStreamState } from "./live-stream-context";
 
@@ -19,20 +19,20 @@ export function LiveRefresh({
 }) {
   const router = useRouter();
   const state = useLiveStreamState(carId);
-  const period = liveRefreshInterval(intervalMs, state);
 
   useEffect(() => {
-    if (period === null) return;
-    const refresh = () => {
-      if (document.visibilityState === "visible") router.refresh();
-    };
-    const timer = setInterval(refresh, period);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [router, period]);
+    return startLiveRefresh(intervalMs, state, {
+      isVisible: () => document.visibilityState === "visible",
+      setInterval: (callback, ms) => setInterval(callback, ms),
+      clearInterval: (handle) =>
+        clearInterval(handle as ReturnType<typeof setInterval>),
+      addVisibilityListener: (callback) =>
+        document.addEventListener("visibilitychange", callback),
+      removeVisibilityListener: (callback) =>
+        document.removeEventListener("visibilitychange", callback),
+      refresh: () => router.refresh(),
+    });
+  }, [intervalMs, router, state]);
 
   useEffect(() => {
     const delay = liveRefreshRolloverDelay(rolloverAt, Date.now());

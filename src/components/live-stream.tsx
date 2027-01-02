@@ -2,6 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import {
+  initialLiveStreamSnapshot,
+  reduceLiveStream,
+  type LiveStreamAction,
+} from "./live-stream-machine";
 import { useLiveStreamReporter } from "./live-stream-context";
 
 const minimumGapMs = 2_000;
@@ -11,37 +16,32 @@ export function LiveStream({ carId }: { carId: number }) {
   const report = useLiveStreamReporter();
 
   useEffect(() => {
-    report(carId, "disconnected");
-    const source = new EventSource(`/api/cars/${carId}/live`);
+    let snapshot = initialLiveStreamSnapshot;
     let last = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    let dropped = false;
     const refresh = () => {
-      timer = undefined;
+      if (timer) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
       if (document.visibilityState !== "visible") return;
       last = Date.now();
       router.refresh();
     };
-    const onOpen = () => {
-      if (!dropped) return;
-      dropped = false;
-      refresh();
+    const dispatch = (action: LiveStreamAction) => {
+      const result = reduceLiveStream(snapshot, action);
+      snapshot = result.snapshot;
+      if (result.report !== null) report(carId, result.report);
+      if (result.refresh) refresh();
     };
-    const onStatus = (event: Event) => {
-      try {
-        const parsed: unknown = JSON.parse(
-          (event as MessageEvent<string>).data,
-        );
-        if (
-          parsed &&
-          typeof parsed === "object" &&
-          "connected" in parsed &&
-          typeof parsed.connected === "boolean"
-        ) {
-          report(carId, parsed.connected ? "mqtt-live" : "sse-only");
-        }
-      } catch {}
-    };
+    dispatch({ type: "start" });
+    const source = new EventSource(`/api/cars/${carId}/live`);
+    const onOpen = () => dispatch({ type: "open" });
+    const onStatus = (event: Event) =>
+      dispatch({
+        type: "status",
+        data: (event as MessageEvent<string>).data,
+      });
     const onChange = () => {
       if (timer) return;
       timer = setTimeout(
@@ -49,10 +49,7 @@ export function LiveStream({ carId }: { carId: number }) {
         Math.max(0, last + minimumGapMs - Date.now()),
       );
     };
-    const onError = () => {
-      dropped = true;
-      report(carId, "disconnected");
-    };
+    const onError = () => dispatch({ type: "error" });
     source.addEventListener("open", onOpen);
     source.addEventListener("status", onStatus);
     source.addEventListener("change", onChange);
@@ -64,6 +61,7 @@ export function LiveStream({ carId }: { carId: number }) {
       source.removeEventListener("error", onError);
       source.close();
       clearTimeout(timer);
+      snapshot = reduceLiveStream(snapshot, { type: "stop" }).snapshot;
       report(carId, null);
     };
   }, [carId, report, router]);

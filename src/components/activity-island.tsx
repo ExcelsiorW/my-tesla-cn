@@ -8,6 +8,11 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChargeCountdown } from "@/components/charge-countdown";
 import {
+  activityResponseAction,
+  activitySource,
+} from "@/components/activity-island-state";
+import { useLiveStreamStatus } from "@/components/live-stream-context";
+import {
   formatIslandActivity,
   type RawIslandActivity,
   type SerializedIslandActivity,
@@ -39,7 +44,10 @@ type ActivityResponse = {
   renderedAt: number;
 };
 
-type PolledActivity = ActivityResponse & { carId: number };
+type PolledActivity = ActivityResponse & {
+  carId: number;
+  generation: number;
+};
 
 function ProgressRing({ percent }: { percent: number }) {
   return (
@@ -125,11 +133,20 @@ export function ActivityIsland({
   renderedAt: number;
 }) {
   const t = useT();
+  const { state: streamState, generation } = useLiveStreamStatus(carId);
+  const mqttOffline = streamState === "sse-only";
+  const [initialGeneration] = useState(generation);
   const [polled, setPolled] = useState<PolledActivity | null>(null);
   const [signedOut, setSignedOut] = useState(false);
 
   useEffect(() => {
-    if (!liveEnabled || refreshMs === null || refreshMs <= 0 || signedOut) {
+    if (
+      !liveEnabled ||
+      refreshMs === null ||
+      refreshMs <= 0 ||
+      signedOut ||
+      mqttOffline
+    ) {
       return;
     }
     const period = Math.max(refreshMs, minimumRefreshMs);
@@ -147,16 +164,33 @@ export function ActivityIsland({
           signal: current.signal,
           cache: "no-store",
         });
-        if (response.status === 401) {
-          controller?.abort();
-          if (active && id === sequence) setSignedOut(true);
+        const action = activityResponseAction({
+          active,
+          requestId: id,
+          latestRequestId: sequence,
+          status: response.status,
+          ok: response.ok,
+        });
+        if (action === "ignore" || action === "skip") return;
+        if (action === "signed-out") {
+          current.abort();
+          setSignedOut(true);
           return;
         }
-        if (!response.ok) return;
+        if (action === "empty") {
+          setPolled({
+            carId,
+            generation,
+            activity: null,
+            renderedAt: Date.now(),
+          });
+          return;
+        }
         const payload = (await response.json()) as ActivityResponse;
         if (!active || id !== sequence) return;
         setPolled({
           carId,
+          generation,
           activity: payload.activity ?? null,
           renderedAt:
             typeof payload.renderedAt === "number"
@@ -170,6 +204,7 @@ export function ActivityIsland({
     };
     const timer = setInterval(() => void load(), period);
     document.addEventListener("visibilitychange", onVisibility);
+    void load();
     return () => {
       active = false;
       sequence += 1;
@@ -177,15 +212,20 @@ export function ActivityIsland({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [carId, liveEnabled, refreshMs, signedOut]);
+  }, [carId, generation, liveEnabled, refreshMs, signedOut, mqttOffline]);
 
-  const current =
-    polled && polled.carId === carId
-      ? polled
-      : { activity: initialActivity, renderedAt };
-  const source = signedOut ? null : current.activity;
-  const activity = source
-    ? formatIslandActivity(source, { distance, numberStyle, t })
+  const current = activitySource({
+    carId,
+    generation,
+    initialGeneration,
+    initialActivity,
+    renderedAt,
+    polled,
+    signedOut,
+    mqttOffline,
+  });
+  const activity = current.activity
+    ? formatIslandActivity(current.activity, { distance, numberStyle, t })
     : null;
 
   const label =
