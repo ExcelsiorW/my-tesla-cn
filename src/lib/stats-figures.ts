@@ -6,7 +6,7 @@ import type {
   PressurePoint,
   SoftwareUpdate,
   StatsBucket,
-} from "./stats-data";
+} from "./stats-types";
 
 const dayMs = 86_400_000;
 const shortestScatterKm = 3;

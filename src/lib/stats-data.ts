@@ -1,11 +1,28 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 import { connection } from "next/server";
+import type postgres from "postgres";
 import { cache } from "react";
+import {
+  cacheBucketKey,
+  cacheWindowSince,
+  edgesKey,
+  parseEdgesKey,
+} from "./cache-bucket";
 import { chargeSessions } from "./charge-sessions";
 import { database } from "./database";
 import { rangeColumn, type RangeKind } from "./range-columns";
 import type { SpeedBandRow } from "./speed-bands";
 import { softwareUpdateLimit } from "./stats-figures";
+import type {
+  BucketUnit,
+  ChargeTotals,
+  DriveTotals,
+  EfficiencyPoint,
+  PressurePoint,
+  SoftwareUpdate,
+  StatsBucket,
+} from "./stats-types";
 import { slowLeaks, type SlowLeak } from "./tire-leak";
 import type { OdometerPoint } from "./trends";
 import { odometerTrendQuery } from "./trends-sql";
@@ -18,55 +35,15 @@ import {
 import { getEfficiencyRangeKind, getPlaceStyle } from "./viewer";
 import { sinceOf, untilOf } from "./time-bounds";
 
-export type BucketUnit = "day" | "week" | "month";
-
-export type StatsBucket = {
-  at: Date;
-  distanceKm: number;
-  minutes: number;
-  usedKwh: number;
-  chargedKwh: number;
-  cost: number | null;
-  outsideC: number | null;
-  cabinC: number | null;
-};
-
-export type DriveTotals = {
-  drives: number;
-  distanceKm: number;
-  minutes: number;
-  usedKwh: number;
-  speedMaxKmh: number | null;
-  longestKm: number | null;
-};
-
-export type ChargeTotals = {
-  sessions: number;
-  addedKwh: number;
-  cost: number | null;
-  estimatedCosts: number;
-};
-
-export type EfficiencyPoint = {
-  temperature: number;
-  distanceKm: number;
-  usedKwh: number;
-};
-
-export type PressurePoint = {
-  at: Date;
-  frontLeft: number | null;
-  frontRight: number | null;
-  rearLeft: number | null;
-  rearRight: number | null;
-};
-
-export type SoftwareUpdate = {
-  id?: number;
-  version: string;
-  startAt: Date;
-  endAt: Date | null;
-};
+export type {
+  BucketUnit,
+  ChargeTotals,
+  DriveTotals,
+  EfficiencyPoint,
+  PressurePoint,
+  SoftwareUpdate,
+  StatsBucket,
+} from "./stats-types";
 
 export type LongDrive = {
   id: number;
@@ -302,6 +279,49 @@ export const driveStarts = cache(
   },
 );
 
+function pressureTrendQuery(
+  sql: postgres.Sql,
+  carId: number,
+  from: Date | null,
+  unit: BucketUnit,
+  timeZone: string,
+) {
+  return sql<PressurePoint[]>`
+    select
+      date_trunc(
+        ${unit},
+        (date at time zone 'UTC') at time zone ${timeZone}
+      ) at time zone ${timeZone} as at,
+      avg(tpms_pressure_fl)::float8 as "frontLeft",
+      avg(tpms_pressure_fr)::float8 as "frontRight",
+      avg(tpms_pressure_rl)::float8 as "rearLeft",
+      avg(tpms_pressure_rr)::float8 as "rearRight"
+    from positions
+    where car_id = ${carId}
+      and tpms_pressure_fl is not null
+      and date >= (${sinceOf(from)}::timestamptz at time zone 'UTC')
+    group by 1
+    order by 1
+  `;
+}
+
+async function cachedPressureTrend(
+  carId: number,
+  fromKey: string,
+  unit: BucketUnit,
+  timeZone: string,
+) {
+  "use cache";
+  cacheLife("minutes");
+  return pressureTrendQuery(
+    database(),
+    carId,
+    cacheWindowSince(fromKey),
+    unit,
+    timeZone,
+  );
+}
+
 export const pressureTrend = cache(
   async (
     carId: number,
@@ -310,23 +330,7 @@ export const pressureTrend = cache(
     timeZone: string,
   ): Promise<PressurePoint[]> => {
     await connection();
-    return database()<PressurePoint[]>`
-      select
-        date_trunc(
-          ${unit},
-          (date at time zone 'UTC') at time zone ${timeZone}
-        ) at time zone ${timeZone} as at,
-        avg(tpms_pressure_fl)::float8 as "frontLeft",
-        avg(tpms_pressure_fr)::float8 as "frontRight",
-        avg(tpms_pressure_rl)::float8 as "rearLeft",
-        avg(tpms_pressure_rr)::float8 as "rearRight"
-      from positions
-      where car_id = ${carId}
-        and tpms_pressure_fl is not null
-        and date >= (${sinceOf(from)}::timestamptz at time zone 'UTC')
-      group by 1
-      order by 1
-    `;
+    return cachedPressureTrend(carId, cacheBucketKey(from), unit, timeZone);
   },
 );
 
@@ -392,6 +396,44 @@ export const longestDrives = cache(
   },
 );
 
+function speedBandRowsQuery(
+  sql: postgres.Sql,
+  carId: number,
+  from: Date | null,
+  edgesKmh: number[],
+) {
+  return sql<SpeedBandRow[]>`
+    select
+      width_bucket(speed::float8, ${edgesKmh}::float8[]) as band,
+      count(*)::int as points,
+      sum(power)::float8 as "powerSum",
+      sum(speed)::float8 as "speedSum"
+    from positions
+    where car_id = ${carId}
+      and drive_id is not null
+      and speed::float8 >= ${edgesKmh[0]}::float8
+      and power is not null
+      and date >= (${sinceOf(from)}::timestamptz at time zone 'UTC')
+    group by 1
+    order by 1
+  `;
+}
+
+async function cachedSpeedBandRows(
+  carId: number,
+  fromKey: string,
+  edges: string,
+) {
+  "use cache";
+  cacheLife("minutes");
+  return speedBandRowsQuery(
+    database(),
+    carId,
+    cacheWindowSince(fromKey),
+    parseEdgesKey(edges),
+  );
+}
+
 export const speedBandRows = cache(
   async (
     carId: number,
@@ -399,21 +441,7 @@ export const speedBandRows = cache(
     edgesKmh: number[],
   ): Promise<SpeedBandRow[]> => {
     await connection();
-    return database()<SpeedBandRow[]>`
-      select
-        width_bucket(speed::float8, ${edgesKmh}::float8[]) as band,
-        count(*)::int as points,
-        sum(power)::float8 as "powerSum",
-        sum(speed)::float8 as "speedSum"
-      from positions
-      where car_id = ${carId}
-        and drive_id is not null
-        and speed::float8 >= ${edgesKmh[0]}::float8
-        and power is not null
-        and date >= (${sinceOf(from)}::timestamptz at time zone 'UTC')
-      group by 1
-      order by 1
-    `;
+    return cachedSpeedBandRows(carId, cacheBucketKey(from), edgesKey(edgesKmh));
   },
 );
 

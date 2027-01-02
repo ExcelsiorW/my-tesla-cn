@@ -1,4 +1,4 @@
-import type { ChargingPlace, VisitedPlace } from "./places-data";
+import type { ChargingPlace, VisitedPlace } from "./places-types";
 
 const topPlaces = 10;
 export const yearPlaceLimit = 5;

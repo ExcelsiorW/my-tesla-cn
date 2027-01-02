@@ -1,5 +1,5 @@
 import { connection } from "next/server";
-import { watchLive } from "@/lib/live/live";
+import { liveConnected, watchLive } from "@/lib/live/live";
 import { changeStream } from "@/lib/live/stream";
 import { apiUnauthorized, authStore, currentSession } from "@/lib/auth/session";
 
@@ -19,8 +19,9 @@ export async function GET(
   if (!sessionId) return new Response(null, { status: 204 });
   const stream = changeStream(
     request.signal,
-    (notify) => watchLive(carId, notify),
+    (notify, status) => watchLive(carId, notify, status),
     () => authStore().sessionActive(sessionId, Date.now()),
+    () => liveConnected(),
   );
   if (!stream) return new Response(null, { status: 204 });
 

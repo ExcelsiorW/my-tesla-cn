@@ -18,6 +18,9 @@ function diagnostic(error: unknown): string {
   if (error instanceof DatabaseConfigError || error instanceof PingTimeout) {
     return error.message;
   }
+  if (error instanceof Error && error.name === "DemoUnavailableError") {
+    return error.message;
+  }
   const code = (error as NodeJS.ErrnoException | null)?.code;
   if (
     typeof code === "string" &&

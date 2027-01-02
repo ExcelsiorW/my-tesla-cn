@@ -4,7 +4,7 @@ import type { DayRecords } from "./timeline-data";
 import type { RangeKind } from "./range-columns";
 import { capacityHistoryQuery } from "./battery-capacity-sql";
 import { connection } from "next/server";
-import { batteryHistoryReadings, capacityHistory } from "./battery-data";
+import { batteryHistoryBundle, capacityHistory } from "./battery-data";
 import { batteryHistoricalEstimates } from "./battery-history";
 import { briefingQuery } from "./briefing-sql";
 import { briefingPeriod, type ReportWindow } from "./briefing-period";
@@ -19,7 +19,7 @@ import { database } from "./database";
 import type { Formatter } from "./format";
 import { batteryCapacity } from "./insights";
 import { carSnapshot, type CarSnapshot } from "./queries";
-import { rangeForecast } from "./range-forecast";
+import { rangeForecast, type ForecastDrive } from "./range-forecast";
 import { forecastDrives, parkingReport } from "./range-forecast-data";
 import {
   getChargePrices,
@@ -49,7 +49,7 @@ function nowKwh(history: Capacity) {
   );
 }
 
-async function overviewCapacity(carId: number, kind: RangeKind) {
+export async function overviewCapacity(carId: number, kind: RangeKind) {
   "use cache";
   cacheLife("minutes");
   return nowKwh(await capacityHistoryQuery(database(), carId, kind));
@@ -61,12 +61,13 @@ async function prediction(
   now: Date,
   reservePercent: number,
   capacity?: number | null | Promise<number | null>,
+  drives?: ForecastDrive[] | Promise<ForecastDrive[]> | null,
 ) {
-  const [drives, capacityKwh] = await Promise.all([
-    forecastDrives(carId, now),
+  const [forecast, capacityKwh] = await Promise.all([
+    drives === undefined ? forecastDrives(carId, now) : (drives ?? []),
     capacity === undefined ? capacityHistory(carId).then(nowKwh) : capacity,
   ]);
-  return rangeForecast(drives, {
+  return rangeForecast(forecast, {
     usableBatteryLevel: snapshot.usableBatteryLevel,
     batteryAt: snapshot.batteryAt,
     capacityKwh,
@@ -76,6 +77,11 @@ async function prediction(
   });
 }
 
+export type OverviewBriefInputs = {
+  drives?: ForecastDrive[] | Promise<ForecastDrive[]> | null;
+  capacityKwh?: number | null | Promise<number | null>;
+};
+
 export async function overviewBrief(
   carId: number,
   snapshot: CarSnapshot,
@@ -84,6 +90,7 @@ export async function overviewBrief(
   today: DayRecords | null,
   start: Date,
   existing?: Capacity,
+  inputs: OverviewBriefInputs = {},
 ) {
   const { t } = f;
   const forecast = await prediction(
@@ -91,9 +98,11 @@ export async function overviewBrief(
     snapshot,
     now,
     10,
-    existing
-      ? nowKwh(existing)
-      : getRangeKind().then((kind) => overviewCapacity(carId, kind)),
+    inputs.capacityKwh ??
+      (existing
+        ? nowKwh(existing)
+        : getRangeKind().then((kind) => overviewCapacity(carId, kind))),
+    inputs.drives,
   );
   const parts: string[] = [];
   if (forecast.overall)
@@ -109,13 +118,12 @@ export async function overviewBrief(
 }
 
 async function monthlyEstimates(carId: number, now: Date) {
-  const [readings, history] = await Promise.all([
-    batteryHistoryReadings(carId),
-    capacityHistory(carId),
-  ]);
-  return batteryHistoricalEstimates(readings, history.usableKwhNew, now).map(
-    ({ estimate }) => estimate,
-  );
+  const bundle = await batteryHistoryBundle(carId);
+  return batteryHistoricalEstimates(
+    bundle.readings,
+    bundle.usableKwhNew,
+    now,
+  ).map(({ estimate }) => estimate);
 }
 
 export async function loadBriefing(

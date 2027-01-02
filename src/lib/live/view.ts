@@ -1,6 +1,6 @@
-import type { LiveValues } from "./topics";
+import type { LiveStamps, LiveValues } from "./types";
 
-export type LiveStamps = Readonly<Record<string, number>>;
+export type { LiveStamps } from "./types";
 
 type LiveTires = {
   frontLeft: number;

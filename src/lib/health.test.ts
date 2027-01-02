@@ -29,6 +29,12 @@ describe("checkHealth", () => {
         Object.assign(new Error("secret"), { code: "28P01", input: "secret" }),
         new Error("secret"),
         new DatabaseConfigError("Set DATABASE_URL."),
+        Object.assign(
+          new Error(
+            "Demo mode requires an image built with INCLUDE_DEMO_DB=1 (default). Rebuild without INCLUDE_DEMO_DB=0.",
+          ),
+          { name: "DemoUnavailableError" },
+        ),
       ]) {
         await checkHealth(async () => {
           throw error;
@@ -38,6 +44,10 @@ describe("checkHealth", () => {
         ["Health check:", "Database error 28P01"],
         ["Health check:", "Database connection failed."],
         ["Health check:", "Set DATABASE_URL."],
+        [
+          "Health check:",
+          "Demo mode requires an image built with INCLUDE_DEMO_DB=1 (default). Rebuild without INCLUDE_DEMO_DB=0.",
+        ],
       ]);
     } finally {
       log.mockRestore();

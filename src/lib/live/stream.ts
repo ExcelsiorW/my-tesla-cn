@@ -2,14 +2,26 @@ const coalesceMs = 1_000;
 const heartbeatMs = 25_000;
 const encoder = new TextEncoder();
 
+function statusEvent(connected: boolean): string {
+  return `event: status\ndata: ${JSON.stringify({ connected })}\n\n`;
+}
+
 export function changeStream(
   signal: AbortSignal,
-  subscribe: (notify: () => void) => (() => void) | null,
+  subscribe: (
+    notify: () => void,
+    status: (connected: boolean) => void,
+  ) => (() => void) | null,
   active: () => boolean,
+  connected: () => boolean,
 ): ReadableStream<Uint8Array> | null {
   if (signal.aborted) return null;
   let notify = () => {};
-  const unwatch = subscribe(() => notify());
+  let updateStatus: (connected: boolean) => void = () => {};
+  const unwatch = subscribe(
+    () => notify(),
+    (state) => updateStatus(state),
+  );
   if (!unwatch) return null;
 
   let stop = unwatch;
@@ -29,6 +41,7 @@ export function changeStream(
         } catch {}
         close();
       };
+      updateStatus = (state: boolean) => send(statusEvent(state));
       notify = () => {
         pending ??= setTimeout(() => {
           pending = undefined;
@@ -38,6 +51,7 @@ export function changeStream(
       const heartbeat = setInterval(() => send(": alive\n\n"), heartbeatMs);
       stop = () => {
         notify = () => {};
+        updateStatus = () => {};
         unwatch();
         clearInterval(heartbeat);
         clearTimeout(pending);
@@ -45,6 +59,7 @@ export function changeStream(
       };
       signal.addEventListener("abort", close, { once: true });
       controller.enqueue(encoder.encode("retry: 5000\n\n"));
+      controller.enqueue(encoder.encode(statusEvent(connected())));
     },
     cancel() {
       stop();

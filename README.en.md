@@ -49,6 +49,8 @@ docker run --rm -p 127.0.0.1:3000:3000 -e DEMO_MODE=1 my-tesla:zh-cn
 
 [Open Overview](http://127.0.0.1:3000/cars/2) and select the car name to switch cars. Press `Ctrl+C` to stop the demo. You can also [run it with Bun](docs/demo-site.md#run-it-locally).
 
+The default image includes the demo PGlite database and supports `DEMO_MODE=1`. For a production image that only connects to TeslaMate, add `--build-arg INCLUDE_DEMO_DB=0`; it omits the demo database. If such an image is started with `DEMO_MODE=1`, it keeps running, logs the reason, and answers `/api/health` with 503 instead of falling back to `DATABASE_URL`.
+
 ## Connect your TeslaMate instance
 
 Already running My Tesla? [Back up your data and revoke legacy calendar links](docs/upgrading.md#security-update) before upgrading.

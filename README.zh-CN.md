@@ -61,6 +61,11 @@ DEMO_MODE=1 DISPLAY_TIME_ZONE=America/Phoenix bun run dev --hostname 127.0.0.1
    ```sh
    docker build --build-arg SOURCE_REVISION="$(git rev-parse HEAD)" -t my-tesla:zh-cn .
    docker network ls --filter name=teslamate
+   ```
+
+   只连接真实 TeslaMate 时，可追加 `--build-arg INCLUDE_DEMO_DB=0` 构建精简镜像，去掉仅演示模式使用的 PGlite、图片优化与地图开发文件。默认构建不带该参数，仍保留 `DEMO_MODE=1` 支持；精简镜像若误设 `DEMO_MODE=1`，会保持监听、记录明确错误并让 `/api/health` 返回 503，不会回落读取 `DATABASE_URL`。
+
+   ```sh
    cd deploy
    test -e .env || cp .env.example .env
    chmod 600 .env

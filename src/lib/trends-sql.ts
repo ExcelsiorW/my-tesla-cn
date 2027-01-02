@@ -153,6 +153,64 @@ export function rangeByLevelQuery(
   );
 }
 
+type ProjectedRangeRow = {
+  temp_grouped: number;
+  value: number;
+  samples: number;
+  rangeKm: number;
+  level: number;
+  usableLevel: number;
+};
+
+export async function projectedRangesQuery(
+  sql: postgres.Sql,
+  carId: number,
+  since: Date,
+  kind: RangeKind,
+): Promise<{ byTemperature: RangeGroup[]; byLevel: RangeGroup[] }> {
+  const rows = await sql<ProjectedRangeRow[]>`
+    with samples as (${rangeSamples(sql, carId, since, kind)}),
+    grouped as (
+      select
+        grouping(round(outside_temp)) as temp_grouped,
+        max(round(outside_temp))::int as temperature,
+        max(battery_level)::int as battery_level,
+        count(*)::int as samples,
+        sum(range_km)::float8 as "rangeKm",
+        sum(battery_level)::float8 as level,
+        sum(usable_level)::float8 as "usableLevel"
+      from samples
+      group by grouping sets ((round(outside_temp)), (battery_level))
+    )
+    select
+      temp_grouped,
+      case when temp_grouped = 1 then battery_level else temperature end as value,
+      samples,
+      "rangeKm",
+      level,
+      "usableLevel"
+    from grouped
+    where case when temp_grouped = 1
+      then battery_level is not null
+      else temperature is not null end
+    order by temp_grouped, value
+  `;
+  const byTemperature: RangeGroup[] = [];
+  const byLevel: RangeGroup[] = [];
+  for (const row of rows) {
+    const group: RangeGroup = {
+      value: row.value,
+      samples: row.samples,
+      rangeKm: row.rangeKm,
+      level: row.level,
+      usableLevel: row.usableLevel,
+    };
+    if (row.temp_grouped === 0) byTemperature.push(group);
+    else byLevel.push(group);
+  }
+  return { byTemperature, byLevel };
+}
+
 export function stateTimesQuery(
   sql: postgres.Sql,
   carId: number,

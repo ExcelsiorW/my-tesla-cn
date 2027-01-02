@@ -6,6 +6,7 @@ import { createSql } from "./sql-template";
 import {
   chargeLevelTrendQuery,
   odometerTrendQuery,
+  projectedRangesQuery,
   rangeByLevelQuery,
   rangeByTemperatureQuery,
   stateTimesQuery,
@@ -145,6 +146,33 @@ describe("rangeByLevelQuery", () => {
       { value: 60, samples: 2, rangeKm: 600, level: 120, usableLevel: 118 },
       { value: 80, samples: 1, rangeKm: 400, level: 80, usableLevel: 80 },
     ]);
+  });
+});
+
+describe("projectedRangesQuery", () => {
+  test("matches the separate temperature and level queries in one pass", async () => {
+    for (const kind of ["rated", "ideal"] as const) {
+      expect(await projectedRangesQuery(sql, 1, since, kind)).toEqual({
+        byTemperature: [
+          ...(await rangeByTemperatureQuery(sql, 1, since, kind)),
+        ],
+        byLevel: [...(await rangeByLevelQuery(sql, 1, since, kind))],
+      });
+    }
+  });
+
+  test("keeps samples without a temperature in the level groups and handles no samples", async () => {
+    const ranges = await projectedRangesQuery(sql, 1, since, "rated");
+    expect(ranges.byLevel.map((row) => row.value)).toEqual([40, 50, 60, 80]);
+    expect(ranges.byLevel[0]).toMatchObject({
+      value: 40,
+      rangeKm: 200,
+      level: 40,
+    });
+    expect(await projectedRangesQuery(sql, 99, since, "rated")).toEqual({
+      byTemperature: [],
+      byLevel: [],
+    });
   });
 });
 

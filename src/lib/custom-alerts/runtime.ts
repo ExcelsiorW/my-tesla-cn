@@ -15,7 +15,11 @@ import { nativeChargeCovered } from "../push/native-delivery";
 import { chargeStep, type ChargeWatch } from "./charging";
 import { outageStart } from "./connection";
 import { alertMessage } from "./notification";
-import { historicalEvents } from "./data";
+import {
+  createHistoricalEventCache,
+  historicalEvents,
+  type HistoricalEventCache,
+} from "./data";
 import {
   advanceAlerts,
   type EngineHistory,
@@ -28,14 +32,68 @@ const key = Symbol.for("my-tesla.custom-alerts");
 type Global = typeof globalThis & { [key]?: boolean };
 const minute = 60_000;
 
-async function zone(userId: string): Promise<string | null> {
-  const user = authStore().userById(userId);
-  if (!user) return null;
-  const saved =
-    (await readUserPreferences(user.email.toLowerCase())) ??
-    (await readUserPreferences("owner"));
-  return resolveTimeZone(parsePreferences(saved), readTimeZone(process.env));
+const parkingCheckIntervalMs = 2 * minute;
+const commuteCheckIntervalMs = 5 * minute;
+const realtimeCheckIntervalMs = minute;
+
+export function ruleCheckIntervalMs(kind: OwnedAlertRule["kind"]): number {
+  if (kind === "parking") return parkingCheckIntervalMs;
+  if (kind === "commute") return commuteCheckIntervalMs;
+  return realtimeCheckIntervalMs;
 }
+
+export type RuleCheckState = {
+  signature: string;
+  lastStartedAt: number | null;
+  failed: boolean;
+};
+
+export function ruleCheckDue(
+  state: RuleCheckState | undefined,
+  rule: OwnedAlertRule,
+  options: { nowMs: number; pending: boolean; dirty: boolean },
+): boolean {
+  if (!state || state.signature !== JSON.stringify(rule)) return true;
+  if (
+    state.lastStartedAt === null ||
+    state.failed ||
+    options.pending ||
+    options.dirty
+  )
+    return true;
+  return options.nowMs - state.lastStartedAt >= ruleCheckIntervalMs(rule.kind);
+}
+
+export function errorSummary(error: unknown): string {
+  if (!(error instanceof Error)) return "Unknown error";
+  const code = (error as NodeJS.ErrnoException).code;
+  return typeof code === "string" &&
+    /^(?:[0-9A-Z]{5}|ECONNREFUSED|ECONNRESET|ENOTFOUND|ETIMEDOUT|EAI_AGAIN|CONNECT_TIMEOUT)$/.test(
+      code,
+    )
+    ? `${error.name} (${code})`
+    : error.name;
+}
+
+export type CustomAlertDeps = {
+  now: () => Date;
+  readStore: typeof readAlertStore;
+  changeStore: typeof changeAlertStore;
+  readDevices: typeof readDevices;
+  readUserPreferences: typeof readUserPreferences;
+  authStore: typeof authStore;
+  pushEnabled: typeof pushEnabled;
+  deliver: typeof deliver;
+  mqttConnectionStatus: typeof mqttConnectionStatus;
+  mqttValues: typeof mqttValues;
+  watchFeed: typeof watchFeed;
+  watchBattery: typeof watchBattery;
+  historicalEvents: typeof historicalEvents;
+  createHistoricalCache: () => HistoricalEventCache;
+  nativeChargeCovered: typeof nativeChargeCovered;
+  readTimeZone: typeof readTimeZone;
+  setInterval: (handler: () => void, ms: number) => { unref?: () => unknown };
+};
 
 function stillSelected(
   rule: OwnedAlertRule | undefined,
@@ -51,26 +109,22 @@ function stillSelected(
   );
 }
 
-export function startCustomAlerts(): void {
-  const global = globalThis as Global;
-  if (global[key]) return;
-  try {
-    if (!pushEnabled()) return;
-  } catch {
-    console.error("Custom alerts need a valid MQTT configuration.");
-    return;
-  }
-  global[key] = true;
+export function createCustomAlertLoop(deps: CustomAlertDeps) {
   const watches = new Map<number, ChargeWatch>();
   const charging = new Map<number, AlertEvent>();
   const batteries = new Map<
     number,
     { value: string; connection: AbortSignal }
   >();
+  const ruleStates = new Map<string, RuleCheckState>();
   let running = false;
+  let rerunPending = false;
   let previousDisconnect: number | null | undefined;
+  let dirtyVersion = 0;
+  let handledVersion = 0;
+
   const observe = async (carId: number) => {
-    const feed = await mqttValues(carId);
+    const feed = await deps.mqttValues(carId);
     const battery = batteries.get(carId);
     if (battery && battery.connection !== feed?.connection)
       batteries.delete(carId);
@@ -89,21 +143,90 @@ export function startCustomAlerts(): void {
     if (step.event) charging.set(carId, step.event);
     else charging.delete(carId);
   };
-  watchFeed((carId) => void observe(carId).catch(() => undefined));
-  watchBattery((carId, value, connection) => {
+
+  deps.watchFeed((carId) => {
+    dirtyVersion += 1;
+    void observe(carId).catch(() => undefined);
+  });
+  deps.watchBattery((carId, value, connection) => {
+    dirtyVersion += 1;
     if (connection && !connection.aborted)
       batteries.set(carId, { value, connection });
     else batteries.delete(carId);
     void observe(carId).catch(() => undefined);
   });
-  const run = async () => {
-    if (running) return;
+
+  const zoneOf = (
+    userId: string,
+    zones: Map<string, Promise<string | null>>,
+  ) => {
+    let entry = zones.get(userId);
+    if (!entry) {
+      entry = (async () => {
+        const user = deps.authStore().userById(userId);
+        if (!user) return null;
+        const saved =
+          (await deps.readUserPreferences(user.email.toLowerCase())) ??
+          (await deps.readUserPreferences("owner"));
+        return resolveTimeZone(
+          parsePreferences(saved),
+          deps.readTimeZone(process.env),
+        );
+      })();
+      zones.set(userId, entry);
+    }
+    return entry;
+  };
+
+  const activeDevicesOf = (
+    userId: string,
+    nowMs: number,
+    registrations: Awaited<ReturnType<typeof readDevices>>,
+    cache: Map<string, Promise<Set<string>>>,
+  ) => {
+    let entry = cache.get(userId);
+    if (!entry) {
+      entry = Promise.resolve(
+        new Set(
+          deps
+            .authStore()
+            .listSessions(userId, nowMs)
+            .filter(
+              (session) =>
+                session.status === "active" &&
+                session.kind === "device" &&
+                ["ios", "android", "phone"].includes(session.platform ?? ""),
+            )
+            .filter((session) =>
+              registrations.some(
+                (device) => device.sessionId === session.id && device.custom,
+              ),
+            )
+            .map((session) => session.id),
+        ),
+      );
+      cache.set(userId, entry);
+    }
+    return entry;
+  };
+
+  const run = async (): Promise<void> => {
+    if (running) {
+      rerunPending = true;
+      return;
+    }
     running = true;
     try {
-      const now = new Date();
-      const snapshot = await readAlertStore();
-      const registrations = await readDevices();
-      const status = await mqttConnectionStatus();
+      const now = deps.now();
+      const nowMs = now.getTime();
+      const versionAtStart = dirtyVersion;
+      const dirty = versionAtStart > handledVersion;
+      const snapshot = await deps.readStore();
+      const registrations = await deps.readDevices();
+      const status = await deps.mqttConnectionStatus();
+      const tickCache = deps.createHistoricalCache();
+      const zones = new Map<string, Promise<string | null>>();
+      const activeByUser = new Map<string, Promise<Set<string>>>();
       let disconnectedAt = status.disconnectedAt;
       if (
         snapshot.disconnectedAt !== null ||
@@ -111,7 +234,7 @@ export function startCustomAlerts(): void {
           (rule) => rule.enabled && rule.kind === "connection",
         )
       ) {
-        await changeAlertStore((store) => {
+        await deps.changeStore((store) => {
           disconnectedAt = outageStart(
             store.disconnectedAt,
             status.disconnectedAt,
@@ -129,35 +252,36 @@ export function startCustomAlerts(): void {
       ))
         await observe(carId);
       for (const rule of snapshot.rules) {
+        const ruleKey = `${rule.userId}:${rule.id}:${rule.carId}`;
+        const signature = JSON.stringify(rule);
+        const pending = snapshot.history.some(
+          (item) =>
+            item.userId === rule.userId &&
+            item.ruleId === rule.id &&
+            item.status === "pending",
+        );
+        if (!rule.enabled && !pending) continue;
+        if (
+          !ruleCheckDue(ruleStates.get(ruleKey), rule, {
+            nowMs,
+            pending,
+            dirty,
+          })
+        )
+          continue;
+        ruleStates.set(ruleKey, {
+          signature,
+          lastStartedAt: nowMs,
+          failed: false,
+        });
         try {
-          if (
-            !rule.enabled &&
-            !snapshot.history.some(
-              (item) =>
-                item.userId === rule.userId &&
-                item.ruleId === rule.id &&
-                item.status === "pending",
-            )
-          )
-            continue;
-          const timeZone = await zone(rule.userId);
+          const timeZone = await zoneOf(rule.userId, zones);
           if (!timeZone) continue;
-          const sessions = authStore()
-            .listSessions(rule.userId, now.getTime())
-            .filter(
-              (session) =>
-                session.status === "active" &&
-                session.kind === "device" &&
-                ["ios", "android", "phone"].includes(session.platform ?? ""),
-            );
-          const active = new Set(
-            sessions
-              .filter((session) =>
-                registrations.some(
-                  (device) => device.sessionId === session.id && device.custom,
-                ),
-              )
-              .map((session) => session.id),
+          const active = await activeDevicesOf(
+            rule.userId,
+            nowMs,
+            registrations,
+            activeByUser,
           );
           let candidates: AlertEvent[] = [];
           let completedKeys: ReadonlySet<string> | undefined;
@@ -165,11 +289,13 @@ export function startCustomAlerts(): void {
             rule.enabled &&
             (rule.kind === "parking" || rule.kind === "commute")
           ) {
-            const result = await historicalEvents(
+            const result = await deps.historicalEvents(
               rule,
               rule.userId,
               now,
               timeZone,
+              false,
+              tickCache,
             );
             candidates = [...result.active, ...result.completed];
             completedKeys = new Set(result.completed.map((event) => event.key));
@@ -179,7 +305,7 @@ export function startCustomAlerts(): void {
           } else if (
             rule.kind === "connection" &&
             disconnectedAt !== null &&
-            now.getTime() - disconnectedAt >= 15 * minute
+            nowMs - disconnectedAt >= 15 * minute
           ) {
             candidates = [
               {
@@ -196,7 +322,7 @@ export function startCustomAlerts(): void {
             ];
           }
           let send: EngineHistory[] = [];
-          await changeAlertStore((store) => {
+          await deps.changeStore((store) => {
             const current = store.rules.find(
               (entry) =>
                 entry.id === rule.id &&
@@ -221,7 +347,11 @@ export function startCustomAlerts(): void {
                 item.userId !== current.userId ||
                 item.ruleId !== current.id ||
                 item.status !== "pending" ||
-                !nativeChargeCovered(item.carId, item.deviceId, item.occurredAt)
+                !deps.nativeChargeCovered(
+                  item.carId,
+                  item.deviceId,
+                  item.occurredAt,
+                )
               )
                 return item;
               covered = true;
@@ -234,10 +364,10 @@ export function startCustomAlerts(): void {
             let outcome: "sent" | "failed" | "covered" | "recovered" = "failed";
             try {
               if (item.kind === "parking" || item.kind === "commute") {
-                const latest = await historicalEvents(
+                const latest = await deps.historicalEvents(
                   rule,
                   rule.userId,
-                  new Date(),
+                  deps.now(),
                   timeZone,
                 );
                 if (
@@ -255,36 +385,40 @@ export function startCustomAlerts(): void {
                 outcome = "recovered";
               else if (
                 item.kind === "connection" &&
-                (await mqttConnectionStatus()).disconnectedAt !==
+                (await deps.mqttConnectionStatus()).disconnectedAt !==
                   status.disconnectedAt
               )
                 outcome = "recovered";
-              const current = await readAlertStore();
+              const current = await deps.readStore();
               const currentRule = current.rules.find(
                 (entry) =>
                   entry.id === rule.id &&
                   entry.userId === rule.userId &&
                   entry.carId === rule.carId,
               );
-              const devices = await readDevices();
+              const devices = await deps.readDevices();
               const device = devices.find(
                 (entry) => entry.sessionId === item.deviceId && entry.custom,
               );
               if (
                 !stillSelected(currentRule, rule, item) ||
                 !device ||
-                !authStore().sessionActive(item.deviceId, Date.now())
+                !deps.authStore().sessionActive(item.deviceId, Date.now())
               )
                 outcome = "recovered";
               else if (
                 outcome !== "recovered" &&
                 item.kind === "charging" &&
-                nativeChargeCovered(item.carId, item.deviceId, item.occurredAt)
+                deps.nativeChargeCovered(
+                  item.carId,
+                  item.deviceId,
+                  item.occurredAt,
+                )
               )
                 outcome = "covered";
               else if (outcome !== "recovered") {
                 let accepted = false;
-                await deliver(
+                await deps.deliver(
                   [alertMessage(item, device, timeZone)],
                   [device],
                   undefined,
@@ -297,7 +431,7 @@ export function startCustomAlerts(): void {
             } catch {
               outcome = "failed";
             }
-            await changeAlertStore((store) => {
+            await deps.changeStore((store) => {
               const index = store.history.findIndex(
                 (entry) =>
                   entry.userId === item.userId &&
@@ -311,21 +445,75 @@ export function startCustomAlerts(): void {
                 ...store.history[index],
                 status: outcome,
                 ...(["sent", "covered"].includes(outcome)
-                  ? { sentAt: new Date().toISOString() }
+                  ? { sentAt: deps.now().toISOString() }
                   : {}),
               };
             });
           }
-        } catch {
-          console.error("Custom alert rule check failed.");
+        } catch (error) {
+          const current = ruleStates.get(ruleKey);
+          ruleStates.set(ruleKey, {
+            signature,
+            lastStartedAt: current?.lastStartedAt ?? nowMs,
+            failed: true,
+          });
+          console.error("Custom alert rule check failed:", errorSummary(error));
         }
       }
-    } catch {
-      console.error("Custom alert check failed.");
+      handledVersion = Math.max(handledVersion, versionAtStart);
+    } catch (error) {
+      console.error("Custom alert check failed:", errorSummary(error));
     } finally {
       running = false;
+      if (rerunPending) {
+        rerunPending = false;
+        void run();
+      }
     }
   };
-  void run();
-  setInterval(() => void run(), minute).unref();
+
+  return {
+    run,
+    start() {
+      void run();
+      const timer = deps.setInterval(() => void run(), minute);
+      timer.unref?.();
+      return timer;
+    },
+  };
+}
+
+function defaultDeps(): CustomAlertDeps {
+  return {
+    now: () => new Date(),
+    readStore: readAlertStore,
+    changeStore: changeAlertStore,
+    readDevices,
+    readUserPreferences,
+    authStore,
+    pushEnabled,
+    deliver,
+    mqttConnectionStatus,
+    mqttValues,
+    watchFeed,
+    watchBattery,
+    historicalEvents,
+    createHistoricalCache: createHistoricalEventCache,
+    nativeChargeCovered,
+    readTimeZone,
+    setInterval: (handler, ms) => setInterval(handler, ms),
+  };
+}
+
+export function startCustomAlerts(): void {
+  const global = globalThis as Global;
+  if (global[key]) return;
+  try {
+    if (!pushEnabled()) return;
+  } catch {
+    console.error("Custom alerts need a valid MQTT configuration.");
+    return;
+  }
+  global[key] = true;
+  createCustomAlertLoop(defaultDeps()).start();
 }

@@ -1,6 +1,7 @@
 import { livePayload, liveViewTopics } from "./view";
+import type { LiveValues } from "./types";
 
-export type LiveValues = Readonly<Record<string, string>>;
+export type { LiveValues } from "./types";
 
 export type LiveTopic = { carId: number; key: string; refreshOnly: boolean };
 

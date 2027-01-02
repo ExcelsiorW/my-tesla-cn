@@ -1,24 +1,47 @@
 "use client";
 
-import { useRouter, usePathname } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import {
+  liveRefreshInterval,
+  liveRefreshRolloverDelay,
+} from "./live-refresh-policy";
+import { useLiveStreamState } from "./live-stream-context";
 
-export function LiveRefresh({ intervalMs = 30_000 }: { intervalMs?: number }) {
+export function LiveRefresh({
+  carId,
+  intervalMs = 30_000,
+  rolloverAt = null,
+}: {
+  carId: number;
+  intervalMs?: number;
+  rolloverAt?: number | null;
+}) {
   const router = useRouter();
-  const recap = usePathname().endsWith("/stats/recap");
+  const state = useLiveStreamState(carId);
+  const period = liveRefreshInterval(intervalMs, state);
 
   useEffect(() => {
-    if (recap) return;
+    if (period === null) return;
     const refresh = () => {
       if (document.visibilityState === "visible") router.refresh();
     };
-    const timer = setInterval(refresh, intervalMs);
+    const timer = setInterval(refresh, period);
     document.addEventListener("visibilitychange", refresh);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [router, intervalMs, recap]);
+  }, [router, period]);
+
+  useEffect(() => {
+    const delay = liveRefreshRolloverDelay(rolloverAt, Date.now());
+    if (delay === null) return;
+    const timer = setTimeout(() => {
+      if (document.visibilityState === "visible") router.refresh();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [router, rolloverAt]);
 
   return null;
 }

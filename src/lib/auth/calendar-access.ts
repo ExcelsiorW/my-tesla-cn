@@ -1,4 +1,4 @@
-import { calendarScope, type CalendarScope } from "../calendar";
+import { calendarScope, type CalendarScope } from "../calendar-scope";
 import { hashSecret, sameHash } from "./tokens";
 
 export type CalendarAccess = { carId: number; scope: CalendarScope };

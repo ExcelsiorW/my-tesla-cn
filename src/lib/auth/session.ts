@@ -122,3 +122,23 @@ export function isSetupToken(candidate: string): boolean {
   const digest = (value: string) => createHash("sha256").update(value).digest();
   return timingSafeEqual(digest(candidate), digest(setupToken()));
 }
+
+const authPruneIntervalMs = 60 * 60 * 1000;
+
+export function startAuthPruning(intervalMs = authPruneIntervalMs): void {
+  if (isDemoMode()) return;
+  shared("auth-prune", () => {
+    const timer = setInterval(() => {
+      try {
+        authStore().prune(Date.now());
+      } catch (error) {
+        console.error(
+          "Auth pruning failed:",
+          error instanceof Error ? error.name : "Unknown error",
+        );
+      }
+    }, intervalMs);
+    timer.unref?.();
+    return true;
+  });
+}

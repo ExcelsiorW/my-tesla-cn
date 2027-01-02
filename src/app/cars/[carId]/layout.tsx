@@ -5,7 +5,7 @@ import { BasemapKeyProvider } from "@/components/basemap-key";
 import { CanonicalCarPath } from "@/components/canonical-car-path";
 import { CarSwitcher } from "@/components/car-switcher";
 import { DemoBanner } from "@/components/demo-banner";
-import { LiveRefresh } from "@/components/live-refresh";
+import { LiveStreamProvider } from "@/components/live-stream-context";
 import { MotionPreference } from "@/components/motion-preference";
 import {
   HeaderMark,
@@ -17,7 +17,7 @@ import { basemapKey } from "@/lib/basemap";
 import { requireCar } from "@/lib/car-route";
 import { carPath } from "@/lib/car-slug";
 import { isDemoMode } from "@/lib/demo/mode";
-import { islandActivity } from "@/lib/live/island";
+import { rawIslandActivity } from "@/lib/live/island";
 import { getLive } from "@/lib/live/live";
 import { tabKeys } from "@/lib/preferences";
 import { listCars } from "@/lib/queries";
@@ -40,7 +40,7 @@ export default async function CarLayout({
   const cars = await listCars();
   const live = preferences.overview.live ? await getLive(car.id) : null;
   const renderedAt = new Date().getTime();
-  const activity = live?.connected ? islandActivity(live.view, f) : null;
+  const activity = live?.connected ? rawIslandActivity(live.view) : null;
   const visible: TabId[] = [
     "overview",
     ...tabKeys.filter((tab) => preferences.tabs[tab.id]).map((tab) => tab.id),
@@ -58,50 +58,59 @@ export default async function CarLayout({
       value={preferences.maps === "show" ? basemapKey(process.env) : null}
     >
       <MotionPreference reduced={preferences.motion === "reduced"}>
-        <NavigationPendingProvider>
-          <CanonicalCarPath slug={car.slug} />
-          {isDemoMode() && <DemoBanner />}
-          <header
-            style={{ viewTransitionName: "site-header" }}
-            className="sticky top-0 z-50 bg-background/75 backdrop-blur-xl"
-          >
-            <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-5">
-              <div className="flex min-w-0 items-center gap-2">
-                <Link
-                  href={carPath(car)}
-                  className="grid size-9 place-items-center rounded transition-tesla hover:bg-accent"
-                >
-                  <HeaderMark />
-                </Link>
-                <CarSwitcher cars={options} currentId={car.id} />
-              </div>
-              <TabNav basePath={carPath(car)} visible={visible} />
-              <div className="flex justify-end lg:w-32">
-                {signedIn && (
+        <LiveStreamProvider>
+          <NavigationPendingProvider>
+            <CanonicalCarPath slug={car.slug} />
+            {isDemoMode() && <DemoBanner />}
+            <header
+              style={{ viewTransitionName: "site-header" }}
+              className="sticky top-0 z-50 bg-background/75 backdrop-blur-xl"
+            >
+              <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-4 px-5">
+                <div className="flex min-w-0 items-center gap-2">
                   <Link
-                    href="/account"
-                    aria-label={t("Account of {0}", signedIn.user.name)}
-                    className="grid size-9 place-items-center rounded-full bg-card text-sm font-medium transition-tesla hover:bg-accent"
+                    href={carPath(car)}
+                    className="grid size-9 place-items-center rounded transition-tesla hover:bg-accent"
                   >
-                    {signedIn.user.name.trim().charAt(0).toUpperCase() || "?"}
+                    <HeaderMark />
                   </Link>
-                )}
+                  <CarSwitcher cars={options} currentId={car.id} />
+                </div>
+                <TabNav basePath={carPath(car)} visible={visible} />
+                <div className="flex justify-end lg:w-32">
+                  {signedIn && (
+                    <Link
+                      href="/account"
+                      aria-label={t("Account of {0}", signedIn.user.name)}
+                      className="grid size-9 place-items-center rounded-full bg-card text-sm font-medium transition-tesla hover:bg-accent"
+                    >
+                      {signedIn.user.name.trim().charAt(0).toUpperCase() || "?"}
+                    </Link>
+                  )}
+                </div>
               </div>
-            </div>
-            <ActivityIsland
-              activity={activity}
-              href={carPath(car)}
-              renderedAt={renderedAt}
-            />
-          </header>
-          <main className="mx-auto w-full max-w-5xl px-5 pb-32 md:pb-20">
-            {children}
-          </main>
-          <TabBar basePath={carPath(car)} visible={visible} />
-          {preferences.refresh !== "off" && (
-            <LiveRefresh intervalMs={Number(preferences.refresh) * 1000} />
-          )}
-        </NavigationPendingProvider>
+              <ActivityIsland
+                key={`${car.id}:${renderedAt}`}
+                carId={car.id}
+                initialActivity={activity}
+                distance={preferences.distance}
+                numberStyle={preferences.numberStyle}
+                liveEnabled={Boolean(live)}
+                refreshMs={
+                  preferences.refresh === "off"
+                    ? null
+                    : Number(preferences.refresh) * 1000
+                }
+                href={carPath(car)}
+                renderedAt={renderedAt}
+              />
+            </header>
+            <main className="mx-auto w-full max-w-5xl px-5 pb-32 md:pb-20">
+              {children}
+            </main>
+            <TabBar basePath={carPath(car)} visible={visible} />
+          </NavigationPendingProvider>
+        </LiveStreamProvider>
       </MotionPreference>
     </BasemapKeyProvider>
   );

@@ -532,7 +532,9 @@ export function SettingsForm({
             />
             <SettingRow
               label={t("Live refresh")}
-              hint={t("Reads new data while the tab is open.")}
+              hint={t(
+                "Refreshes Overview, an active charge, and today\u2019s timeline while the tab is open.",
+              )}
               control={
                 <Choice
                   label={t("Live refresh")}

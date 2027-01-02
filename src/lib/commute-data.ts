@@ -23,8 +23,28 @@ import { batteryCapacity, periodStart, type PeriodId } from "./insights";
 import { readJsonFile, updateJsonFile } from "./json-file";
 import { frequentRoutes } from "./places-data";
 import { getEfficiencyRangeKind } from "./viewer";
+import type { RangeKind } from "./range-columns";
 
 const storePath = () => dataFile(process.env, "commutes.json");
+const preferredRangeTtlMs = 5 * 60_000;
+let preferredRangeCache: { at: number; kind: RangeKind } | null = null;
+
+async function preferredRangeKind(
+  sql: ReturnType<typeof database>,
+): Promise<RangeKind> {
+  if (
+    preferredRangeCache &&
+    Date.now() - preferredRangeCache.at < preferredRangeTtlMs
+  ) {
+    return preferredRangeCache.kind;
+  }
+  const [row] = await sql<
+    { kind: string }[]
+  >`select preferred_range::text as kind from settings order by id limit 1`;
+  const kind: RangeKind = row?.kind === "ideal" ? "ideal" : "rated";
+  preferredRangeCache = { at: Date.now(), kind };
+  return kind;
+}
 const cookieName = (carId: number) => `my-tesla-commute-${carId}`;
 
 async function keyFor(carId: number) {
@@ -105,9 +125,7 @@ export async function commuteEnergy(
       );
   if (!settings) return [];
   const sql = database();
-  const [row] = await sql<
-    { kind: string }[]
-  >`select preferred_range::text as kind from settings order by id limit 1`;
+  const kind = await preferredRangeKind(sql);
   const since = commuteStart(now, timeZone, 365);
   const drives = await commuteQuery(sql, {
     carId,
@@ -115,7 +133,7 @@ export async function commuteEnergy(
     since,
     now,
     timeZone,
-    kind: row?.kind === "ideal" ? "ideal" : "rated",
+    kind,
   });
   return commuteDays(drives, settings.days, timeZone).flatMap(
     ({ id, start, end, direction, kwh }) =>
@@ -133,9 +151,10 @@ export async function loadCommute(
   days: number,
 ) {
   const timeZone = f.timeZone;
-  const [settings, frequent] = await Promise.all([
+  const [settings, frequent, kind] = await Promise.all([
     saved(carId),
     frequentRoutes(carId, periodStart(period, now), timeZone),
+    getEfficiencyRangeKind(),
   ]);
   const routeName = (r: (typeof frequent)[number]) =>
     `${r.from} → ${r.to} · ${f.distance(r.typicalKm)}`;
@@ -159,7 +178,7 @@ export async function loadCommute(
       since: commuteStart(now, timeZone, 365),
       now,
       timeZone,
-      kind: await getEfficiencyRangeKind(),
+      kind,
     }),
     capacityHistory(carId),
     usableLevelQuery(database(), carId, now),

@@ -35,11 +35,17 @@ export function unitLabels(units: UnitSystem): UnitLabels {
   };
 }
 
-export function toDistance(km: number, units: UnitSystem): number {
+export function toDistance(
+  km: number,
+  units: Pick<UnitSystem, "distance">,
+): number {
   return units.distance === "mi" ? km / kmPerMile : km;
 }
 
-export function toSpeed(kmh: number, units: UnitSystem): number {
+export function toSpeed(
+  kmh: number,
+  units: Pick<UnitSystem, "distance">,
+): number {
   return toDistance(kmh, units);
 }
 

@@ -5,17 +5,18 @@ import { cache } from "react";
 import { chargeSessions } from "./charge-sessions";
 import { database } from "./database";
 import { drivenPointsQuery } from "./driven-roads-sql";
-import {
-  frequentRoutesQuery,
-  type FrequentRouteRow,
-} from "./frequent-routes-sql";
+import { frequentRoutesQuery } from "./frequent-routes-sql";
 import { yearPlaceLimit } from "./places-figures";
+import type {
+  ChargingPlace,
+  FrequentRoute,
+  Geofence,
+  VisitedPlace,
+} from "./places-types";
 import {
   chargingPlacesQuery,
   visitedPlacesQuery,
-  type ChargingPlaceRow,
   type VisitOptions,
-  type VisitedPlaceRow,
 } from "./places-sql";
 import { drivenPointLimit, drivenRoads, type LngLat } from "./route";
 import { placeLabel } from "./vehicle";
@@ -23,27 +24,12 @@ import { getEfficiencyRangeKind, getPlaceStyle } from "./viewer";
 import { visitedAreas } from "./visited-areas";
 import { visitedAreasQuery, visitedPlaceCountQuery } from "./visited-areas-sql";
 
-export type VisitedPlace = Omit<VisitedPlaceRow, "place"> & {
-  label: string;
-  city: string | null;
-};
-
-export type ChargingPlace = Omit<ChargingPlaceRow, "place"> & {
-  label: string;
-};
-
-export type Geofence = {
-  id: number;
-  name: string;
-  radius: number;
-  costPerUnit: number | null;
-  sessionFee: number | null;
-};
-
-export type FrequentRoute = Omit<FrequentRouteRow, "from" | "to"> & {
-  from: string;
-  to: string;
-};
+export type {
+  ChargingPlace,
+  FrequentRoute,
+  Geofence,
+  VisitedPlace,
+} from "./places-types";
 
 const shownRoutes = 8;
 

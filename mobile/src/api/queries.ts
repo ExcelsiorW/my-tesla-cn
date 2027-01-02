@@ -100,6 +100,7 @@ function useAppQuery<T>(query: AppQuery<T>) {
         await request(connection, query.path, {
           timeoutMs: query.timeoutMs,
           language,
+          signal,
         }),
       );
       if (value === null) {

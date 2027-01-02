@@ -6,6 +6,7 @@ The [upstream site](https://mytesla.chele.bi) shows a static landing page. To tr
 |---|---|
 | `STATIC_LANDING=1` at build time | The public page and image files. The [Cloudflare workflow](../.github/workflows/deploy-cloudflare.yml) runs manually and requires a configured site URL. It redirects `/cars/*` to `/`. |
 | `DEMO_MODE=1` on the Next.js server | The dashboard and the mobile API with two demo cars. [Decision 0006](decisions/0006-built-in-demo-database.md) explains the database. |
+| `INCLUDE_DEMO_DB=0` at build time | A smaller production image without PGlite. Demo mode is refused: the server keeps listening, logs the reason, and `/api/health` answers 503 without touching `DATABASE_URL`. |
 
 The static page has no API for **Open the demo** in the app. For a simulator, see [Use a local server](mobile.md#use-a-local-server).
 

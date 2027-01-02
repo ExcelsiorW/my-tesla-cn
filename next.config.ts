@@ -4,6 +4,17 @@ const allowedDevOrigins = (process.env.ALLOWED_DEV_ORIGINS ?? "")
   .split(",")
   .map((origin) => origin.trim())
   .filter(Boolean);
+const includeDemoDb = process.env.INCLUDE_DEMO_DB?.trim() !== "0";
+const tracedExcludes = [
+  "./node_modules/sharp/**/*",
+  "./node_modules/@img/**/*",
+  "./node_modules/maplibre-gl/src/**/*",
+  "./node_modules/maplibre-gl/build/**/*",
+  "./node_modules/maplibre-gl/dist/*-dev.*",
+  "./node_modules/maplibre-gl/dist/*.map",
+  "./node_modules/maplibre-gl/dist/*.d.ts",
+  ...(includeDemoDb ? [] : ["./node_modules/@electric-sql/pglite/**/*"]),
+];
 
 const nextConfig: NextConfig = {
   allowedDevOrigins,
@@ -13,6 +24,7 @@ const nextConfig: NextConfig = {
     proxyClientMaxBodySize: "1mb",
     serverActions: { bodySizeLimit: "64kb" },
   },
+  images: { unoptimized: true },
   output: "standalone",
   serverExternalPackages: ["@electric-sql/pglite"],
   outputFileTracingIncludes: {
@@ -21,7 +33,13 @@ const nextConfig: NextConfig = {
       "./node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs",
       "./node_modules/maplibre-gl/dist/maplibre-gl-shared.mjs",
     ],
-    "/*": ["./node_modules/@electric-sql/pglite/dist/**/*"],
+    ...(includeDemoDb
+      ? { "/*": ["./node_modules/@electric-sql/pglite/dist/**/*"] }
+      : {}),
+  },
+  outputFileTracingExcludes: {
+    "/*": tracedExcludes,
+    "**": tracedExcludes,
   },
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,

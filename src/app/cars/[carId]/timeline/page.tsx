@@ -11,6 +11,8 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { BackLink } from "@/components/back-link";
 import { DayStrip, DayStripLegend } from "@/components/day-strip";
+import { LiveRefresh } from "@/components/live-refresh";
+import { timelineRefreshSchedule } from "@/components/live-refresh-policy";
 import { Metric } from "@/components/metric";
 import { PageTransition } from "@/components/page-transition";
 import { requireCar } from "@/lib/car-route";
@@ -31,6 +33,7 @@ import {
   type TimelineRow,
 } from "@/lib/timeline-view";
 import { cn } from "@/lib/utils";
+import { getPreferences } from "@/lib/viewer";
 
 export const instant = false;
 
@@ -150,7 +153,11 @@ export default async function TimelinePage({
 }: PageProps<"/cars/[carId]/timeline">) {
   const t = await getT();
 
-  const [car, query] = await Promise.all([requireCar(params), searchParams]);
+  const [car, query, preferences] = await Promise.all([
+    requireCar(params),
+    searchParams,
+    getPreferences(),
+  ]);
   const now = new Date();
   const f = await getWebFormatter();
   const timeZone = f.timeZone;
@@ -173,6 +180,12 @@ export default async function TimelinePage({
   const lastActive = quiet
     ? lastActiveDay(await lastActivityBefore(car.id, window.start), f, now)
     : null;
+  const refresh = timelineRefreshSchedule(
+    day,
+    today,
+    preferences.refresh,
+    window.end.getTime(),
+  );
   const base = carPath(car, "/timeline");
   const label = f.day(window.start, now);
   const restMetric = (
@@ -186,6 +199,13 @@ export default async function TimelinePage({
 
   return (
     <PageTransition>
+      {refresh && (
+        <LiveRefresh
+          carId={car.id}
+          intervalMs={refresh.intervalMs}
+          rolloverAt={refresh.rolloverAt}
+        />
+      )}
       <div className="pt-6 md:pt-10">
         <BackLink href={carPath(car)} label={t("Overview")} />
         <div className="mt-6 flex items-end justify-between gap-4">

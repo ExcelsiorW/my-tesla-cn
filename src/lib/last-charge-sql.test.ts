@@ -2,7 +2,10 @@ import { PGlite } from "@electric-sql/pglite";
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import type postgres from "postgres";
 import { capacityHistoryQuery } from "./battery-capacity-sql";
-import { batteryHistoryReadingsQuery } from "./battery-history-sql";
+import {
+  batteryHistoryBundleQuery,
+  batteryHistoryReadingsQuery,
+} from "./battery-history-sql";
 import { demoSchema } from "./demo/schema";
 import { lastUsableCharge } from "./last-charge-sql";
 import type { RangeKind } from "./range-columns";
@@ -205,6 +208,26 @@ describe("capacityHistoryQuery", () => {
       ).toBeNull();
     } finally {
       await db.exec("rollback");
+    }
+  });
+
+  test("bundle matches the capacity and reading queries field for field", async () => {
+    for (const [carId, kind] of [
+      [2, "rated"],
+      [2, "ideal"],
+      [3, "rated"],
+      [4, "rated"],
+      [99, "rated"],
+    ] as const) {
+      const capacity = await capacityHistoryQuery(sql, carId, kind);
+      const readings = await batteryHistoryReadingsQuery(sql, carId, kind);
+      const bundle = await batteryHistoryBundleQuery(sql, carId, kind);
+      expect(bundle).toEqual({
+        capacity: capacity.capacity,
+        minimumKwh: capacity.minimumKwh,
+        usableKwhNew: capacity.usableKwhNew,
+        readings: [...readings],
+      });
     }
   });
 });

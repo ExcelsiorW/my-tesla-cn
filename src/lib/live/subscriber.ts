@@ -11,6 +11,7 @@ import type { LiveStamps } from "./view";
 
 type Listener = () => void;
 type FeedListener = (carId: number) => void;
+type StatusListener = (connected: boolean) => void;
 type BatteryListener = (
   carId: number,
   value: string,
@@ -25,6 +26,7 @@ type Feed = {
   listeners: Map<number, Set<Listener>>;
   feedListeners: Set<FeedListener>;
   batteryListeners: Set<BatteryListener>;
+  statusListeners: Set<StatusListener>;
   ready: Promise<void>;
   disconnectedAt: number | null;
 };
@@ -52,6 +54,7 @@ function startFeed(config: MqttConfig): Feed {
     listeners: new Map(),
     feedListeners: new Set(),
     batteryListeners: new Set(),
+    statusListeners: new Set(),
     ready: Promise.resolve(),
     disconnectedAt: Date.now(),
   };
@@ -68,11 +71,13 @@ function startFeed(config: MqttConfig): Feed {
     feed.stamps.clear();
     feed.connection = new AbortController();
     feed.disconnectedAt = null;
+    feed.statusListeners.forEach((listener) => listener(true));
   });
   client.on("close", () => {
     feed.connection?.abort();
     feed.connection = null;
     feed.disconnectedAt ??= Date.now();
+    feed.statusListeners.forEach((listener) => listener(false));
   });
   client.on("error", (error) => {
     console.error(`MQTT: ${error.message}`);
@@ -160,6 +165,21 @@ export async function mqttConnectionStatus(): Promise<{
   if (!feed) return { disconnectedAt: null };
   await feed.ready;
   return { disconnectedAt: feed.disconnectedAt };
+}
+
+export function mqttConnected(): boolean | null {
+  const feed = currentFeed();
+  if (!feed) return null;
+  return feed.connection !== null;
+}
+
+export function watchMqttStatus(listener: StatusListener): (() => void) | null {
+  const feed = currentFeed();
+  if (!feed) return null;
+  feed.statusListeners.add(listener);
+  return () => {
+    feed.statusListeners.delete(listener);
+  };
 }
 
 export function watchBattery(listener: BatteryListener): void {

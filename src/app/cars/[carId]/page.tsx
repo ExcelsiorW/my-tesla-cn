@@ -1,4 +1,4 @@
-import { overviewBrief } from "@/lib/briefing-data";
+import { overviewBrief, overviewCapacity } from "@/lib/briefing-data";
 import { getT, getWebFormatter } from "@/lib/web-locale";
 import { RecapLink } from "@/components/recap-link";
 import { ChevronRight } from "lucide-react";
@@ -7,6 +7,8 @@ import Link from "next/link";
 import { AnimatedNumber } from "@/components/animated-number";
 import { DayStrip, DayStripLegend } from "@/components/day-strip";
 import { EmptyState } from "@/components/empty-state";
+import { LiveRefresh } from "@/components/live-refresh";
+import { refreshInterval } from "@/components/live-refresh-policy";
 import { LocationMap, MapsOff } from "@/components/maps";
 import { BatteryPanel } from "@/components/overview/battery-panel";
 import { CarRender } from "@/components/overview/car-render";
@@ -26,6 +28,7 @@ import { buildTimeline, dayWindow, localDayKey } from "@/lib/insights";
 import { getLive } from "@/lib/live/live";
 import { mapThemeOf } from "@/lib/preferences";
 import { carSnapshot, recentCharges, recentDrives } from "@/lib/queries";
+import { forecastDrives } from "@/lib/range-forecast-data";
 import { recentTireLeaks } from "@/lib/stats-data";
 import { dayRecords } from "@/lib/timeline-data";
 import { dayLegend } from "@/lib/timeline-view";
@@ -70,15 +73,25 @@ export default async function OverviewPage({
   const now = new Date();
   const show = preferences.overview;
   const today = dayWindow(localDayKey(now, f.timeZone), f.timeZone);
-  const [snapshot, [lastDrive], [lastCharge], todayRecords, live, leaks] =
-    await Promise.all([
-      carSnapshot(car.id),
-      show.recent ? recentDrives(car, 1) : [],
-      show.recent ? recentCharges(car.id, 1) : [],
-      show.today ? dayRecords(car.id, today.start, today.end) : null,
-      getLive(car.id),
-      show.tires ? recentTireLeaks(car.id, f.timeZone) : [],
-    ]);
+  const [
+    snapshot,
+    [lastDrive],
+    [lastCharge],
+    todayRecords,
+    live,
+    leaks,
+    forecast,
+    capacityKwh,
+  ] = await Promise.all([
+    carSnapshot(car.id),
+    show.recent ? recentDrives(car, 1) : [],
+    show.recent ? recentCharges(car.id, 1) : [],
+    show.today ? dayRecords(car.id, today.start, today.end) : null,
+    getLive(car.id),
+    show.tires ? recentTireLeaks(car.id, f.timeZone) : [],
+    forecastDrives(car.id, now).catch(() => null),
+    overviewCapacity(car.id, preferences.range).catch(() => null),
+  ]);
   const liveNow = live?.connected ? live.view : null;
   const chargingNow =
     liveNow?.charging.state === "Charging" ? liveNow.charging : null;
@@ -105,10 +118,23 @@ export default async function OverviewPage({
   const hasPosition = snapshot.latitude !== null && snapshot.longitude !== null;
 
   const briefing = hasData
-    ? await overviewBrief(car.id, snapshot, now, f, todayRecords, today.start)
+    ? await overviewBrief(
+        car.id,
+        snapshot,
+        now,
+        f,
+        todayRecords,
+        today.start,
+        undefined,
+        { drives: forecast, capacityKwh },
+      )
     : null;
+  const refreshMs = refreshInterval(preferences.refresh);
   return (
     <PageTransition>
+      {refreshMs !== null && (
+        <LiveRefresh carId={car.id} intervalMs={refreshMs} />
+      )}
       <div className="overview-hero">
         <section className="hero-head pt-8 md:pt-14">
           <div className="hero-text">

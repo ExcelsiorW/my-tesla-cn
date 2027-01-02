@@ -5,11 +5,17 @@ import { useT } from "@/components/language-provider";
 import { Download, Gauge, PlugZap } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { ChargeCountdown } from "@/components/charge-countdown";
-import type { IslandActivity } from "@/lib/live/island";
+import {
+  formatIslandActivity,
+  type RawIslandActivity,
+  type SerializedIslandActivity,
+} from "@/lib/live/island";
+import type { Preferences } from "@/lib/preferences";
 import { cn } from "@/lib/utils";
 
-const widths: Record<IslandActivity["key"], number> = {
+const widths: Record<SerializedIslandActivity["key"], number> = {
   driving: 184,
   charging: 236,
   software: 244,
@@ -26,6 +32,14 @@ const valueTone = {
 
 const spring = { type: "spring", duration: 0.5, bounce: 0.28 } as const;
 const ease = [0.23, 1, 0.32, 1] as const;
+const minimumRefreshMs = 30_000;
+
+type ActivityResponse = {
+  activity: RawIslandActivity | null;
+  renderedAt: number;
+};
+
+type PolledActivity = ActivityResponse & { carId: number };
 
 function ProgressRing({ percent }: { percent: number }) {
   return (
@@ -56,15 +70,12 @@ function Content({
   activity,
   renderedAt,
 }: {
-  activity: IslandActivity;
+  activity: SerializedIslandActivity;
   renderedAt: number;
 }) {
   const Icon = icons[activity.key];
-  const countdown = activity.fullAt && (
-    <ChargeCountdown
-      fullAt={activity.fullAt.getTime()}
-      renderedAt={renderedAt}
-    />
+  const countdown = activity.fullAtMs !== null && (
+    <ChargeCountdown fullAt={activity.fullAtMs} renderedAt={renderedAt} />
   );
   return (
     <>
@@ -95,15 +106,87 @@ function Content({
 }
 
 export function ActivityIsland({
-  activity,
+  carId,
+  initialActivity,
+  distance,
+  numberStyle,
+  liveEnabled,
+  refreshMs,
   href,
   renderedAt,
 }: {
-  activity: IslandActivity | null;
+  carId: number;
+  initialActivity: RawIslandActivity | null;
+  distance: Preferences["distance"];
+  numberStyle: Preferences["numberStyle"];
+  liveEnabled: boolean;
+  refreshMs: number | null;
   href: string;
   renderedAt: number;
 }) {
   const t = useT();
+  const [polled, setPolled] = useState<PolledActivity | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
+
+  useEffect(() => {
+    if (!liveEnabled || refreshMs === null || refreshMs <= 0 || signedOut) {
+      return;
+    }
+    const period = Math.max(refreshMs, minimumRefreshMs);
+    let active = true;
+    let sequence = 0;
+    let controller: AbortController | null = null;
+    const load = async () => {
+      if (document.visibilityState !== "visible") return;
+      controller?.abort();
+      const current = new AbortController();
+      controller = current;
+      const id = ++sequence;
+      try {
+        const response = await fetch(`/api/cars/${carId}/activity`, {
+          signal: current.signal,
+          cache: "no-store",
+        });
+        if (response.status === 401) {
+          controller?.abort();
+          if (active && id === sequence) setSignedOut(true);
+          return;
+        }
+        if (!response.ok) return;
+        const payload = (await response.json()) as ActivityResponse;
+        if (!active || id !== sequence) return;
+        setPolled({
+          carId,
+          activity: payload.activity ?? null,
+          renderedAt:
+            typeof payload.renderedAt === "number"
+              ? payload.renderedAt
+              : Date.now(),
+        });
+      } catch {}
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") void load();
+    };
+    const timer = setInterval(() => void load(), period);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      active = false;
+      sequence += 1;
+      controller?.abort();
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [carId, liveEnabled, refreshMs, signedOut]);
+
+  const current =
+    polled && polled.carId === carId
+      ? polled
+      : { activity: initialActivity, renderedAt };
+  const source = signedOut ? null : current.activity;
+  const activity = source
+    ? formatIslandActivity(source, { distance, numberStyle, t })
+    : null;
 
   const label =
     activity && [activity.title, activity.value].filter(Boolean).join(", ");
@@ -155,7 +238,10 @@ export function ActivityIsland({
                   )}
                   className="flex size-full items-center gap-2.5 rounded-[inherit] px-3 outline-none"
                 >
-                  <Content activity={activity} renderedAt={renderedAt} />
+                  <Content
+                    activity={activity}
+                    renderedAt={current.renderedAt}
+                  />
                 </Link>
               </motion.div>
             </AnimatePresence>

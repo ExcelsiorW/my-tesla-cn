@@ -8,6 +8,8 @@ import { ChargeCountdown } from "@/components/charge-countdown";
 import { ChargerBadge } from "@/components/charger-badge";
 import { niceDomain } from "@/components/charts/nice-domain";
 import { SeriesChart } from "@/components/charts/series-chart";
+import { LiveRefresh } from "@/components/live-refresh";
+import { chargeRefreshInterval } from "@/components/live-refresh-policy";
 import { LiveStream } from "@/components/live-stream";
 import { LocationMap } from "@/components/maps";
 import { Metric } from "@/components/metric";
@@ -115,6 +117,7 @@ export default async function ChargePage({
   const session = id === null ? null : await findChargeSession(car.id, id);
   if (!session) notFound();
   const inProgress = session.endAt === null && !session.unclosed;
+  const refreshMs = chargeRefreshInterval(inProgress, preferences.refresh);
   const [curve, live] = await Promise.all([
     chargeCurve(session.id),
     inProgress ? getLive(car.id) : Promise.resolve(null),
@@ -167,6 +170,9 @@ export default async function ChargePage({
 
   return (
     <PageTransition>
+      {refreshMs !== null && (
+        <LiveRefresh carId={car.id} intervalMs={refreshMs} />
+      )}
       <div className="pt-6 md:pt-10">
         <div className="flex items-center justify-between gap-4">
           <BackLink href={base} label={t("Charging")} />

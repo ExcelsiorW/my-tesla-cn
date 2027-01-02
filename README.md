@@ -51,6 +51,8 @@ docker run --rm -p 127.0.0.1:3000:3000 -e DEMO_MODE=1 my-tesla:zh-cn
 
 打开[车辆概览](http://127.0.0.1:3000/cars/2)，点击车名即可切换车辆。按 `Ctrl+C` 停止演示。也可以[用 Bun 启动](README.zh-CN.md#在本机预览)。
 
+默认镜像包含演示用的 PGlite，支持 `DEMO_MODE=1`。只连接真实 TeslaMate 的生产镜像可在构建时追加 `--build-arg INCLUDE_DEMO_DB=0` 去掉演示数据库；这类镜像若误设 `DEMO_MODE=1`，会保持运行、在日志中说明原因并让 `/api/health` 返回 503，绝不会改为连接 `DATABASE_URL`。
+
 ## 连接自己的 TeslaMate
 
 如果你已部署旧版，升级前请先[备份数据并撤销旧版日历链接](docs/security-review.zh-CN.md#上线前先做这几件事)。

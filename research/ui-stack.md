@@ -48,7 +48,7 @@ Universal Sans is Tesla's own typeface and has no public licence. Inter is the n
 2. **Tab changes.** Each tab link carries a `tab-forward` or `tab-back` transition type. The page content slides 32 px in that direction. The header and the phone tab bar have their own view transition names, so they stay still.
 3. **Car changes.** The car menu links carry `car-swap`. The content fades and rises 8 px.
 4. **Pending state.** The car routes have no `loading.tsx`, so React keeps the old screen until the new one is ready. No skeleton flashes. `useLinkStatus` drives a shimmer under the tab and makes the header T mark breathe while the server renders.
-5. **Live data.** `LiveRefresh` calls `router.refresh()` every 30 s while the tab is visible. NumberFlow animates each changed number.
+5. **Live data.** `LiveRefresh` is mounted only on the Overview, an active charge, and today's timeline. It calls `router.refresh()` at the configured interval while the tab is visible. With a live MQTT feed the interval backs off to four times the setting with a two-minute floor; when the stream or broker drops, it returns to the configured interval. The activity island refreshes from the in-memory activity route without a server render. NumberFlow animates each changed number.
 6. **Reduced motion.** One media query stops the view transitions, the shimmer, and the mark animations.
 
 ## Insight pages

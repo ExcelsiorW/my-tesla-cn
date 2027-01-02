@@ -495,7 +495,7 @@
   "Start screen": "启动画面",
   "Show the T mark when the dashboard opens.": "打开看板时显示 T 标志。",
   "Live refresh": "自动刷新",
-  "Reads new data while the tab is open.": "页面打开时定时读取最新数据。",
+  "Refreshes Overview, an active charge, and today’s timeline while the tab is open.": "页面打开时定时刷新概览、进行中的充电和今日时间线。",
   "Default period": "默认时间范围",
   "Battery, Stats, Places, and Charging insights open with this period.": "适用于电池、统计、地点和充电分析。",
   "Start car": "默认车辆",

@@ -6,6 +6,7 @@ import { carImage } from "@/lib/car-image";
 import { lockHistory } from "@/lib/history/recorder";
 import { dayWindow, localDayKey, periodStart } from "@/lib/insights";
 import { getLive } from "@/lib/live/live";
+import { forecastDrives } from "@/lib/range-forecast-data";
 import { visitedPlaceCount } from "@/lib/places-data";
 import { carSnapshot, recentCharges, recentDrives } from "@/lib/queries";
 import { driveTotals, recentTireLeaks } from "@/lib/stats-data";
@@ -32,6 +33,7 @@ export async function GET(
     { capacity, usableKwhNew },
     driven,
     visitedCount,
+    drives,
   ] = await Promise.all([
     carSnapshot(car.id),
     needRecent ? recentDrives(car, 1) : [],
@@ -44,6 +46,7 @@ export async function GET(
     capacityHistory(car.id),
     driveTotals(car.id, from),
     visitedPlaceCount(car.id, from),
+    forecastDrives(car.id, now),
   ]);
   const render = show.render ? carImage(car) : null;
   return appJson({
@@ -81,6 +84,7 @@ export async function GET(
         capacity,
         usableKwhNew,
       },
+      { drives },
     ),
   });
 }

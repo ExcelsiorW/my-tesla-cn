@@ -1,13 +1,11 @@
 import { batteryPage } from "@/lib/app/battery";
 import { appContext, appJson, appNotFound } from "@/lib/app/request";
 import {
-  batteryNow,
+  batteryChargesSummary,
   batteryChargingContext,
-  batteryHistoryReadings,
-  capacityHistory,
-  chargeLevels,
+  batteryHistoryBundle,
+  batteryNow,
   chargeLevelTrend,
-  chargeTotals,
   idlePeriods,
   levelTime,
   projectedRanges,
@@ -28,40 +26,46 @@ export async function GET(
     preferences.period,
   );
   const from = periodStart(period, now);
+  const history = batteryHistoryBundle(car.id).then(async (bundle) => {
+    const historical = batteryHistoricalEstimates(
+      bundle.readings,
+      bundle.usableKwhNew,
+      now,
+    );
+    const first = historical[0]?.point;
+    const last = historical.at(-1)?.point;
+    const chargingContext =
+      first && last
+        ? await batteryChargingContext(car.id, first.at, last.at)
+        : null;
+    return {
+      capacity: bundle.capacity,
+      minimumKwh: bundle.minimumKwh,
+      usableKwhNew: bundle.usableKwhNew,
+      historical,
+      chargingContext,
+    };
+  });
   const [
-    { capacity, minimumKwh, usableKwhNew },
-    historyReadings,
+    { capacity, minimumKwh, usableKwhNew, historical, chargingContext },
     latest,
-    totals,
+    summary,
     levels,
-    charges,
     idle,
     levelTrend,
     ranges,
     states,
   ] = await Promise.all([
-    capacityHistory(car.id),
-    batteryHistoryReadings(car.id),
+    history,
     batteryNow(car.id),
-    chargeTotals(car.id),
+    batteryChargesSummary(car.id, from),
     levelTime(car.id, from),
-    chargeLevels(car.id, from),
     idlePeriods(car.id, from),
     chargeLevelTrend(car.id, from),
     projectedRanges(car.id, from),
     stateTimes(car.id, from, now),
   ]);
-  const historical = batteryHistoricalEstimates(
-    historyReadings,
-    usableKwhNew,
-    now,
-  );
-  const first = historical[0]?.point;
-  const last = historical.at(-1)?.point;
-  const chargingContext =
-    first && last
-      ? await batteryChargingContext(car.id, first.at, last.at)
-      : null;
+  const { totals, levels: charges } = summary;
   return appJson(
     batteryPage(
       {

@@ -8,9 +8,10 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
 FROM base AS build
+ARG INCLUDE_DEMO_DB=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN bun run build \
+RUN INCLUDE_DEMO_DB=${INCLUDE_DEMO_DB} bun run build \
     && bun build src/cli/reset-password.ts --target=node \
        --outfile=.next/standalone/reset-password.mjs \
     && bun build src/cli/battery-health.ts --target=node --conditions=react-server \
@@ -18,8 +19,10 @@ RUN bun run build \
 
 FROM node:24-bookworm-slim AS runtime
 ARG SOURCE_REVISION
+ARG INCLUDE_DEMO_DB=1
 ENV NODE_ENV=production \
     SOURCE_REVISION=${SOURCE_REVISION} \
+    DEMO_DB_INCLUDED=${INCLUDE_DEMO_DB} \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \

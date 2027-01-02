@@ -6,6 +6,18 @@ This file follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Vers
 
 [最新发布 · Latest release](https://github.com/ExcelsiorW/my-tesla-cn/releases/latest)
 
+## [3.2.2] - 2027-01-02
+
+A performance, packaging and reliability patch. The web package targets 3.2.2. [Compare with v3.2.1](https://github.com/ExcelsiorW/my-tesla-cn/compare/v3.2.1...v3.2.2).
+
+| Date | 本仓库改动 | Changes in this repository |
+|---|---|---|
+| 2027-01-02 | 实时刷新仅用于概览、进行中的充电和今日时间线；MQTT 在线时降低兜底轮询频率，断流后立即恢复。活动岛通过读取内存的轻量接口刷新，不产生数据库查询，并新增 SSE 连接状态事件。 | Limited automatic page refresh to Overview, an active charge and today's timeline, backed off fallback polling while MQTT is live and restored the configured interval after a drop. The activity island now refreshes from an in-memory route with no database query, and the live stream reports connection status. |
+| 2027-01-02 | 合并电池页重复查询并复用同一批数据，历史重聚合增加一分钟短期缓存，空转时段查询覆盖任意长度的跨窗口状态；优化电池历史估算的增量计算。 | Merged duplicate Battery queries and shared their rows, added minute-bucketed short caches for heavy position aggregations, made idle periods exact across arbitrarily long states and made the battery history estimator incremental. |
+| 2027-01-02 | 地图组件改为按需加载；生产镜像可选用 `INCLUDE_DEMO_DB=0` 去掉演示数据库、图片优化和地图开发文件，误开演示模式时保持监听、记录原因并让健康检查返回 503。 | Lazy-loaded map components; a production image built with `INCLUDE_DEMO_DB=0` omits the demo database, image optimization and map dev files, and refuses demo mode with a clear log and a 503 health check instead of falling back to `DATABASE_URL`. |
+| 2027-01-02 | 自定义告警在同一轮检查中共享账户时区、活跃设备、停车和通勤查询，并按规则类型节流；发送前复核保持新鲜查询，错误日志仅记录安全类型。手机端请求现在会传递取消信号，超时覆盖读取响应体。 | Custom alerts share account time zone, active devices and parking or commute queries within a tick, throttle by rule kind, keep pre-delivery checks fresh and log only safe error types. Mobile requests now forward cancellation signals and apply timeouts through response body reads. |
+| 2027-01-02 | 抽取叶子类型模块消除全部循环导入，定期清理过期登录记录，更新中英文文档与实时状态说明。 | Extracted leaf type modules to remove all circular imports, scheduled periodic pruning of expired auth records, and updated bilingual docs and live status notes. |
+
 ## [3.2.1] - 2027-01-01
 
 ### ExcelsiorW/my-tesla-cn
@@ -387,7 +399,8 @@ The removal below and the numbered releases that follow are from [the original p
 - README screenshots of every page.
 - Documentation for installation, the database role, authentication, configuration, privacy, upgrades, and troubleshooting.
 
-[Unreleased]: https://github.com/ExcelsiorW/my-tesla-cn/compare/v3.2.1...main
+[Unreleased]: https://github.com/ExcelsiorW/my-tesla-cn/compare/v3.2.2...main
+[3.2.2]: https://github.com/ExcelsiorW/my-tesla-cn/releases/tag/v3.2.2
 [3.2.1]: https://github.com/ExcelsiorW/my-tesla-cn/releases/tag/v3.2.1
 [3.2.0]: https://github.com/ExcelsiorW/my-tesla-cn/releases/tag/v3.2.0
 [2.5.0]: https://github.com/woosal1337/my-tesla/compare/v2.4.0...v2.5.0

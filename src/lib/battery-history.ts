@@ -32,6 +32,37 @@ function belowThreshold(addedKwh: number, rate: number): boolean {
   );
 }
 
+function eligible(reading: BatteryHistoryReading): boolean {
+  return !(
+    reading.ratedRangeKm === null ||
+    reading.usableLevel === null ||
+    reading.usableLevel <= 0 ||
+    reading.usableLevel > 100 ||
+    !Number.isFinite(reading.ratedRangeKm) ||
+    reading.ratedRangeKm <= 0
+  );
+}
+
+function pointOf(
+  reading: BatteryHistoryReading,
+  rate: number,
+): BatteryCapacityPoint {
+  const ratedRangeKm = reading.ratedRangeKm!;
+  const usableLevel = reading.usableLevel!;
+  return {
+    at: reading.at,
+    chargeId: reading.id,
+    addedKwh: reading.addedKwh,
+    outsideC: reading.outsideC,
+    odometerKm: reading.odometerKm,
+    kwh: (ratedRangeKm * rate * 100) / usableLevel,
+    rangeKm:
+      reading.rangeKm === null ? NaN : (reading.rangeKm * 100) / usableLevel,
+    usableLevel,
+    limited: reading.limited ?? false,
+  };
+}
+
 export function batteryHistoricalEstimates(
   readings: BatteryHistoryReading[],
   usableKwhNew: number | null,
@@ -40,73 +71,84 @@ export function batteryHistoricalEstimates(
   const sorted = readings
     .filter((row) => Number.isFinite(row.at.getTime()) && row.at <= now)
     .sort((a, b) => a.at.getTime() - b.at.getTime() || a.id - b.id);
-  const rates = new Map<number, number>();
+  const rateCounts = new Map<number, number>();
+  let modeRate: number | undefined;
+  let modeCount = 0;
+  let cacheValid = false;
+  let cachedUpTo = -1;
+  let activeRate = 0;
+  let firstTen: BatteryCapacityPoint[] = [];
+  let tail: BatteryCapacityPoint[] = [];
+  let candidateCount = 0;
+  let lastChargeId: number | undefined;
+  let lastPoint: BatteryCapacityPoint | undefined;
+  let bestKwh = 0;
+  const append = (point: BatteryCapacityPoint) => {
+    if (firstTen.length < 10) firstTen.push(point);
+    else {
+      tail.push(point);
+      if (tail.length > 5) tail.shift();
+    }
+    candidateCount += 1;
+    lastChargeId = point.chargeId;
+    lastPoint = point;
+    bestKwh = Math.max(bestKwh, point.kwh);
+  };
+  const rebuild = (rate: number, upTo: number) => {
+    firstTen = [];
+    tail = [];
+    candidateCount = 0;
+    lastChargeId = undefined;
+    lastPoint = undefined;
+    bestKwh = 0;
+    activeRate = rate;
+    for (let index = 0; index <= upTo; index += 1) {
+      const item = sorted[index]!;
+      if (belowThreshold(item.addedKwh, rate) || !eligible(item)) continue;
+      append(pointOf(item, rate));
+    }
+    cachedUpTo = upTo;
+    cacheValid = true;
+  };
   const history: {
     point: BatteryCapacityPoint;
     estimate: NonNullable<ReturnType<typeof batteryCapacity>>;
   }[] = [];
   for (const [index, row] of sorted.entries()) {
-    if (row.rate !== null && Number.isFinite(row.rate) && row.rate > 0)
-      rates.set(row.rate, (rates.get(row.rate) ?? 0) + 1);
-    const rate =
-      [...rates].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]?.[0] ??
-      row.fallbackRate;
-    if (
-      rate === null ||
-      !Number.isFinite(rate) ||
-      rate <= 0 ||
-      belowThreshold(row.addedKwh, rate)
-    )
-      continue;
-    const candidates: BatteryCapacityPoint[] = sorted
-      .slice(0, index + 1)
-      .flatMap((item) => {
-        if (
-          belowThreshold(item.addedKwh, rate) ||
-          item.ratedRangeKm === null ||
-          item.usableLevel === null ||
-          item.usableLevel <= 0 ||
-          item.usableLevel > 100 ||
-          !Number.isFinite(item.ratedRangeKm) ||
-          item.ratedRangeKm <= 0
-        )
-          return [];
-        return [
-          {
-            at: item.at,
-            chargeId: item.id,
-            addedKwh: item.addedKwh,
-            outsideC: item.outsideC,
-            odometerKm: item.odometerKm,
-            kwh: (item.ratedRangeKm * rate * 100) / item.usableLevel,
-            rangeKm:
-              item.rangeKm === null
-                ? NaN
-                : (item.rangeKm * 100) / item.usableLevel,
-            usableLevel: item.usableLevel,
-            limited: item.limited ?? false,
-          },
-        ];
-      });
-    if (candidates.at(-1)?.chargeId !== row.id) continue;
-    const selected =
-      candidates.length <= 10
-        ? candidates
-        : [
-            ...candidates.slice(0, 10),
-            ...candidates.slice(Math.max(10, candidates.length - 5)),
-          ];
+    if (row.rate !== null && Number.isFinite(row.rate) && row.rate > 0) {
+      const count = (rateCounts.get(row.rate) ?? 0) + 1;
+      rateCounts.set(row.rate, count);
+      if (
+        modeRate === undefined ||
+        count > modeCount ||
+        (count === modeCount && row.rate < modeRate)
+      ) {
+        modeRate = row.rate;
+        modeCount = count;
+      }
+    }
+    const rate = modeRate ?? row.fallbackRate;
+    if (rate === null || !Number.isFinite(rate) || rate <= 0) continue;
+    const passes = !belowThreshold(row.addedKwh, rate);
+    if (!cacheValid || activeRate !== rate || cachedUpTo !== index - 1) {
+      rebuild(rate, index);
+    } else if (passes && eligible(row)) {
+      append(pointOf(row, rate));
+      cachedUpTo = index;
+    } else {
+      cachedUpTo = index;
+    }
+    if (!passes) continue;
+    if (lastChargeId !== row.id || !lastPoint) continue;
+    const selected = candidateCount <= 10 ? firstTen : [...firstTen, ...tail];
     const estimate = batteryCapacity(selected, usableKwhNew);
     if (estimate)
       history.push({
-        point: candidates.at(-1)!,
+        point: lastPoint,
         estimate: {
           ...estimate,
-          sampleCount: candidates.length,
-          bestKwh: candidates.reduce(
-            (best, point) => Math.max(best, point.kwh),
-            0,
-          ),
+          sampleCount: candidateCount,
+          bestKwh,
         },
       });
   }

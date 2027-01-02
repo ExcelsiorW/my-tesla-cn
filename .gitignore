@@ -56,3 +56,5 @@ __pycache__/
 /mobile/expo-env.d.ts
 credentials.json
 /.wrangler/
+
+/.codegraph/

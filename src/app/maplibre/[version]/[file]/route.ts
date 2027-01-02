@@ -8,6 +8,19 @@ const packageDirectory = path.join(
   "maplibre-gl",
 );
 
+const assets: Record<string, string> = {
+  "maplibre-gl-worker.mjs": path.join(
+    packageDirectory,
+    "dist",
+    "maplibre-gl-worker.mjs",
+  ),
+  "maplibre-gl-shared.mjs": path.join(
+    packageDirectory,
+    "dist",
+    "maplibre-gl-shared.mjs",
+  ),
+};
+
 async function installedVersion(): Promise<string> {
   const manifest = await readFile(
     path.join(packageDirectory, "package.json"),
@@ -22,8 +35,9 @@ export async function GET(
 ) {
   const { version, file } = await params;
   const asset = maplibreAsset(version, file, await installedVersion());
-  if (!asset) return new Response("Not found", { status: 404 });
-  const body = await readFile(path.join(packageDirectory, "dist", asset));
+  const filePath = asset ? assets[asset] : undefined;
+  if (!filePath) return new Response("Not found", { status: 404 });
+  const body = await readFile(filePath);
   return new Response(body, {
     headers: {
       "Content-Type": "text/javascript; charset=utf-8",

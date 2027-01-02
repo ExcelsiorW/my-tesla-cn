@@ -1,7 +1,12 @@
 import "server-only";
 import { demoLiveValues } from "@/lib/demo/live";
 import { isDemoMode } from "@/lib/demo/mode";
-import { mqttValues, watchMqtt } from "./subscriber";
+import {
+  mqttConnected,
+  mqttValues,
+  watchMqtt,
+  watchMqttStatus,
+} from "./subscriber";
 import { liveView, type LiveView } from "./view";
 
 export type LiveFeed = {
@@ -25,6 +30,19 @@ export async function getLive(carId: number): Promise<LiveFeed | null> {
 export function watchLive(
   carId: number,
   listener: () => void,
+  status?: (connected: boolean) => void,
 ): (() => void) | null {
-  return isDemoMode() ? null : watchMqtt(carId, listener);
+  if (isDemoMode()) return null;
+  const unwatch = watchMqtt(carId, listener);
+  if (!unwatch) return null;
+  const unwatchStatus = status ? watchMqttStatus(status) : null;
+  return () => {
+    unwatch();
+    unwatchStatus?.();
+  };
+}
+
+export function liveConnected(): boolean {
+  if (isDemoMode()) return false;
+  return mqttConnected() ?? false;
 }
